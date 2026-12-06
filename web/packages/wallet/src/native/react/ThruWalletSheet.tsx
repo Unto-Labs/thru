@@ -335,7 +335,11 @@ export const ThruWalletSheet = forwardRef<
     (event: WebViewMessageEvent) => {
       let shouldRefreshAfterBridgeReady = false;
       try {
-        const data = JSON.parse(event.nativeEvent.data) as {
+        const raw: unknown = JSON.parse(event.nativeEvent.data);
+        if (typeof raw !== "object" || raw === null) {
+          return;
+        }
+        const data = raw as {
           type?: string;
           data?: {
             paymentUrl?: unknown;
