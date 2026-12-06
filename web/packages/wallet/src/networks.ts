@@ -52,7 +52,12 @@ export function parseWalletNetworks(
   value?: string,
 ): readonly WalletNetworkPreset[] {
   if (value === undefined) return DEFAULT_WALLET_NETWORKS;
-  const parsed: unknown = JSON.parse(value);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error("WALLET_NETWORKS must be valid JSON.");
+  }
   if (!Array.isArray(parsed) || !parsed.length)
     throw new Error("WALLET_NETWORKS must be a nonempty array.");
   const slugs = new Set<string>();
