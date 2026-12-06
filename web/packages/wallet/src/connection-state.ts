@@ -165,7 +165,16 @@ export function resolveConnectionHintStorageKey(params: {
 
 /** Null when the stored value is not a hint; a malformed record is dropped, the address kept. */
 function parseConnectionHint(raw: string): ConnectionHint | null {
-  const parsed = JSON.parse(raw) as StoredConnectionHint;
+  let parsed: Partial<StoredConnectionHint>;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null) {
+      return null;
+    }
+    parsed = value as Partial<StoredConnectionHint>;
+  } catch {
+    return null;
+  }
   if (
     parsed.version !== CONNECTION_HINT_VERSION ||
     typeof parsed.selectedAccountAddress !== "string" ||
