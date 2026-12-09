@@ -4,10 +4,9 @@ import type { ManagedProgramAddresses } from '../manager/types.js';
 import { deriveAddress, deriveProgramAddress, Pubkey } from '@thru/sdk';
 import { hashBytes } from '../utils/helpers.js';
 import {
-  CANONICAL_PROGRAMS, E2E_PROGRAMS, CORE_CONFIG_SEED,
-  FEATURE_GATE_GLOBAL_SEED, programAuthoritySeed, type CanonicalProgramName,
-} from './registry.js';
-export * from './registry.js';
+  CANONICAL_PROGRAMS, CORE_CONFIG_SEED, FEATURE_GATE_GLOBAL_SEED, type CanonicalProgramName,
+} from './canonical.js';
+export { CANONICAL_PROGRAMS, CORE_CONFIG_SEED, CORE_MANAGER_HEX, FEATURE_GATE_GLOBAL_SEED, PUBLIC_PROGRAM_AUTHORITY_ADDRESSES, type CanonicalProgramName } from './canonical.js';
 function withDeprecatedPasskeyManagerAlias<T extends { wallet: string }>(values: T) {
   return Object.freeze(Object.defineProperty(values, 'passkey_manager', {
     value: values.wallet,
@@ -20,16 +19,15 @@ function withDeprecatedPasskeyManagerAlias<T extends { wallet: string }>(values:
 
 export { CORE_MANAGER_PROGRAM_ADDRESS } from '../manager/constants.js';
 
-/** Canonical genesis children always select Core explicitly. The eight
- * applications (parent `public`, UNTO-3561) are deployed after genesis under
- * the Public program manager, so their pair is Public's derivation of the
- * same seed. */
+/** Canonical genesis children always select Core explicitly. Applications
+ * (manager `public`) are deployed after genesis under the Public program
+ * manager, so their pair is Public's derivation of the same seed. */
 // Object.fromEntries erases the literal registry keys; every non-root record
 // below produces the same concrete managed-pair type.
 const managedProgramPairs = Object.fromEntries(
   CANONICAL_PROGRAMS.flatMap((record) => record.seed === null ? [] : [
     [record.name, deriveManagedProgramAddresses(record.seed, false,
-      record.parent === 'public' ? MANAGER_PROGRAM_ADDRESS : CORE_MANAGER_PROGRAM_ADDRESS)] as const,
+      record.manager === 'public' ? MANAGER_PROGRAM_ADDRESS : CORE_MANAGER_PROGRAM_ADDRESS)] as const,
   ]),
 ) as Record<Exclude<CanonicalProgramName, 'core_manager'>, ManagedProgramAddresses>;
 export const BOOTSTRAP_PROGRAM_PAIRS = Object.freeze({
@@ -45,17 +43,14 @@ export const BOOTSTRAP_PROGRAM_SEEDS = withDeprecatedPasskeyManagerAlias(Object.
 export const BOOTSTRAP_PROGRAM_ADDRESSES = withDeprecatedPasskeyManagerAlias(Object.fromEntries(
   CANONICAL_PROGRAMS.map((record) => [record.name, BOOTSTRAP_PROGRAM_PAIRS[record.name].programAccountAddress]),
 ) as Record<CanonicalProgramName, string>);
-/** Core B executable: an ordinary Core A-managed pair that owns Core A (UNTO-3561). */
+/** Core B executable: an ordinary Core A-managed pair that owns Core A. */
 export const CORE_PEER_MANAGER_PROGRAM_ADDRESS = BOOTSTRAP_PROGRAM_ADDRESSES.core_peer_manager;
-export const E2E_PROGRAM_PAIRS = Object.freeze(Object.fromEntries(
-  E2E_PROGRAMS.map((record) => [record.name, deriveManagedProgramAddresses(record.seed!, false, CORE_MANAGER_PROGRAM_ADDRESS)]),
-));
 export const GENESIS_EOA_PROGRAM_SEED = BOOTSTRAP_PROGRAM_SEEDS.eoa;
 export const GENESIS_EOA_PROGRAM_ADDRESS = BOOTSTRAP_PROGRAM_ADDRESSES.eoa;
 
 /** Avoid importing abi-manager/constants here: it consumes this module. */
 export const BOOTSTRAP_ABI_ADDRESSES = Object.freeze(Object.fromEntries(
-  CANONICAL_PROGRAMS.filter((record) => record.abi !== null).map((record) => {
+  CANONICAL_PROGRAMS.filter((record) => record.abi).map((record) => {
     const body = new Uint8Array(96);
     body.set(Pubkey.from(BOOTSTRAP_PROGRAM_ADDRESSES[record.name]).toBytes());
     const kind = Uint8Array.of(0);
@@ -69,20 +64,9 @@ export const BOOTSTRAP_ABI_ADDRESSES = Object.freeze(Object.fromEntries(
   }),
 ));
 
-/** Each Public application's own program-authority multisig (UNTO-3561): the
- * Multisig program PDA of its `<name>:v1` seed, initialized at genesis. */
-export const PUBLIC_PROGRAM_AUTHORITY_ADDRESSES = Object.freeze(Object.fromEntries(
-  CANONICAL_PROGRAMS.flatMap((record) => 'programAuthority' in record && record.programAuthority ? [[record.name, {
-    name: record.programAuthority, seed: programAuthoritySeed(record.programAuthority),
-    address: stateAddress(BOOTSTRAP_PROGRAM_ADDRESSES.multisig, programAuthoritySeed(record.programAuthority)),
-  }]] : []),
-) as Record<string, { readonly name: string; readonly seed: string; readonly address: string }>);
-
 /** Native Token Vault PDA seeds (tn_native_token_vault_program.h). */
 export const NATIVE_TOKEN_VAULT_RECEIVER_SEED = 'absent-producer-fees:v1';
 export const NATIVE_TOKEN_VAULT_CONFIG_SEED = 'native-token-vault-config:v1';
-/** The vault authority multisig (seed `native-token-vault-authority:v1`). */
-export const NATIVE_TOKEN_VAULT_AUTHORITY_MULTISIG = 'native-token-vault-authority';
 
 function stateAddress(program: string, label: string): string {
   const seed = new Uint8Array(32);
@@ -130,8 +114,8 @@ export const BOOTSTRAP_STATE_ADDRESSES = Object.freeze({
   unclaimed_vault: deriveWthruTokenAccountAddress(BOOTSTRAP_PROGRAM_ADDRESSES.consensus_validator, 'unclaimed_vault'),
   wthru_mint: wthruMintAddress,
   wthru_vault: stateAddress(BOOTSTRAP_PROGRAM_ADDRESSES.wthru, 'vault'),
-  /* UNTO-3561: genesis-only Native Token Vault accounts. The receiver is the
-     runtime's TN_ABSENT_BLOCK_PRODUCER_FEE_RECEIVER_ADDR_BYTES. */
+  /* Genesis-only Native Token Vault accounts. The receiver is the runtime's
+     TN_ABSENT_BLOCK_PRODUCER_FEE_RECEIVER_ADDR_BYTES. */
   native_token_vault_receiver: stateAddress(BOOTSTRAP_PROGRAM_ADDRESSES.native_token_vault, NATIVE_TOKEN_VAULT_RECEIVER_SEED),
   native_token_vault_config: stateAddress(BOOTSTRAP_PROGRAM_ADDRESSES.native_token_vault, NATIVE_TOKEN_VAULT_CONFIG_SEED),
 });

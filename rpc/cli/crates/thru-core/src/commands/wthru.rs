@@ -397,7 +397,7 @@ fn check_pending_matches_amount(
 
     if pending_amount != amount {
         return Err(CliError::Validation(format!(
-            "Vault shows {} pending lamports but --amount={}. Adjust the amount or settle outstanding deposits",
+            "Vault shows {} pending base units but --amount={}. Adjust the amount or settle outstanding deposits",
             pending_amount, amount
         )));
     }
@@ -483,7 +483,7 @@ async fn withdraw_wthru(
 
     if vault_meta.last_balance < amount {
         return Err(CliError::Validation(format!(
-            "Vault only tracks {} lamports but {} requested",
+            "Vault only tracks {} base units but {} requested",
             vault_meta.last_balance, amount
         )));
     }

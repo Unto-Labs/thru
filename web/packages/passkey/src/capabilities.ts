@@ -1,4 +1,4 @@
-import type { PasskeyClientCapabilities } from './types';
+import type { PasskeyClientCapabilities, PasskeyPopupReview } from './types';
 
 const globalProcess = (globalThis as { process?: { env?: Record<string, string | undefined> } })
   .process;
@@ -7,6 +7,15 @@ const DEBUG = globalProcess?.env?.NEXT_PUBLIC_PASSKEY_DEBUG === '1';
 let cachedClientCapabilities: PasskeyClientCapabilities | null | undefined;
 let clientCapabilitiesPromise: Promise<PasskeyClientCapabilities | null> | null = null;
 const inlineRefusals = new Map<PasskeyPromptAction, PasskeyRestrictionReason>();
+let popupReview: PasskeyPopupReview | null = null;
+
+export function setPasskeyPopupReview(review: PasskeyPopupReview | null): void {
+  popupReview = review;
+}
+
+export function getPasskeyPopupReview(): PasskeyPopupReview | null {
+  return popupReview;
+}
 
 export function markInlinePasskeyRefused(
   action: PasskeyPromptAction,
@@ -118,7 +127,7 @@ export function isInIframe(): boolean {
 export type PasskeyPromptAction = 'get' | 'create';
 
 export type PasskeyRestrictionReason =
-  'policy-denied' | 'unsupported-create' | 'ancestor-restriction' | 'insecure-host';
+  'policy-denied' | 'unsupported-create' | 'ancestor-restriction' | 'insecure-host' | 'consent-window';
 
 export class PasskeyIframeRestrictionError extends Error {
   readonly name = 'PasskeyIframeRestrictionError';
@@ -127,11 +136,13 @@ export class PasskeyIframeRestrictionError extends Error {
     readonly reason: PasskeyRestrictionReason
   ) {
     super(
-      reason === 'unsupported-create'
-        ? 'This browser needs a separate window to create a passkey.'
-        : reason === 'insecure-host'
-          ? 'This app is not served over HTTPS, so passkeys cannot run inside the embedded wallet.'
-          : 'This browser cannot use passkeys inside the embedded wallet.'
+      reason === 'consent-window'
+        ? 'This request needs your review in a separate window.'
+        : reason === 'unsupported-create'
+          ? 'This browser needs a separate window to create a passkey.'
+          : reason === 'insecure-host'
+            ? 'This app is not served over HTTPS, so passkeys cannot run inside the embedded wallet.'
+            : 'This browser cannot use passkeys inside the embedded wallet.'
     );
   }
 }
@@ -195,6 +206,9 @@ export function getPasskeyRestriction(
   action: PasskeyPromptAction
 ): PasskeyIframeRestrictionError | null {
   if (!isInIframe()) return null;
+  if (action === 'get' && popupReview) {
+    return new PasskeyIframeRestrictionError(action, 'consent-window');
+  }
   const remembered = inlineRefusals.get(action);
   if (remembered) return new PasskeyIframeRestrictionError(action, remembered);
   if (isEmbeddedUnderHttpHost()) {

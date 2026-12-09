@@ -22,6 +22,7 @@ import type { IThruChain, ThruTransactionReviewPayload } from "../interfaces";
 import {
   DepositTarget,
   ThruNetwork,
+  type BankTransfer,
   type DepositDestination,
   type DepositRequestPayload,
   type DepositResult,
@@ -244,6 +245,11 @@ export interface DepositsApi {
   ): Promise<DepositAccountState>;
   waitForDeposit(params: WaitForDepositParams): Promise<DepositAccountState>;
   formatAmount(amountRaw: bigint, destination: DepositDestination): string;
+  /** The connected account's bank deposits and cash outs, in no order. Never
+      prompts: null when the wallet could not read them without a passkey, or
+      bank transfers are off, or `walletAddress` is no longer the connected account. An empty
+      list once the user has signed out, so rows already shown can be dropped. */
+  getBankTransfers(params: { walletAddress: string }): Promise<BankTransfer[] | null>;
 }
 
 export interface DepositsApiDelegate {
@@ -254,6 +260,7 @@ export interface DepositsApiDelegate {
   getAccountState: DepositsApi["getAccountState"];
   waitForDeposit: DepositsApi["waitForDeposit"];
   formatAmount: DepositsApi["formatAmount"];
+  getBankTransfers: DepositsApi["getBankTransfers"];
 }
 
 /** Construct the canonical deposit surface shared by every SDK transport. */
@@ -268,6 +275,7 @@ export function createDepositsApi(delegate: DepositsApiDelegate): DepositsApi {
     getAccountState: delegate.getAccountState.bind(delegate),
     waitForDeposit: delegate.waitForDeposit.bind(delegate),
     formatAmount: delegate.formatAmount.bind(delegate),
+    getBankTransfers: delegate.getBankTransfers.bind(delegate),
   };
 }
 

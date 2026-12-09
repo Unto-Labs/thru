@@ -6,7 +6,8 @@ import {
   setPasskeyRecoveryHandler,
   type PasskeyRecoveryRequest,
 } from './ceremony';
-import { resetInlinePasskeyRefusal } from './capabilities';
+import { resetInlinePasskeyRefusal, setPasskeyPopupReview } from './capabilities';
+import type { PasskeyPopupReview } from './types';
 import { registerPasskey } from './register';
 import { signWithPasskey, signWithStoredPasskey, signWithDiscoverablePasskey } from './sign';
 
@@ -64,6 +65,94 @@ const frameError = () =>
     'The origin of the document is not the same as its ancestors.',
     'NotAllowedError'
   );
+
+describe('approval window ceremony routing', () => {
+  const review: PasskeyPopupReview = {
+    site: { appName: 'Meridian', origin: 'https://meridian.xyz' },
+    title: 'Approve transaction',
+    account: 'taAccount',
+    rows: [{ label: 'Program', value: 'taProgram' }],
+  };
+
+  afterEach(() => setPasskeyPopupReview?.(null));
+
+  it('uses the preopened get window for a review without ever running inline', async () => {
+    setPasskeyPopupReview(review);
+    preopenPasskeyPopup('get');
+    expect(open).toHaveBeenCalledOnce();
+    const inline = vi.fn().mockResolvedValue('inline');
+    const popup = vi.fn().mockResolvedValue('signed');
+
+    await expect(runPasskeyCeremony('get', inline, popup)).resolves.toBe('signed');
+    expect(inline).not.toHaveBeenCalled();
+    expect(popup).toHaveBeenCalledExactlyOnceWith(opened, expect.any(AbortSignal));
+    expect(open).toHaveBeenCalledOnce();
+    expect(recovery.mock.calls).toEqual([[null]]);
+    expect(opened.close).toHaveBeenCalledOnce();
+  });
+
+  it('sends a blocked review window to recovery and never falls back to inline', async () => {
+    setPasskeyPopupReview(review);
+    open.mockReturnValueOnce(null);
+    preopenPasskeyPopup('get');
+    const inline = vi.fn().mockResolvedValue('inline');
+    const popup = vi.fn().mockResolvedValue('signed');
+    const result = runPasskeyCeremony('get', inline, popup);
+
+    expect(open).toHaveBeenCalledOnce();
+    expect(inline).not.toHaveBeenCalled();
+    expect(popup).not.toHaveBeenCalled();
+    expect(request).toMatchObject({
+      action: 'get',
+      route: 'popup',
+      restriction: { reason: 'consent-window' },
+    });
+    request!.retry();
+    await expect(result).resolves.toBe('signed');
+    expect(popup).toHaveBeenCalledExactlyOnceWith(opened, expect.any(AbortSignal));
+    expect(inline).not.toHaveBeenCalled();
+  });
+
+  it('ends the request when a recovered review window is cancelled or closed', async () => {
+    setPasskeyPopupReview(review);
+    open.mockReturnValueOnce(null).mockReturnValueOnce(null);
+    preopenPasskeyPopup('get');
+    const popup = vi.fn().mockRejectedValue(new Error('Passkey popup was closed'));
+    const result = runPasskeyCeremony('get', vi.fn(), popup);
+    result.catch(() => {});
+
+    /* Still blocked: the sheet keeps offering the window. */
+    request!.retry();
+    await flush();
+    expect(request?.error).toContain('blocked');
+    expect(popup).not.toHaveBeenCalled();
+
+    request!.retry();
+    await expect(result).rejects.toThrow('Passkey popup was closed');
+    expect(popup).toHaveBeenCalledOnce();
+    expect(request).toBeNull();
+  });
+
+  it('rejects a blocked review window without a recovery handler instead of running inline', async () => {
+    dispose!();
+    dispose = undefined;
+    setPasskeyPopupReview(review);
+    open.mockReturnValueOnce(null);
+    preopenPasskeyPopup('get');
+    const inline = vi.fn().mockResolvedValue('inline');
+    const popup = vi.fn();
+
+    await expect(runPasskeyCeremony('get', inline, popup)).rejects.toMatchObject({
+      name: 'PasskeyIframeRestrictionError',
+      action: 'get',
+      reason: 'consent-window',
+    });
+    expect(open).toHaveBeenCalledOnce();
+    expect(inline).not.toHaveBeenCalled();
+    expect(popup).not.toHaveBeenCalled();
+    expect(recovery).not.toHaveBeenCalled();
+  });
+});
 
 describe('explicit ceremony recovery', () => {
   it('uses a restricted create window preopened by the original click without recovery', async () => {

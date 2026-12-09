@@ -1,4 +1,5 @@
 import { PASSKEY_POPUP_LAUNCH_HTML } from './launch-splash';
+import { getPasskeyPopupReview } from './capabilities';
 import {
   reportPasskeyCeremony,
   type PasskeyReportingOptions,
@@ -165,12 +166,14 @@ async function requestPasskeyPopupImpl<T>(
       }
       requestSent = true;
 
+      const review = getPasskeyPopupReview();
       const request: PasskeyPopupRequest = {
         type: PASSKEY_POPUP_REQUEST_EVENT,
         requestId,
         action,
         payload,
         ...(popupShowsErrorDetails ? { showErrorDetails: true } : {}),
+        ...(review ? { review } : {}),
       };
 
       if (viaChannel) {

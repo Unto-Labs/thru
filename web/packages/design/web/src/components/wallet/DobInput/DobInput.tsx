@@ -1,8 +1,8 @@
 import * as React from "react";
-import { Field } from "../../Field/Field";
 import { Fieldset } from "../../Fieldset/Fieldset";
 import { Input } from "../../Input/Input";
 import { cn } from "../../../utils";
+import { Picker } from "../Picker/Picker";
 import "./DobInput.css";
 
 const MONTHS = [
@@ -18,7 +18,7 @@ const MONTHS = [
   "October",
   "November",
   "December",
-];
+].map((name, index) => ({ code: String(index + 1), name }));
 
 const noAutofill = {
   autoComplete: "off",
@@ -66,28 +66,19 @@ export function DobInput({
     <Fieldset.Root className={cn("tds-dob", className)} disabled={disabled}>
       <Fieldset.Legend>{label}</Fieldset.Legend>
       <div className="tds-dob__row">
-        <Field.Root className="tds-dob__month" invalid={invalid}>
-          <Field.Control
-            render={
-              <select>
-                <option value="" disabled>
-                  Month
-                </option>
-                {MONTHS.map((name, index) => (
-                  <option key={name} value={String(index + 1)}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            }
-            aria-label="Month"
-            aria-invalid={invalid || undefined}
-            aria-describedby={describedBy}
-            autoComplete="off"
-            value={/^\d+$/.test(month) ? String(Number(month)) : ""}
-            onValueChange={(next) => set(0, String(next))}
-          />
-        </Field.Root>
+        <Picker
+          className="tds-dob__month"
+          label="Month"
+          hideLabel
+          placeholder="Month"
+          noun="months"
+          options={MONTHS}
+          value={/^\d+$/.test(month) ? String(Number(month)) : null}
+          onValueChange={(code) => set(0, code)}
+          invalid={invalid}
+          aria-describedby={describedBy}
+          disabled={disabled}
+        />
         <Input
           {...noAutofill}
           size="lg"

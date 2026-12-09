@@ -1,11 +1,11 @@
-export interface RegionOption<Code extends string = string> {
+export interface PickerOption<Code extends string = string> {
   code: Code;
   name: string;
   blockedReason?: string;
 }
 
-export function matchesRegion(
-  option: RegionOption,
+export function matchesOption(
+  option: PickerOption,
   query: string,
   normalize: (text: string) => string = (text) => text.toLowerCase(),
   aliases?: readonly string[],
@@ -18,7 +18,7 @@ export function matchesRegion(
   );
 }
 
-export function regionOptionLabel(option: RegionOption): string {
+export function pickerOptionLabel(option: PickerOption): string {
   return option.blockedReason === undefined
     ? option.name
     : `${option.name}. ${option.blockedReason}`;

@@ -1,7 +1,7 @@
 import { encodeAddress } from '@thru/sdk/helpers';
 import { deriveProgramAddress, Pubkey } from '@thru/sdk';
 import { padSeed } from '../utils/helpers.js';
-import { CANONICAL_PROGRAMS, CORE_MANAGER_HEX } from '../bootstrap-addresses/registry.js';
+import { CANONICAL_PROGRAMS, CORE_MANAGER_HEX } from '../bootstrap-addresses/canonical.js';
 
 /** The fixed Core trust root governs canonical programs, including Public Manager. */
 export const CORE_MANAGER_PROGRAM_PUBKEY = Pubkey.from(CORE_MANAGER_HEX).toBytes();

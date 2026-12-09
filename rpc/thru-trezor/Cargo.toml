@@ -23,7 +23,7 @@ thru-base = { version = "0.1.0", path = "../thru-base" }
 # The protocol state machine, without I/O. Pinned: the crate is young and its
 # API is what src/thp.rs is written against.
 trezor-thp = { version = "=0.1.1", features = ["use_std"] }
-trezor-noise-rust-crypto = { version = "0.6.2", default-features = false, features = ["use-x25519", "use-aes-256-gcm", "use-sha2"] }
+trezor-noise-rust-crypto = { version = "0.6.2", default-features = false, features = ["use-aes-256-gcm", "use-sha2"] }
 base64 = "0.22.1"
 getrandom = "0.3.3"
 hex = "0.4.3"
@@ -34,7 +34,7 @@ serde_json = "1.0"
 sha2 = "0.11.0"
 subtle = "2.6"
 thiserror = "2.0.18"
-x25519-dalek = "2.0"
+x25519-dalek = { version = "3.0", features = ["static_secrets"] }
 zeroize = "1.8"
 
 nusb = { version = "0.2", optional = true }

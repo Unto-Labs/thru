@@ -51,21 +51,42 @@ function Controlled({
 }
 
 const control = (name: string) => {
-  const found = container.querySelector<HTMLInputElement | HTMLSelectElement>(
+  const found = container.querySelector<HTMLInputElement>(
     `[aria-label="${name}"]`,
   );
   if (!found) throw new Error(`Missing ${name}`);
   return found;
 };
 const controls = () =>
-  Array.from(container.querySelectorAll<HTMLElement>("select, input"));
+  Array.from(
+    container.querySelectorAll<HTMLElement>(
+      '[role="combobox"], input:not([aria-hidden="true"])',
+    ),
+  );
+const months = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const monthOptions = () =>
+  Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]'));
 
 async function choose(month: string) {
-  await act(async () => {
-    const select = control("Month");
-    select.value = month;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await act(async () => control("Month").click());
+  const option = monthOptions().find(
+    (node) => node.getAttribute("aria-label") === month,
+  );
+  if (!option) throw new Error(`Missing month ${month}`);
+  await act(async () => option.click());
 }
 
 async function type(name: string, text: string) {
@@ -93,28 +114,11 @@ it("groups a month picker, a day field and a year field under the label", async 
   ]);
   expect(container.querySelector("label")).toBeNull();
 
-  const month = control("Month") as HTMLSelectElement;
-  expect(
-    Array.from(month.options, (option) => [option.value, option.text]),
-  ).toEqual([
-    ["", "Month"],
-    ...[
-      "January",
-      "February",
-      "March",
-      "April",
-      "May",
-      "June",
-      "July",
-      "August",
-      "September",
-      "October",
-      "November",
-      "December",
-    ].map((name, index) => [String(index + 1), name]),
-  ]);
-  expect(month.options[0].disabled).toBe(true);
-  expect(month.getAttribute("autocomplete")).toBe("off");
+  const month = control("Month");
+  expect(month.getAttribute("role")).toBe("combobox");
+  expect(month.textContent).toBe("Month");
+  await act(async () => month.click());
+  expect(monthOptions().map((option) => option.textContent)).toEqual(months);
 
   for (const [name, maxLength] of [
     ["Day", "2"],
@@ -138,9 +142,7 @@ it("groups a month picker, a day field and a year field under the label", async 
 
 it("shows a stored month-first value as a month name, day and year", async () => {
   await render({ value: "01/02/1990" });
-  expect((control("Month") as HTMLSelectElement).selectedOptions[0].text).toBe(
-    "January",
-  );
+  expect(control("Month").textContent).toBe("January");
   expect(control("Day").value).toBe("02");
   expect(control("Year").value).toBe("1990");
 });
@@ -150,15 +152,17 @@ it("reports partial values while the user fills the parts in any order, keeping 
   await act(async () =>
     root.render(<Controlled onValueChange={onValueChange} />),
   );
-  await choose("7");
+  await choose("July");
   expect(onValueChange).toHaveBeenLastCalledWith("7//");
+  // Filling a part never moves focus on to the next one.
+  const focused = document.activeElement;
   await type("Day", "0x4");
   expect(onValueChange).toHaveBeenLastCalledWith("7/04/");
-  expect(document.activeElement).toBe(document.body);
+  expect(document.activeElement).toBe(focused);
   await type("Year", "19a90");
   expect(onValueChange).toHaveBeenLastCalledWith("7/04/1990");
   expect(dobToIso(onValueChange.mock.lastCall?.[0])).toBe("1990-07-04");
-  expect(document.activeElement).toBe(document.body);
+  expect(document.activeElement).toBe(focused);
 
   await act(async () =>
     root.render(

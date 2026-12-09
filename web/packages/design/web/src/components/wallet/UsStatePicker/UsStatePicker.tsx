@@ -1,5 +1,5 @@
 import * as React from "react";
-import { RegionPicker } from "../RegionPicker/RegionPicker";
+import { Picker } from "../Picker/Picker";
 import {
   matchesUsState,
   usStateOptions,
@@ -21,11 +21,13 @@ export interface UsStatePickerProps {
 export function UsStatePicker({ blocked, ...props }: UsStatePickerProps) {
   const options = React.useMemo(() => usStateOptions(blocked), [blocked]);
   return (
-    <RegionPicker
+    <Picker
       {...props}
-      region="state"
+      noun="states"
       options={options}
       matches={matchesUsState}
+      display={(option) => option.code}
+      showCodes
     />
   );
 }

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { Pubkey, deriveProgramAddress } from '@thru/sdk';
-import { derivePerpExchangeMetaAddress, derivePerpMarginAccountAddress } from '../index';
+import { derivePerpExchangeMetaAddress, derivePerpMarginAccountAddress, derivePerpPlatformConfigAddress, perpQuoteTakerFees, type PerpPlatformParams } from '../index';
 import {
   depositTx,
   encodePerpTransaction,
@@ -11,7 +11,11 @@ import {
   insuranceDepositTx,
   marginLinkTx,
   marketSetFeesTx,
+  marketSetFeesV2Tx,
   marketSetRiskParamsTx,
+  platformConfigSetTx,
+  platformFeeClaimTx,
+  platformMarketBindTx,
   ordersTx,
   perpCrossAccountRef,
   resolveBadDebtTx,
@@ -27,9 +31,9 @@ import {
 /* The SDK's cross seat transactions, replayed on the program in LiteVM.
 
    This test builds the transactions of a cross margin session with the
-   SDK's builders, against the accounts of the LiteVM cross margin harness
-   (thru-perps/tests/test_txn_perp_program/cross.h: markets 0..2 on one
-   vault, three seats each owned by user A), and encodes them as a key
+   SDK's builders, against the accounts of the program's LiteVM cross margin
+   harness (markets 0..2 on one vault, three seats each owned by user A),
+   and encodes them as a key
    signs them: fee payer, program, sorted read-write, sorted read-only
    accounts, the same order tn_litevm_txn_builder uses.  The result is
    checked in as a C header (fixtures/sdk_cross_txns.h) that test_cross.c
@@ -41,13 +45,13 @@ import {
    transactions") for insurance deposits, bad debt resolution and the risk
    parameters.
    A change to a builder changes the header: rerun with
-   PERPS_UPDATE_LITEVM_FIXTURE=1 and rerun the LiteVM suite
-   (env -u NIX_ENFORCE_NO_NATIVE make -C thru-perps test). */
-
-const fixture = (name: string) => fileURLToPath(new URL(`../../../../../../thru-perps/tests/test_txn_perp_program/fixtures/${name}`, import.meta.url));
+   PERPS_UPDATE_LITEVM_FIXTURE=1, then rerun the program's LiteVM suite,
+   which includes these headers from this folder. */
+const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 const HEADER = fixture('sdk_cross_txns.h');
 const FEE_HEADER = fixture('sdk_fee_txns.h');
 const RISK_HEADER = fixture('sdk_risk_txns.h');
+const PLATFORM_HEADER = fixture('sdk_platform_txns.h');
 
 const bytes = (...values: number[]) => {
   const out = new Uint8Array(32);
@@ -176,6 +180,80 @@ async function riskSession(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<stri
   return { txns, pubkeys: { user: USER, program: PROGRAM, exchange_meta: exchangeMeta, arena: market(0).seatArena } };
 }
 
+/* The platform fee session on market 0, all signed by user A: the market
+   authority, the owner of seats 15 (taker), 14 (maker) and 13, and the
+   platform admin.  The C test (test_platform_sdk.c) creates the platform
+   config in genesis (platform_config_init needs the Manager meta) at the
+   program-defined address of "platform_config" with admin user A and
+   PLATFORM_LIVE, and sets market 0's taker fee to 300 ppm (rebate 0)
+   before the first transaction: the market sets its maker fee to -100
+   (a cut: at once) and 25% of its fees to insurance, the admin binds it,
+   seat 14 rests 10 lots at 200, seat 15 buys 5 of them (one fill), the
+   admin claims the platform's fees into seat 15 and sets new platform
+   fees (a taker cut at once, a maker raise pending one timelock). */
+const PLATFORM_LIVE: PerpPlatformParams = {
+  takerFeePpm: 200,
+  makerFeePpm: 30,
+  maxMarketTakerPpm: 800,
+  maxMarketMakerPpm: 300,
+  minMarketMakerPpm: -400,
+  timelockNs: 3_600_000_000_000n,
+};
+const PLATFORM_NEXT: PerpPlatformParams = { ...PLATFORM_LIVE, takerFeePpm: 150, makerFeePpm: 40 };
+const PLATFORM_MARKET_FEES = { takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 0, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0 };
+/* The trade: 5 lots of lot size 97 at price 200 (DEFAULT_LOT_SIZE, tick 2). */
+const PLATFORM_FILL_NOTIONAL = 5n * 97n * 200n;
+
+function platformQuote() {
+  return perpQuoteTakerFees({ ...PLATFORM_MARKET_FEES, makerRebatePpm: 0 }, [PLATFORM_FILL_NOTIONAL], 0, PLATFORM_LIVE);
+}
+
+async function platformSession(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<string, string>; defines: string[] }> {
+  const exchangeMeta = derivePerpExchangeMetaAddress(PROGRAM).address;
+  const deployment = { exchangeMeta, tokenProgram: TOKEN_PROGRAM, perpProgram: PROGRAM };
+  const unbound: MarketRef = { deployment, market: market(0) };
+  const bound: MarketRef = { deployment, market: { ...market(0), platformBound: true } };
+  const platformConfig = derivePerpPlatformConfigAddress(PROGRAM).address;
+  const quote = platformQuote();
+  const lots = (n: bigint) => n * 97n;
+  const txns: FixtureTxn[] = [
+    { name: 'market fees: taker 300, maker -100, 25% to insurance', tx: marketSetFeesV2Tx(unbound, USER, PLATFORM_MARKET_FEES) },
+    { name: 'bind market 0 to the platform', tx: platformMarketBindTx(unbound, USER) },
+    { name: 'maker rests 10 lots at 200', tx: ordersTx(bound, USER, MAKER, [{ side: 'sell', orderType: 'gtc', price: 100n * 2n, quantity: lots(10n) }]) },
+    { name: 'taker buys 5 lots at 200', tx: ordersTx(bound, USER, TAKER, [{ side: 'buy', orderType: 'ioc', price: 100n * 2n, quantity: lots(5n) }]) },
+    { name: `claim ${quote.platformFee} platform fees into seat 15`, tx: platformFeeClaimTx(USER, [{ ref: bound, seatAuthority: USER, seatIndex: TAKER, amount: quote.platformFee }]) },
+    { name: 'platform fees: taker 200 -> 150 (cut), maker 30 -> 40 (raise)', tx: platformConfigSetTx(platformConfig, USER, PLATFORM_NEXT) },
+  ];
+  const fill = quote.fills[0]!;
+  const defines = [
+    '/* The genesis platform config (PLATFORM_LIVE) and the set the last transaction requests. */',
+    ...([['LIVE', PLATFORM_LIVE], ['NEXT', PLATFORM_NEXT]] as const).flatMap(([name, p]) => [
+      `#define SDK_PLATFORM_${name}_TAKER_FEE_PPM        (${p.takerFeePpm}U)`,
+      `#define SDK_PLATFORM_${name}_MAKER_FEE_PPM        (${p.makerFeePpm})`,
+      `#define SDK_PLATFORM_${name}_MAX_MARKET_TAKER_PPM (${p.maxMarketTakerPpm}U)`,
+      `#define SDK_PLATFORM_${name}_MAX_MARKET_MAKER_PPM (${p.maxMarketMakerPpm})`,
+      `#define SDK_PLATFORM_${name}_MIN_MARKET_MAKER_PPM (${p.minMarketMakerPpm})`,
+      `#define SDK_PLATFORM_${name}_TIMELOCK_NS          (${p.timelockNs}UL)`,
+    ]),
+    '',
+    "/* The SDK's preview of the trade's fees (perpQuoteTakerFees, every charge paid). */",
+    `#define SDK_PLATFORM_FILL_NOTIONAL          (${PLATFORM_FILL_NOTIONAL}UL)`,
+    `#define SDK_PLATFORM_TAKER_MARKET_FEE       (${quote.takerFee}UL)`,
+    `#define SDK_PLATFORM_TAKER_PLATFORM_FEE     (${quote.platformTakerFee}UL)`,
+    `#define SDK_PLATFORM_MAKER_MARKET_REBATE    (${fill.makerRebate}UL)`,
+    `#define SDK_PLATFORM_MAKER_MARKET_FEE       (${fill.makerFee}UL)`,
+    `#define SDK_PLATFORM_MAKER_PLATFORM_REBATE  (${fill.platformMakerRebate}UL)`,
+    `#define SDK_PLATFORM_MAKER_PLATFORM_FEE     (${fill.platformMakerFee}UL)`,
+    `#define SDK_PLATFORM_INSURANCE              (${quote.insurance}UL)`,
+    `#define SDK_PLATFORM_FEE_BALANCE            (${quote.protocolFee}UL)`,
+    `#define SDK_PLATFORM_PLATFORM_FEE_BALANCE   (${quote.platformFee}UL)`,
+    `#define SDK_PLATFORM_TAKER_PAYS             (${quote.total}UL)`,
+    `#define SDK_PLATFORM_MAKER_NET              (${fill.makerRebate + fill.platformMakerRebate - fill.makerFee - fill.platformMakerFee}L)`,
+    '',
+  ];
+  return { txns, pubkeys: { user: USER, program: PROGRAM, exchange_meta: exchangeMeta, arena: market(0).seatArena, platform_config: platformConfig }, defines };
+}
+
 const hex = (data: Uint8Array) => Array.from(data, (byte) => `0x${byte.toString(16).padStart(2, '0')}`);
 const cBytes = (data: Uint8Array, indent = '  ') => {
   const values = hex(data);
@@ -186,7 +264,7 @@ const cBytes = (data: Uint8Array, indent = '  ') => {
 
 /* The C header of a session: `prefix` names its symbols (sdk_<prefix>_*,
    SDK_<PREFIX>_TXN_CNT). */
-async function render(prefix: string, what: string, { txns, pubkeys }: { txns: FixtureTxn[]; pubkeys: Record<string, string> }): Promise<string> {
+async function render(prefix: string, what: string, { txns, pubkeys, defines = [] }: { txns: FixtureTxn[]; pubkeys: Record<string, string>; defines?: string[] }): Promise<string> {
   const PREFIX = prefix.toUpperCase();
   const parts: string[] = [
     '/* Generated by web/packages/programs/src/perp/sdk/litevm-fixture.test.ts',
@@ -212,6 +290,7 @@ async function render(prefix: string, what: string, { txns, pubkeys }: { txns: F
     '#endif',
     '',
   ];
+  parts.push(...defines);
   for (const [name, address] of Object.entries(pubkeys)) {
     parts.push(`static uchar const sdk_${prefix}_${name}[ 32 ] __attribute__(( aligned( 8 ) )) = {\n${cBytes(Pubkey.from(address).toBytes())}\n};`, '');
   }
@@ -267,5 +346,18 @@ describe('LiteVM fixture of the SDK builder code transactions', () => {
 describe('LiteVM fixture of the SDK loss waterfall transactions', () => {
   it('matches the checked-in C header (PERPS_UPDATE_LITEVM_FIXTURE=1 regenerates it)', async () => {
     check(RISK_HEADER, await render('risk', 'perp SDK loss waterfall transactions\n   on market 0 of the cross margin harness (cross.h)', await riskSession()));
+  });
+});
+
+describe('LiteVM fixture of the SDK platform fee transactions', () => {
+  it('previews the trade\'s fees at both levels', () => {
+    /* 97,000 notional: market taker ceil(29.1) = 30, platform taker ceil(19.4) = 20,
+       market rebate min(floor(9.7), 30) = 9, platform maker fee floor(2.91) = 2;
+       market net 21: insurance floor(5.25) = 5, fee balance 16; platform net 22. */
+    expect(platformQuote()).toMatchObject({ takerFee: 30n, platformTakerFee: 20n, makerRebates: 9n, platformMakerFees: 2n, insurance: 5n, protocolFee: 16n, platformFee: 22n, total: 50n });
+  });
+
+  it('matches the checked-in C header (PERPS_UPDATE_LITEVM_FIXTURE=1 regenerates it)', async () => {
+    check(PLATFORM_HEADER, await render('platform', 'perp SDK platform fee transactions\n   on market 0 of the cross margin harness (cross.h)', await platformSession()));
   });
 });

@@ -19,6 +19,8 @@ export interface ResolvedWalletNetwork {
   depositConfigured?: boolean;
   /** Providers explicitly configured for this endpoint and chain. */
   depositProviders?: string[];
+  /** The deposit config marks this network faucet-only: no Bank rail, so no withdrawals. */
+  depositFaucetOnly?: boolean;
 }
 export const DEFAULT_WALLET_NETWORKS: readonly WalletNetworkPreset[] = [
   {

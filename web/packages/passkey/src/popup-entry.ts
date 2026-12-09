@@ -11,6 +11,7 @@ export type {
   PasskeyPopupRegistrationResult,
   PasskeyPopupResponse,
   PasskeyPopupContext,
+  PasskeyPopupReview,
   PasskeyPopupAccount,
 } from './types';
 

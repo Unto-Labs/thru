@@ -28,6 +28,14 @@ describe("official ABI address defaults", () => {
       .toEqual(expected(override));
     expect(expected(override)).not.toEqual(expected(ABI_MANAGER_PROGRAM_ADDRESS));
   });
+
+  it("rejects a non-ASCII character in an address", async () => {
+    const address = Pubkey.from(new Uint8Array(32)).toThruFmt();
+    for (let at = 2; at < address.length; at++) {
+      const changed = `${address.slice(0, at)}\u0141${address.slice(at + 1)}`;
+      await expect(deriveOfficialAbiAddress(changed)).rejects.toThrow("Invalid Thru address character");
+    }
+  });
 });
 
 describe("ABI Manager account parsing", () => {

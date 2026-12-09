@@ -60,5 +60,13 @@ describe("Pubkey", () => {
     it("throws on invalid length", () => {
         expect(() => Pubkey.from(new Uint8Array(10))).toThrow("Must contain 32 bytes");
     });
+
+    it("throws on a non-ASCII character", () => {
+        const address = Pubkey.from(new Uint8Array(32)).toThruFmt();
+        for (let at = 2; at < address.length; at++) {
+            const changed = `${address.slice(0, at)}\u0141${address.slice(at + 1)}`;
+            expect(() => Pubkey.from(changed)).toThrow("Invalid address encoding");
+        }
+    });
 });
 

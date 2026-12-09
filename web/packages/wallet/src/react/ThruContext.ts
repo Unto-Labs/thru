@@ -103,6 +103,7 @@ const defaultContextValue: ThruContextValue = {
     open: async () => ({ status: "cancelled" }),
     getProviders: async () => [],
     getCryptoSources: async () => [],
+    getBankTransfers: async () => null,
     getAccountState: async () => {
       throw new Error("BrowserSDK not initialized");
     },

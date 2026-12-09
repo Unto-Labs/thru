@@ -239,6 +239,9 @@ export function CashOutBank({
 }: WalletSheetCashOutBankProps) {
   const formRef = React.useRef<HTMLFormElement>(null);
   const typeId = React.useId();
+  const incomplete = [values.owner.trim(), values.routing_number, values.account_number, values.account_number_confirm].some(
+    (value) => !value,
+  );
   React.useEffect(() => {
     if (errorAttempt) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [errorAttempt]);
@@ -325,7 +328,7 @@ export function CashOutBank({
           type="submit"
           variant="primary"
           className="tds-wsheet__cta"
-          disabled={submitting}
+          disabled={submitting || incomplete}
           aria-busy={submitting || undefined}
         >
           {submitting && <Spinner tone="inherit" />}
@@ -491,7 +494,7 @@ export interface WalletSheetCashOutStatusProps {
 
 const HEADLINES: Record<WalletSheetCashOutStatusProps["status"], string> = {
   sending: "Sending",
-  processing: "On its way",
+  processing: "Withdrawal submitted",
   sent: "Sent to your bank",
   failed: "Payout failed",
 };
@@ -511,14 +514,16 @@ const step = (label: string, status: StepStatus, detail?: string) => ({
 export function CashOutStatus({ status, amount, bank, arrives, onDone, supportHref }: WalletSheetCashOutStatusProps) {
   const sending = status === "sending";
   const sent = status === "sent";
+  // Brale settles in days, so a submitted payout gets the check, not a spinner that reads as a hang.
+  const submitted = sent || status === "processing";
   const failed = status === "failed";
   return (
     <Screen>
       <Screen.Header
         className="tds-cashout__head"
-        tone={sent ? "success" : failed ? "danger" : "neutral"}
+        tone={submitted ? "success" : failed ? "danger" : "neutral"}
         icon={
-          sent ? (
+          submitted ? (
             <Check width={18} height={18} />
           ) : failed ? (
             <X width={16} height={16} />
@@ -531,6 +536,7 @@ export function CashOutStatus({ status, amount, bank, arrives, onDone, supportHr
           <span role="status" className="tds-cashout__status">
             {HEADLINES[status]}
             {failed && <span className="tds-cashout__status-note">Contact support to get your funds back.</span>}
+            {status === "processing" && <span className="tds-cashout__status-note">Pending. You can close this.</span>}
           </span>
         }
         content={

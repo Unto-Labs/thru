@@ -417,10 +417,10 @@ function decodeThruAddress(address: string): Uint8Array {
   const out = new Uint8Array(32);
 
   while (inSz >= 4) {
-    const a = invlut[address.charCodeAt(inIdx + 0)];
-    const b = invlut[address.charCodeAt(inIdx + 1)];
-    const c = invlut[address.charCodeAt(inIdx + 2)];
-    const d = invlut[address.charCodeAt(inIdx + 3)];
+    const a = invlut[address.charCodeAt(inIdx + 0)] ?? -1;
+    const b = invlut[address.charCodeAt(inIdx + 1)] ?? -1;
+    const c = invlut[address.charCodeAt(inIdx + 2)] ?? -1;
+    const d = invlut[address.charCodeAt(inIdx + 3)] ?? -1;
     if (a < 0 || b < 0 || c < 0 || d < 0) {
       throw new Error(`Invalid Thru address character at ${inIdx}`);
     }
@@ -438,10 +438,10 @@ function decodeThruAddress(address: string): Uint8Array {
     inSz -= 4;
   }
 
-  const a = invlut[address.charCodeAt(inIdx + 0)];
-  const b = invlut[address.charCodeAt(inIdx + 1)];
-  const c = invlut[address.charCodeAt(inIdx + 2)];
-  const d = invlut[address.charCodeAt(inIdx + 3)];
+  const a = invlut[address.charCodeAt(inIdx + 0)] ?? -1;
+  const b = invlut[address.charCodeAt(inIdx + 1)] ?? -1;
+  const c = invlut[address.charCodeAt(inIdx + 2)] ?? -1;
+  const d = invlut[address.charCodeAt(inIdx + 3)] ?? -1;
   if (a < 0 || b < 0 || c < 0 || d < 0) {
     throw new Error(`Invalid Thru address character at ${inIdx}`);
   }

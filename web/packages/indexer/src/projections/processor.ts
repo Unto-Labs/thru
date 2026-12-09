@@ -155,8 +155,9 @@ const EVENT_BATCH = 1_000;
 /* Parallel history readers, as the event-stream processor uses. */
 const HISTORY_CONNECTIONS = 16;
 /* Message bytes per publication, before a flush adds its own (perps: one
-   candle per touched minute). The API stream closes a subscriber on any
-   frame over 256 KiB, and resuming would request the same frame again. */
+   candle per touched minute and the owner invalidations of FEE and
+   INSURANCE events). The API stream closes a subscriber on any frame over
+   256 KiB, and resuming would request the same frame again. */
 const PUBLICATION_BYTES = 64 * 1024;
 /* A failed live mark is retried this often until it lands or the lane stops:
    a quiet stream may bring no event that would try again. */

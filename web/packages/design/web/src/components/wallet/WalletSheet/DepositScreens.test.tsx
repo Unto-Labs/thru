@@ -19,13 +19,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderChooser = (props: Partial<React.ComponentProps<typeof WalletSheet.Deposit>> = {}) =>
+const renderChooser = () =>
   act(async () =>
     root.render(
       <WalletSheet.Deposit
         methods={["crypto", "bank", "card", "faucet"]}
         destination={{ name: "Main", address: "taAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD" }}
-        {...props}
       />,
     ),
   );
@@ -36,40 +35,37 @@ const rowNamed = (title: string) =>
     (row) => row.querySelector(".tds-dep__method-title")?.textContent === title,
   );
 
-it("leaves the chooser as it was without onCashOut", async () => {
+it("offers deposit methods only, with no tag", async () => {
   await renderChooser();
-  const without = container.innerHTML;
-  expect(rowTitles()).not.toContain("Cash out");
-  await renderChooser({ onCashOut: undefined, cashOutTitle: "Withdraw" });
-  expect(container.innerHTML).toBe(without);
+  expect(rowTitles()).toEqual(["From your bank", "Apple Pay or Google Pay", "Deposit crypto", "Test faucet"]);
+  expect(rowNamed("From your bank")?.querySelector(".tds-dep__method-sub")?.textContent).toBe("1-3 business days");
+  expect(container.querySelector(".tds-tag")).toBeNull();
 });
 
-it("draws Cash out after the deposit methods and before the faucet, with no tag", async () => {
-  const onCashOut = vi.fn();
-  await renderChooser({ onCashOut });
-  expect(rowTitles()).toEqual(["Deposit crypto", "Bank transfer", "Apple Pay or Google Pay", "Cash out", "Test faucet"]);
-  const row = rowNamed("Cash out");
+it("shows three decorative logos led by Thru in the crypto row", async () => {
+  await renderChooser();
+  const row = rowNamed("Deposit crypto");
+  const marks = row?.querySelectorAll(".tds-dep__method-art .tds-dep__fan");
+  expect(marks).toHaveLength(3);
+  expect(marks?.[0]?.querySelector('svg.tds-thru-disc[aria-hidden="true"]')).toBeTruthy();
+  expect(row?.textContent).toBe("Deposit cryptoAny chain, any token · from a wallet or exchange");
+  expect(row?.querySelector("title")).toBeNull();
+  expect(Array.from(row?.querySelectorAll("img") ?? [], (img) => img.getAttribute("alt"))).toEqual(["", ""]);
+});
+
+it("draws Move funds with a US bank transfer row, and Send when the host offers it", async () => {
+  const onBank = vi.fn();
+  await act(async () => root.render(<WalletSheet.Withdraw onBank={onBank} />));
+  expect(container.querySelector(".tds-screen__header")?.textContent).toBe("Move funds");
+  expect(rowTitles()).toEqual(["Bank transfer"]);
+  const row = rowNamed("Bank transfer");
   expect(row?.querySelector(".tds-dep__method-sub")?.textContent).toBe("To a US bank");
-  expect(row?.querySelector(".tds-dep__method-glyph svg")).not.toBeNull();
-  expect(rowNamed("Bank transfer")?.querySelector(".tds-tag")).not.toBeNull();
-  expect(row?.querySelector(".tds-tag")).toBeNull();
-  expect(container.querySelector(".tds-dep__methods + .tds-dep__lands")).not.toBeNull();
+  expect(container.querySelector(".tds-tag")).toBeNull();
   await act(async () => row?.click());
-  expect(onCashOut).toHaveBeenCalledTimes(1);
-
-  await renderChooser({ onCashOut, cashOutTitle: "Withdraw", cashOutDescription: "To your bank" });
-  expect(rowNamed("Withdraw")?.querySelector(".tds-dep__method-sub")?.textContent).toBe("To your bank");
-});
-
-it("navigates from the accordion too, without a panel of its own", async () => {
-  const onCashOut = vi.fn();
-  const onCollapse = vi.fn();
-  await renderChooser({ onCashOut, open: "bank", onCollapse });
-  const row = rowNamed("Cash out");
-  expect(row?.parentElement?.classList.contains("tds-dep__methods")).toBe(true);
-  expect(row?.hasAttribute("aria-expanded")).toBe(false);
-  await act(async () => row?.click());
-  expect(onCashOut).toHaveBeenCalledTimes(1);
-  expect(onCollapse).not.toHaveBeenCalled();
-  expect(container.querySelectorAll(".tds-dep__panel")).toHaveLength(4);
+  expect(onBank).toHaveBeenCalledTimes(1);
+  const onSend = vi.fn();
+  await act(async () => root.render(<WalletSheet.Withdraw onBank={onBank} onSend={onSend} />));
+  expect(rowTitles()).toEqual(["Send", "Bank transfer"]);
+  await act(async () => rowNamed("Send")?.click());
+  expect(onSend).toHaveBeenCalledTimes(1);
 });

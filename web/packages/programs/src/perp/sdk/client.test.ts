@@ -193,6 +193,48 @@ describe('createPerpsClient', () => {
     expect(env.reads).toContain(A.seatArena);
   });
 
+  it('reads the platform binding from the indexer, or from the chain when an older indexer omits it', async () => {
+    const indexed = (fees: Record<string, unknown>) => vi.fn(async (url: string) => {
+      if (!url.endsWith(`/v1/markets/${A.seatArena}`)) return new Response('{}', { status: 503 });
+      return new Response(JSON.stringify({
+        data: {
+          statusFlags: 0, exchangeStatusFlags: 0, lotSize: '1', tickSize: '5000', nextOrderId: '1', priceCap: '9', maxPositionLots: '9', openInterestLots: '0', badDebt: '0',
+          orderArena: A.orderArena, bidsCbook: A.bidsCbook, asksCbook: A.asksCbook, quoteVault: A.quoteVault, marketAuthority: A.marketAuthority, oracleFeed: A.oracleFeed,
+          markNum: '1', markDen: '1', initialMarginBps: 500, maintenanceMarginBps: 250, liquidationFeeBps: 100, oracleExponent: -8, maxMarkAgeNs: '0', crossUpnlHaircutBps: 0,
+          funding: FUNDING_JSON, risk: RISK_JSON, fees: { ...FEES_JSON, takerFeePpm: 300, ...fees },
+        },
+        meta: {},
+      }), { status: 200 });
+    });
+    const live = { takerFeePpm: 100, makerFeePpm: 20, maxMarketTakerPpm: 0, maxMarketMakerPpm: 0, minMarketMakerPpm: 0, timelockNs: 0n };
+    const config = { admin: OWNER, pendingAdmin: null, live, pending: null, activationNs: 0n, claimedTotal: 0n, createdNs: 0n };
+
+    /* A current indexer: the binding, the signed maker fee and the platform balance come from it. */
+    const bound = await client({ indexerUrl: 'https://indexer.example', fetch: indexed({ makerFeePpm: 50, pendingMakerFeePpm: 0, pendingMaker: false, platformBound: true, platformFeeBalance: '77', accountType: 6 }) });
+    const platformConfig = vi.spyOn(bound.client, 'getPlatformConfig').mockResolvedValue(config);
+    expect(await bound.client.getFees('BTC-UUSD')).toMatchObject({
+      marketFees: { takerFeePpm: 300, makerFeePpm: 50 },
+      platform: { takerFeePpm: 100, makerFeePpm: 20 },
+      effective: { takerFeePpm: 400, makerFeePpm: 70 },
+      platformBound: true,
+      platformFeeBalance: 77n,
+    });
+    expect(platformConfig).toHaveBeenCalledTimes(1);
+    expect(bound.env.reads).not.toContain(A.seatArena);
+
+    /* An unbound market from a current indexer: no chain read, no platform config. */
+    const unbound = await client({ indexerUrl: 'https://indexer.example', fetch: indexed({ makerFeePpm: 0, platformBound: false, platformFeeBalance: '0' }) });
+    const unboundConfig = vi.spyOn(unbound.client, 'getPlatformConfig');
+    expect(await unbound.client.getFees('BTC-UUSD')).toMatchObject({ platformBound: false, platform: { takerFeePpm: 0, makerFeePpm: 0 }, effective: { takerFeePpm: 300 } });
+    expect(unboundConfig).not.toHaveBeenCalled();
+    expect(unbound.env.reads).not.toContain(A.seatArena);
+
+    /* An older indexer omits the v2 fields: the binding is read from the market header on chain. */
+    const older = await client({ indexerUrl: 'https://indexer.example', fetch: indexed({}) });
+    expect(await older.client.getFees('BTC-UUSD')).toMatchObject({ platformBound: false, rates: { takerFeePpm: 0 } });
+    expect(older.env.reads).toContain(A.seatArena);
+  });
+
   /* An indexer serving `total` items in pages of the requested limit. */
   function pagedIndexer(routes: Record<string, { total: number; item: (i: number) => Record<string, unknown>; endless?: boolean }>) {
     const calls: URL[] = [];
@@ -310,6 +352,10 @@ describe('perpMarketFromIndexer', () => {
       pendingTakerFeePpm: 400, pendingBuilderFeeCapPpm: 0, pendingActivationNs: '7200000000000',
     };
     expect(perpMarketFromIndexer({ ...market, fees }).fees).toEqual({ ...fees, pendingActivationNs: 7_200_000_000_000n });
+    /* Market header v2 fields, when the indexer serves them. */
+    const v2 = { ...fees, makerFeePpm: 40, pendingMakerFeePpm: 60, pendingMaker: true, platformBound: true, platformFeeBalance: '12', accountType: 6 };
+    expect(perpMarketFromIndexer({ ...market, fees: v2 }).fees).toEqual({ ...v2, pendingActivationNs: 7_200_000_000_000n, platformFeeBalance: 12n });
+    expect(() => perpMarketFromIndexer({ ...market, fees: { ...v2, platformFeeBalance: 1.5 } })).toThrow('fees.platformFeeBalance');
     expect(() => perpMarketFromIndexer({ ...market, fees: null })).toThrow('indexer field fees is not an object');
     expect(() => perpMarketFromIndexer({ ...market, fees: 'x' })).toThrow('indexer field fees is not an object');
     const seat = {
@@ -564,10 +610,16 @@ describe('builder codes and fees', () => {
     withFees(perps, { takerFeePpm: 300, makerRebatePpm: 100, builderFeeCapPpm: 1000, pendingTakerFeePpm: 500, pendingActivationNs: 2_000n }, { feeBalance: 59n, insuranceBalance: 15n });
     expect(await perps.getFees('BTC-UUSD')).toEqual({
       market: A.seatArena,
-      rates: { takerFeePpm: 300, makerRebatePpm: 100, builderFeeCapPpm: 1000, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0 },
+      rates: { takerFeePpm: 300, makerRebatePpm: 100, makerFeePpm: -100, builderFeeCapPpm: 1000, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0 },
       pending: { takerFeePpm: 500, builderFeeCapPpm: 0, activationNs: 2_000n },
       feeBalance: 59n,
       insuranceBalance: 15n,
+      /* An unbound market: no platform level. */
+      marketFees: { takerFeePpm: 300, makerFeePpm: -100 },
+      platform: { takerFeePpm: 0, makerFeePpm: 0 },
+      effective: { takerFeePpm: 300, makerFeePpm: -100 },
+      platformBound: false,
+      platformFeeBalance: 0n,
     });
     /* Once due, the increase is the rate in effect. */
     const later = await builderChain({ nowNs: () => 2_000n });

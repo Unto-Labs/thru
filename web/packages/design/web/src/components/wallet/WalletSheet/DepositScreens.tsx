@@ -5,7 +5,6 @@ import QRCode from "qrcode";
 import { cn } from "../../../utils";
 import { Button } from "../../Button/Button";
 import { Checkbox } from "../../Checkbox/Checkbox";
-import { Tag } from "../../Tag/Tag";
 import { Input } from "../../Input/Input";
 import { Spinner } from "../../Spinner/Spinner";
 import { Stepper } from "../../Stepper/Stepper";
@@ -362,19 +361,14 @@ export interface WalletSheetDepositProps {
   methods?: WalletSheetDepositMethod[];
   cryptoTitle?: React.ReactNode;
   cryptoDescription?: React.ReactNode;
-  /** Registry chain ids for the fanned logos (default Ethereum, Solana, Base). */
+  /** Registry chain ids for the logos after the Thru disc (default Ethereum, Solana). */
   cryptoChainIds?: number[];
   bankTitle?: React.ReactNode;
   bankDescription?: React.ReactNode;
-  bankTag?: React.ReactNode;
   cardTitle?: React.ReactNode;
   cardDescription?: React.ReactNode;
   faucetTitle?: React.ReactNode;
   faucetDescription?: React.ReactNode;
-  /** Draws a "Cash out" row after the deposit methods. It always navigates, even in accordion mode. */
-  onCashOut?: () => void;
-  cashOutTitle?: React.ReactNode;
-  cashOutDescription?: React.ReactNode;
   /** "Deposits land in ● Main · taAAAA…AAMD" footer; omit to hide. */
   destination?: DepositDestinationInfo;
   onCrypto?: () => void;
@@ -403,7 +397,6 @@ export interface WalletSheetDepositProps {
 }
 
 interface DepositMethodRowProps {
-  tag?: React.ReactNode;
   art: React.ReactNode;
   title: React.ReactNode;
   description: React.ReactNode;
@@ -417,7 +410,7 @@ interface DepositMethodRowProps {
 
 /** One chooser row: a plain button, or (accordion mode) a collapsible whose
  *  panel unfolds the rail under the row. */
-function DepositMethodRow({ art, title, description, tag, onSelect, open, onCollapse, panel, panelRef }: DepositMethodRowProps) {
+function DepositMethodRow({ art, title, description, onSelect, open, onCollapse, panel, panelRef }: DepositMethodRowProps) {
   const row = (
     <>
       <span className="tds-dep__method-art">{art}</span>
@@ -425,7 +418,6 @@ function DepositMethodRow({ art, title, description, tag, onSelect, open, onColl
         <span className="tds-dep__method-title">{title}</span>
         <span className="tds-dep__method-sub">{description}</span>
       </span>
-      {tag != null && <Tag>{tag}</Tag>}
       <ChevronRight width={14} height={14} className="tds-dep__method-chev" />
     </>
   );
@@ -458,17 +450,13 @@ function DepositScreen({
   methods = ["crypto", "card"],
   cryptoTitle = "Deposit crypto",
   cryptoDescription = "Any chain, any token · from a wallet or exchange",
-  cryptoChainIds = [1, 501, 8453],
-  bankTitle = "Bank transfer",
+  cryptoChainIds = [1, 501],
+  bankTitle = "From your bank",
   bankDescription = "1-3 business days",
-  bankTag = "New",
   cardTitle = "Apple Pay or Google Pay",
   cardDescription = "Debit card via Coinbase · US only",
   faucetTitle = "Test faucet",
   faucetDescription = "Test tokens with no real value · developer mode",
-  onCashOut,
-  cashOutTitle = "Cash out",
-  cashOutDescription = "To a US bank",
   destination,
   onCrypto,
   onBank,
@@ -490,28 +478,11 @@ function DepositScreen({
     <Screen className={cn(accordion && "tds-dep__chooser--accordion")}>
       <Screen.Header icon={<PlusCircle width={18} height={18} />} title={title} content={description} />
       <div className="tds-dep__methods">
-        {methods.includes("crypto") && (
-          <DepositMethodRow
-            art={cryptoChainIds.map((id) => (
-              <span key={id} className="tds-dep__fan">
-                <NetworkLogo option={{ id: String(id), name: chainMeta(id).name, chainId: id }} size={22} />
-              </span>
-            ))}
-            title={cryptoTitle}
-            description={cryptoDescription}
-            onSelect={onCrypto}
-            open={accordion ? open === "crypto" : undefined}
-            onCollapse={onCollapse}
-            panel={cryptoPanel}
-            panelRef={cryptoPanelRef}
-          />
-        )}
         {methods.includes("bank") && (
           <DepositMethodRow
             art={<span className="tds-dep__method-glyph"><BankIcon width={20} height={20} /></span>}
             title={bankTitle}
             description={bankDescription}
-            tag={bankTag}
             onSelect={onBank}
             open={accordion ? open === "bank" : undefined}
             onCollapse={onCollapse}
@@ -535,16 +506,26 @@ function DepositScreen({
             panelRef={cardPanelRef}
           />
         )}
-        {onCashOut && (
+        {methods.includes("crypto") && (
           <DepositMethodRow
-            art={
-              <span className="tds-dep__method-glyph">
-                <ArrowUpRight width={20} height={20} />
+            art={[
+              <ThruDisc size={22} />,
+              ...cryptoChainIds.map((id) => (
+                <NetworkLogo option={{ id: String(id), name: chainMeta(id).name, chainId: id }} size={22} />
+              )),
+            ].map((mark, i, marks) => (
+              /* Thru leads; each logo tucks under the one before it. */
+              <span key={i} className="tds-dep__fan" style={{ zIndex: marks.length - i }}>
+                {mark}
               </span>
-            }
-            title={cashOutTitle}
-            description={cashOutDescription}
-            onSelect={onCashOut}
+            ))}
+            title={cryptoTitle}
+            description={cryptoDescription}
+            onSelect={onCrypto}
+            open={accordion ? open === "crypto" : undefined}
+            onCollapse={onCollapse}
+            panel={cryptoPanel}
+            panelRef={cryptoPanelRef}
           />
         )}
         {methods.includes("faucet") && (
@@ -577,6 +558,45 @@ function DepositScreen({
   );
 }
 
+export interface WalletSheetWithdrawProps {
+  onBank?: () => void;
+  /** A host action: the Send row shows when this is set. */
+  onSend?: () => void;
+}
+
+/** The Move funds chooser. Bank transfers go to US banks only for now. */
+function WithdrawScreen({ onBank, onSend }: WalletSheetWithdrawProps) {
+  return (
+    <Screen>
+      <Screen.Header icon={<ArrowUpRight width={18} height={18} />} title="Move funds" />
+      <div className="tds-dep__methods">
+        {onSend && (
+          <DepositMethodRow
+            art={
+              <span className="tds-dep__method-glyph">
+                <ArrowUpRight width={20} height={20} />
+              </span>
+            }
+            title="Send"
+            description="To a Thru address"
+            onSelect={onSend}
+          />
+        )}
+        <DepositMethodRow
+          art={
+            <span className="tds-dep__method-glyph">
+              <BankIcon width={20} height={20} />
+            </span>
+          }
+          title="Bank transfer"
+          description="To a US bank"
+          onSelect={onBank}
+        />
+      </div>
+    </Screen>
+  );
+}
+
 export interface WalletSheetDepositAgreementProps {
   title: React.ReactNode;
   description?: React.ReactNode;
@@ -590,7 +610,6 @@ export interface WalletSheetDepositAgreementProps {
   agreeLabel: React.ReactNode;
   continueLabel?: React.ReactNode;
   onContinue: () => void;
-  embedded?: boolean;
 }
 
 function DepositAgreement({
@@ -606,11 +625,10 @@ function DepositAgreement({
   agreeLabel,
   continueLabel = "Continue",
   onContinue,
-  embedded = false,
 }: WalletSheetDepositAgreementProps) {
   const labelId = React.useId();
-  const content = (
-    <>
+  return (
+    <Screen className="tds-dep__agreement">
       <StepHeader title={title} description={description} step={step} />
       <section className="tds-dep__field" aria-labelledby={labelId}>
         <div className="tds-dep__agreement-label">
@@ -632,10 +650,8 @@ function DepositAgreement({
       <Button variant="primary" className="tds-wsheet__cta" disabled={!agreed} onClick={onContinue}>
         {continueLabel}
       </Button>
-    </>
+    </Screen>
   );
-  if (embedded) return <div className="tds-dep__agreement tds-dep__embedded">{content}</div>;
-  return <Screen className="tds-dep__agreement">{content}</Screen>;
 }
 
 export interface WalletSheetDepositCryptoProps {
@@ -1542,12 +1558,9 @@ export interface WalletSheetDepositVerifiedProps {
   title?: React.ReactNode;
   step?: DepositStepProgress;
   items: StepItem[];
-  onDone: () => void;
+  /** Omit while the screen moves on by itself (the bank details are being set up). */
+  onDone?: () => void;
   doneLabel?: React.ReactNode;
-  /** The button can't be used yet (the bank details are still being set up). */
-  disabled?: boolean;
-  /** Read out by screen readers when it changes, e.g. "Bank details ready". */
-  announce?: React.ReactNode;
 }
 
 function DepositVerified({
@@ -1556,19 +1569,16 @@ function DepositVerified({
   items,
   onDone,
   doneLabel = "Done",
-  disabled,
-  announce,
 }: WalletSheetDepositVerifiedProps) {
   return (
     <Screen>
       <StepHeader title={title} step={step} />
       <Steps items={items} />
-      <span role="status" className="tds-dep__sr-status">
-        {announce}
-      </span>
-      <Button variant="primary" className="tds-wsheet__cta" onClick={onDone} disabled={disabled}>
-        {doneLabel}
-      </Button>
+      {onDone && (
+        <Button variant="primary" className="tds-wsheet__cta" onClick={onDone}>
+          {doneLabel}
+        </Button>
+      )}
     </Screen>
   );
 }
@@ -1618,6 +1628,7 @@ function DepositDone({ amount, description, rows, onDone, doneLabel = "Done" }: 
 
 export const DepositScreens = {
   Deposit: DepositScreen,
+  Withdraw: WithdrawScreen,
   DepositCrypto,
   DepositAgreement,
   DepositCard,

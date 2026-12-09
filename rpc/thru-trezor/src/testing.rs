@@ -10,8 +10,10 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 
-use trezor_noise_rust_crypto::{Aes256Gcm, X25519};
+use trezor_noise_rust_crypto::Aes256Gcm;
 use trezor_thp::channel::{Cipher, DH, U8Array};
+
+use crate::thp::X25519;
 
 /// Which side of the channel is running code right now (both run in the
 /// test's thread).

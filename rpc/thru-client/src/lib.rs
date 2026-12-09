@@ -70,6 +70,9 @@ const POLL_INTERVAL: Duration = Duration::from_millis(500);
 const PINNED_READ_RETRIES: u32 = 10;
 /* Rate-limit backoff: 0.5 s doubling to 8 s, about 30 s across all retries. */
 const RATE_LIMIT_RETRIES: u32 = 6;
+/* Sends retry briefly (0.5 s + 1 s): a signed transaction expires a few
+slots after its start slot, so a long wait would only end in an expiry. */
+const RATE_LIMIT_SEND_RETRIES: u32 = 2;
 const RATE_LIMIT_INITIAL_BACKOFF: Duration = Duration::from_millis(500);
 const RATE_LIMIT_MAX_BACKOFF: Duration = Duration::from_secs(8);
 /* ListAccounts caps a page at 1000 accounts. */
@@ -87,6 +90,7 @@ pub struct ClientBuilder {
     /// [`build`](Self::build) so the builder methods are order-independent.
     https: bool,
     announce_pending_signature: bool,
+    retry_rate_limits: bool,
 }
 
 impl ClientBuilder {
@@ -101,6 +105,7 @@ impl ClientBuilder {
             insecure: false,
             https: false,
             announce_pending_signature: false,
+            retry_rate_limits: false,
         }
     }
 
@@ -156,6 +161,22 @@ impl ClientBuilder {
         self
     }
 
+    /// Retry calls the node or its edge refused for a rate limit. Off by
+    /// default: a refusal is returned at once, so a caller without an API key
+    /// sees the hint to create one right away, and no consumer adds load to a
+    /// saturated edge unless it asks to.
+    ///
+    /// When on, reads, state proofs and batch sends back off and retry up to
+    /// 6 times (0.5 s doubling to 8 s), a send or send-and-track open is
+    /// resent with the same signed bytes up to twice, and the transaction
+    /// pollers keep polling through refusals until their deadline. A wait the
+    /// edge asks for past 8 s, or past the call's deadline, returns the
+    /// refusal instead.
+    pub fn retry_rate_limits(mut self, enabled: bool) -> Self {
+        self.retry_rate_limits = enabled;
+        self
+    }
+
     /// Build the client.
     pub fn build(self) -> Result<Client> {
         // Configure TLS here (not in `http_endpoint`) so `insecure` takes effect
@@ -200,6 +221,7 @@ impl ClientBuilder {
             timeout: self.timeout,
             auth_header,
             announce_pending_signature: self.announce_pending_signature,
+            retry_rate_limits: self.retry_rate_limits,
         })
     }
 }
@@ -281,6 +303,7 @@ pub struct Client {
     timeout: Duration,
     auth_header: Option<MetadataValue<tonic::metadata::Ascii>>,
     announce_pending_signature: bool,
+    retry_rate_limits: bool,
 }
 
 impl Client {
@@ -301,7 +324,7 @@ impl Client {
         view: Option<AccountView>,
         version_context: Option<VersionContext>,
     ) -> Result<Option<Account>> {
-        let mut client = QueryServiceClient::new(self.channel.clone())
+        let client = QueryServiceClient::new(self.channel.clone())
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
         let pubkey_bytes = pubkey_bytes(pubkey)?;
@@ -318,15 +341,15 @@ impl Client {
             data_slice: None,
         };
 
-        let mut grpc_request = Request::new(request);
-        self.apply_metadata(&mut grpc_request);
-        grpc_request.set_timeout(self.timeout);
-
-        match client.get_account(grpc_request).await {
-            Ok(response) => {
-                let account = response.into_inner();
-                Ok(Some(Account::from_proto(account)?))
-            }
+        let result = self
+            .with_rate_limit_retry(self.rate_limit_retries(RATE_LIMIT_RETRIES), || {
+                let request = self.request(request.clone(), self.timeout);
+                let mut client = client.clone();
+                async move { client.get_account(request).await }
+            })
+            .await;
+        match result {
+            Ok(account) => Ok(Some(Account::from_proto(account)?)),
             Err(status) if status.code() == tonic::Code::NotFound => Ok(None),
             Err(status) => Err(ClientError::from(status)),
         }
@@ -401,15 +424,16 @@ impl Client {
 
     /// Get chain information including chain ID.
     pub async fn get_chain_info(&self) -> Result<ChainInfo> {
-        let mut client = QueryServiceClient::new(self.channel.clone())
+        let client = QueryServiceClient::new(self.channel.clone())
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
-        let mut request = Request::new(servicesv1::GetChainInfoRequest {});
-        self.apply_metadata(&mut request);
-        request.set_timeout(self.timeout);
-
-        let response = client.get_chain_info(request).await?;
-        let message = response.into_inner();
+        let message = self
+            .with_rate_limit_retry(self.rate_limit_retries(RATE_LIMIT_RETRIES), || {
+                let request = self.request(servicesv1::GetChainInfoRequest {}, self.timeout);
+                let mut client = client.clone();
+                async move { client.get_chain_info(request).await }
+            })
+            .await?;
         Ok(ChainInfo {
             chain_id: message.chain_id as u16,
             min_lock_time: message.min_lock_time,
@@ -433,15 +457,16 @@ impl Client {
 
     /// Get the current block heights.
     pub async fn get_block_height(&self) -> Result<BlockHeight> {
-        let mut client = QueryServiceClient::new(self.channel.clone())
+        let client = QueryServiceClient::new(self.channel.clone())
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
-        let mut grpc_request = Request::new(servicesv1::GetHeightRequest {});
-        self.apply_metadata(&mut grpc_request);
-        grpc_request.set_timeout(self.timeout);
-
-        let response = client.get_height(grpc_request).await?;
-        let message = response.into_inner();
+        let message = self
+            .with_rate_limit_retry(self.rate_limit_retries(RATE_LIMIT_RETRIES), || {
+                let request = self.request(servicesv1::GetHeightRequest {}, self.timeout);
+                let mut client = client.clone();
+                async move { client.get_height(request).await }
+            })
+            .await?;
         Ok(BlockHeight {
             finalized_height: message.finalized,
             executed_height: message.locally_executed,
@@ -589,12 +614,10 @@ impl Client {
             let request =
                 list_accounts_by_owner_request(&owner_bytes, state, remaining, page_token);
             let message = self
-                .with_rate_limit_retry(|| {
-                    let mut grpc_request = Request::new(request.clone());
-                    self.apply_metadata(&mut grpc_request);
-                    grpc_request.set_timeout(self.timeout);
+                .with_rate_limit_retry(RATE_LIMIT_RETRIES, || {
+                    let request = self.request(request.clone(), self.timeout);
                     let mut client = client.clone();
-                    async move { client.list_accounts(grpc_request).await }
+                    async move { client.list_accounts(request).await }
                 })
                 .await?;
 
@@ -628,12 +651,10 @@ impl Client {
             data_slice: None,
         };
         let result = self
-            .with_rate_limit_retry(|| {
-                let mut grpc_request = Request::new(request.clone());
-                self.apply_metadata(&mut grpc_request);
-                grpc_request.set_timeout(self.timeout);
+            .with_rate_limit_retry(RATE_LIMIT_RETRIES, || {
+                let request = self.request(request.clone(), self.timeout);
                 let mut client = client.clone();
-                async move { client.get_account(grpc_request).await }
+                async move { client.get_account(request).await }
             })
             .await;
         match result {
@@ -643,10 +664,33 @@ impl Client {
         }
     }
 
+    /// `retries` when [`ClientBuilder::retry_rate_limits`] is on, else 0.
+    fn rate_limit_retries(&self, retries: u32) -> u32 {
+        if self.retry_rate_limits { retries } else { 0 }
+    }
+
     /// Run a unary call, retrying with exponential backoff while the node or
-    /// its edge reports rate limiting.
+    /// its edge reports rate limiting. A refused call was not executed, so
+    /// this is safe for sends too.
     async fn with_rate_limit_retry<T, F, Fut>(
         &self,
+        max_retries: u32,
+        call: F,
+    ) -> std::result::Result<T, tonic::Status>
+    where
+        F: FnMut() -> Fut,
+        Fut: std::future::Future<Output = std::result::Result<tonic::Response<T>, tonic::Status>>,
+    {
+        self.with_rate_limit_retry_until(max_retries, Instant::now() + self.timeout, call)
+            .await
+    }
+
+    /// As [`with_rate_limit_retry`](Self::with_rate_limit_retry), but no wait
+    /// ends past `deadline`: a refusal whose wait would is returned as is.
+    async fn with_rate_limit_retry_until<T, F, Fut>(
+        &self,
+        max_retries: u32,
+        deadline: Instant,
         mut call: F,
     ) -> std::result::Result<T, tonic::Status>
     where
@@ -656,15 +700,19 @@ impl Client {
         let mut backoff = RATE_LIMIT_INITIAL_BACKOFF;
         let mut retries = 0;
         loop {
-            match call().await {
+            let status = match call().await {
                 Ok(response) => return Ok(response.into_inner()),
-                Err(status) if is_rate_limited(&status) && retries < RATE_LIMIT_RETRIES => {
-                    retries += 1;
-                    time::sleep(backoff).await;
-                    backoff = (backoff * 2).min(RATE_LIMIT_MAX_BACKOFF);
-                }
-                Err(status) => return Err(status),
+                Err(status) => status,
+            };
+            if !is_rate_limited(&status) || retries >= max_retries {
+                return Err(status);
             }
+            let Some(wait) = rate_limit_wait(&status, backoff, Instant::now(), deadline) else {
+                return Err(status);
+            };
+            retries += 1;
+            time::sleep(wait).await;
+            backoff = (backoff * 2).min(RATE_LIMIT_MAX_BACKOFF);
         }
     }
 
@@ -867,12 +915,16 @@ impl Client {
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
         let deadline = Instant::now() + timeout;
+        let mut last_refusal = None;
 
         loop {
             if Instant::now() >= deadline {
-                return Err(ClientError::TransactionVerification(
-                    "Transaction not found within timeout".to_string(),
-                ));
+                /* Refused until the deadline is not "not found". */
+                return Err(last_refusal.map(ClientError::from).unwrap_or_else(|| {
+                    ClientError::TransactionVerification(
+                        "Transaction not found within timeout".to_string(),
+                    )
+                }));
             }
 
             let request = servicesv1::GetTransactionRequest {
@@ -890,6 +942,7 @@ impl Client {
 
             match client.get_transaction(grpc_request).await {
                 Ok(response) => {
+                    last_refusal = None;
                     let transaction_proto = response.into_inner();
                     if transaction_proto.slot.unwrap_or(0) != 0 {
                         return self
@@ -898,15 +951,17 @@ impl Client {
                     }
                 }
                 Err(status) => {
-                    /* Only retry on NOT_FOUND errors; fail immediately on other errors */
-                    if status.code() != tonic::Code::NotFound {
+                    if !is_retryable_poll(&status, self.retry_rate_limits) {
                         return Err(ClientError::from(status));
                     }
-                    /* For NOT_FOUND, continue looping and retry */
+                    last_refusal = is_rate_limited(&status).then_some(status);
                 }
             }
 
-            time::sleep(POLL_INTERVAL).await;
+            let wait = last_refusal.as_ref().map_or(POLL_INTERVAL, |status| {
+                POLL_INTERVAL.max(retry_after(status).min(RATE_LIMIT_MAX_BACKOFF))
+            });
+            time::sleep(wait.min(deadline.saturating_duration_since(Instant::now()))).await;
         }
     }
 
@@ -997,7 +1052,7 @@ impl Client {
         transaction: &[u8],
         timeout: Duration,
     ) -> Result<servicesv1::SendAndTrackTxnResponse> {
-        let mut client = CommandServiceClient::new(self.channel.clone())
+        let client = CommandServiceClient::new(self.channel.clone())
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
         let request = servicesv1::SendAndTrackTxnRequest {
@@ -1011,12 +1066,20 @@ impl Client {
             min_consensus: None,
         };
 
-        let mut grpc_request = Request::new(request);
-        self.apply_metadata(&mut grpc_request);
-        grpc_request.set_timeout(self.timeout + timeout);
-
-        let mut stream = client.send_and_track_txn(grpc_request).await?.into_inner();
+        /* One deadline covers the rate-limit retries and the stream, so a
+        retried open does not extend the caller's timeout. */
         let deadline = Instant::now() + timeout;
+        let mut stream = self
+            .with_rate_limit_retry_until(
+                self.rate_limit_retries(RATE_LIMIT_SEND_RETRIES),
+                deadline,
+                || {
+                    let request = self.request(request.clone(), self.timeout + timeout);
+                    let mut client = client.clone();
+                    async move { client.send_and_track_txn(request).await }
+                },
+            )
+            .await?;
 
         while Instant::now() < deadline {
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -1048,7 +1111,7 @@ impl Client {
         account_pubkey: &Pubkey,
         config: &MakeStateProofConfig,
     ) -> Result<Vec<u8>> {
-        let mut client = QueryServiceClient::new(self.channel.clone())
+        let client = QueryServiceClient::new(self.channel.clone())
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
         let pubkey_bytes = pubkey_bytes(account_pubkey)?;
@@ -1068,12 +1131,14 @@ impl Client {
             }),
         };
 
-        let mut grpc_request = Request::new(request);
-        self.apply_metadata(&mut grpc_request);
-        grpc_request.set_timeout(self.timeout);
-
-        let response = client.generate_state_proof(grpc_request).await?;
-        let proof_message = response.into_inner().proof.ok_or_else(|| {
+        let response = self
+            .with_rate_limit_retry(self.rate_limit_retries(RATE_LIMIT_RETRIES), || {
+                let request = self.request(request.clone(), self.timeout);
+                let mut client = client.clone();
+                async move { client.generate_state_proof(request).await }
+            })
+            .await?;
+        let proof_message = response.proof.ok_or_else(|| {
             ClientError::TransactionSubmission("empty state proof response".into())
         })?;
 
@@ -1278,18 +1343,31 @@ impl Client {
         }
     }
 
+    /// A request for `message` with this client's metadata and `timeout`.
+    fn request<T>(&self, message: T, timeout: Duration) -> Request<T> {
+        let mut request = Request::new(message);
+        self.apply_metadata(&mut request);
+        request.set_timeout(timeout);
+        request
+    }
+
     pub async fn send_transaction(&self, transaction: &[u8]) -> Result<[u8; 64]> {
-        let mut client = CommandServiceClient::new(self.channel.clone())
+        let client = CommandServiceClient::new(self.channel.clone())
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
-        let mut grpc_request = Request::new(servicesv1::SendTransactionRequest {
-            raw_transaction: transaction.to_vec(),
-        });
-        self.apply_metadata(&mut grpc_request);
-        grpc_request.set_timeout(self.timeout);
-
-        let response = client.send_transaction(grpc_request).await?;
-        let signature = response.into_inner().signature.ok_or_else(|| {
+        let response = self
+            .with_rate_limit_retry(self.rate_limit_retries(RATE_LIMIT_SEND_RETRIES), || {
+                let request = self.request(
+                    servicesv1::SendTransactionRequest {
+                        raw_transaction: transaction.to_vec(),
+                    },
+                    self.timeout,
+                );
+                let mut client = client.clone();
+                async move { client.send_transaction(request).await }
+            })
+            .await?;
+        let signature = response.signature.ok_or_else(|| {
             ClientError::TransactionSubmission("missing signature in response".into())
         })?;
         let signature_bytes =
@@ -1310,20 +1388,24 @@ impl Client {
         transactions: &[Vec<u8>],
         num_retries: i32,
     ) -> Result<Vec<([u8; 64], bool)>> {
-        let mut client = CommandServiceClient::new(self.channel.clone())
+        let client = CommandServiceClient::new(self.channel.clone())
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
-        let mut grpc_request = Request::new(servicesv1::BatchSendTransactionsRequest {
-            raw_transactions: transactions.to_vec(),
-            num_retries,
-        });
-        self.apply_metadata(&mut grpc_request);
-        grpc_request.set_timeout(self.timeout);
-
-        let response = client
-            .batch_send_transactions(grpc_request)
-            .await?
-            .into_inner();
+        /* Full retries: batched writes are re-signed at a fresh slot by the
+        caller when they stall, so an expired write is not lost. */
+        let response = self
+            .with_rate_limit_retry(self.rate_limit_retries(RATE_LIMIT_RETRIES), || {
+                let request = self.request(
+                    servicesv1::BatchSendTransactionsRequest {
+                        raw_transactions: transactions.to_vec(),
+                        num_retries,
+                    },
+                    self.timeout,
+                );
+                let mut client = client.clone();
+                async move { client.batch_send_transactions(request).await }
+            })
+            .await?;
 
         let accepted = response.accepted;
         let mut out = Vec::with_capacity(response.signatures.len());
@@ -1426,10 +1508,12 @@ impl Client {
             .max_decoding_message_size(128 * 1024 * 1024) /* 128 MB */
             .max_encoding_message_size(128 * 1024 * 1024); /* 128 MB */
         let deadline = Instant::now() + timeout;
+        let mut last_refusal = None;
 
         loop {
             if Instant::now() >= deadline {
-                break;
+                /* Refused until the deadline is not "not found". */
+                return last_refusal.map_or(Ok(None), |status| Err(ClientError::from(status)));
             }
 
             let request = servicesv1::GetTransactionRequest {
@@ -1447,6 +1531,7 @@ impl Client {
 
             match client.get_transaction(grpc_request).await {
                 Ok(response) => {
+                    last_refusal = None;
                     let transaction = response.into_inner();
                     if transaction.slot.unwrap_or(0) != 0 {
                         return Ok(Some(transaction));
@@ -1454,18 +1539,18 @@ impl Client {
                 }
 
                 Err(status) => {
-                    /* Only retry on NOT_FOUND errors; fail immediately on other errors */
-                    if status.code() != tonic::Code::NotFound {
+                    if !is_retryable_poll(&status, self.retry_rate_limits) {
                         return Err(ClientError::from(status));
                     }
-                    /* For NOT_FOUND, continue looping and retry */
+                    last_refusal = is_rate_limited(&status).then_some(status);
                 }
             }
 
-            time::sleep(POLL_INTERVAL).await;
+            let wait = last_refusal.as_ref().map_or(POLL_INTERVAL, |status| {
+                POLL_INTERVAL.max(retry_after(status).min(RATE_LIMIT_MAX_BACKOFF))
+            });
+            time::sleep(wait.min(deadline.saturating_duration_since(Instant::now()))).await;
         }
-
-        Ok(None)
     }
 
     async fn transaction_proto_to_details(
@@ -2091,6 +2176,41 @@ fn list_accounts_by_owner_request(
         min_consensus: None,
         state: state.to_proto() as i32,
     }
+}
+
+/// How long to wait before retrying a rate-limited call: the larger of the
+/// local backoff and the edge's `retry-after`. None returns the refusal
+/// instead: the edge asked for more than `RATE_LIMIT_MAX_BACKOFF`, or the
+/// wait would end past the caller's deadline.
+fn rate_limit_wait(
+    status: &tonic::Status,
+    backoff: Duration,
+    now: Instant,
+    deadline: Instant,
+) -> Option<Duration> {
+    let asked = retry_after(status);
+    if asked > RATE_LIMIT_MAX_BACKOFF {
+        return None;
+    }
+    let wait = backoff.max(asked);
+    (now + wait <= deadline).then_some(wait)
+}
+
+/// The edge's `retry-after` (whole seconds) on a refusal, zero when absent.
+fn retry_after(status: &tonic::Status) -> Duration {
+    status
+        .metadata()
+        .get("retry-after")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .map_or(Duration::ZERO, Duration::from_secs)
+}
+
+/// True when a transaction poll should try again before its deadline: the
+/// transaction is not found yet, or the call was refused for a rate limit and
+/// `retry_rate_limits` is on.
+fn is_retryable_poll(status: &tonic::Status, retry_rate_limits: bool) -> bool {
+    status.code() == tonic::Code::NotFound || (retry_rate_limits && is_rate_limited(status))
 }
 
 /// True when a status reports a transient refusal worth retrying: rate
@@ -2816,6 +2936,109 @@ mod tests {
 
     /* Everything else stays a plain RPC error -- widening this would hide real
     failures behind a "you fell behind" message. */
+    fn limited_with_retry_after(seconds: &str) -> tonic::Status {
+        let mut status = tonic::Status::resource_exhausted("rate limit exceeded");
+        status
+            .metadata_mut()
+            .insert("retry-after", seconds.parse().unwrap());
+        status
+    }
+
+    #[test]
+    fn rate_limit_wait_refuses_a_retry_after_past_the_cap() {
+        let now = Instant::now();
+        let day = now + Duration::from_secs(2 * 86_400);
+        let status = limited_with_retry_after("86400");
+        assert_eq!(
+            rate_limit_wait(&status, RATE_LIMIT_INITIAL_BACKOFF, now, day),
+            None
+        );
+    }
+
+    #[test]
+    fn rate_limit_wait_refuses_a_wait_past_the_deadline() {
+        let now = Instant::now();
+        let status = limited_with_retry_after("2");
+        assert_eq!(
+            rate_limit_wait(
+                &status,
+                RATE_LIMIT_INITIAL_BACKOFF,
+                now,
+                now + Duration::from_secs(1)
+            ),
+            None
+        );
+        let plain = tonic::Status::resource_exhausted("rate limit exceeded");
+        assert_eq!(
+            rate_limit_wait(
+                &plain,
+                Duration::from_secs(4),
+                now,
+                now + Duration::from_secs(3)
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn rate_limit_wait_takes_the_larger_of_backoff_and_retry_after() {
+        let now = Instant::now();
+        let later = now + Duration::from_secs(60);
+        assert_eq!(
+            rate_limit_wait(
+                &limited_with_retry_after("1"),
+                RATE_LIMIT_INITIAL_BACKOFF,
+                now,
+                later
+            ),
+            Some(Duration::from_secs(1))
+        );
+        assert_eq!(
+            rate_limit_wait(
+                &limited_with_retry_after("1"),
+                Duration::from_secs(4),
+                now,
+                later
+            ),
+            Some(Duration::from_secs(4))
+        );
+    }
+
+    #[test]
+    fn retry_after_reads_the_edge_header_in_seconds() {
+        let mut status = tonic::Status::resource_exhausted("rate limit exceeded");
+        assert_eq!(retry_after(&status), Duration::ZERO);
+        status
+            .metadata_mut()
+            .insert("retry-after", " 2 ".parse().unwrap());
+        assert_eq!(retry_after(&status), Duration::from_secs(2));
+        status.metadata_mut().insert(
+            "retry-after",
+            "Wed, 21 Oct 2026 07:28:00 GMT".parse().unwrap(),
+        );
+        assert_eq!(retry_after(&status), Duration::ZERO);
+    }
+
+    #[test]
+    fn rate_limit_retries_are_off_by_default() {
+        assert!(!ClientBuilder::new().retry_rate_limits);
+        assert!(
+            ClientBuilder::new()
+                .retry_rate_limits(true)
+                .retry_rate_limits
+        );
+    }
+
+    #[test]
+    fn polls_retry_a_rate_limit_only_when_opted_in() {
+        let limited = tonic::Status::resource_exhausted("rate limit exceeded");
+        assert!(!is_retryable_poll(&limited, false));
+        assert!(is_retryable_poll(&limited, true));
+        let missing = tonic::Status::not_found("transaction not found");
+        assert!(is_retryable_poll(&missing, false));
+        assert!(is_retryable_poll(&missing, true));
+    }
+
     #[test]
     fn other_statuses_stay_rpc_errors() {
         for status in [

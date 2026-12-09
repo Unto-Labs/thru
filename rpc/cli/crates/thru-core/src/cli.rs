@@ -1994,11 +1994,23 @@ fn parse_agent_client(value: &str) -> Result<String, String> {
 }
 
 /// Organization API keys. `list` and `revoke` use the `thru auth login`
-/// credentials; `create` asks for approval in the browser instead.
+/// credentials; `create` asks for approval in the browser instead; `show`
+/// prints the key `thru auth login` stored on this machine.
 #[derive(Subcommand)]
 pub enum AuthKeysCommands {
     /// List the organization's API keys
     List,
+    /// Print the API key that `thru auth login` stored on this machine
+    ///
+    /// Prints only the key, in plaintext, for scripts. Pass it to the one
+    /// command that needs it:
+    ///
+    ///   THRU_API_KEY=$(thru auth keys show) node script.mjs
+    ///
+    /// Keep the key out of logs and transcripts: with `set -x` on, the shell
+    /// traces the expanded key. Run `thru auth login` first. Sends no request.
+    #[command(verbatim_doc_comment)]
+    Show,
     /// Create an API key after you approve it in the browser
     ///
     /// Every key needs your approval in the browser, even when this CLI is
@@ -2486,7 +2498,7 @@ pub enum WthruCommands {
         /// Destination WTHRU token account address
         dest_token_account: String,
 
-        /// Amount of native THRU to wrap (lamports)
+        /// Amount of native THRU to wrap (base units)
         amount: u64,
 
         /// Fee payer key reference (file path, keychain:<id>, or alias; defaults to 'default')
@@ -2516,7 +2528,7 @@ pub enum WthruCommands {
         /// Recipient native account address (ta...)
         recipient: String,
 
-        /// Amount of WTHRU to unwrap (lamports)
+        /// Amount of WTHRU to unwrap (base units)
         amount: u64,
 
         /// Fee payer/owner key reference (file path, keychain:<id>, or alias; defaults to 'default')
@@ -2695,7 +2707,7 @@ pub enum BondCommands {
         /// Block-producer signer (key name, ta… or hex)
         signer: String,
 
-        /// Recipient of the returned native lamports (key name, ta… or hex)
+        /// Recipient of the returned native THRU (key name, ta… or hex)
         dest: String,
 
         /// Fee payer/bond authority key reference (file path, keychain:<id>, or alias; defaults to 'default')

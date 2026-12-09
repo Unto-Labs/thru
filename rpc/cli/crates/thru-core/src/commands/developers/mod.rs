@@ -152,7 +152,8 @@ fn spends_pending_login(error: &CliError) -> bool {
     }
 }
 
-/// `POST /api/cli/keys` 201 body. `plaintext` is never printed or logged.
+/// `POST /api/cli/keys` 201 body. Login never prints or logs `plaintext`;
+/// only `thru auth keys show` prints it.
 #[derive(Deserialize)]
 struct ProvisionedKeyResponse {
     key: ProvisionedKeyInfo,
@@ -611,6 +612,10 @@ fn valid_token(token: &str) -> bool {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || b"._-~+/=".contains(&byte))
 }
+/// Whether `error` is a Developers failure with code `expected`.
+fn has_code(error: &CliError, expected: &str) -> bool {
+    matches!(error, CliError::Developers { code, .. } if code == expected)
+}
 fn failure(code: &str, message: &str, status: Option<u16>) -> CliError {
     CliError::Developers {
         code: code.into(),
@@ -624,13 +629,24 @@ fn failure(code: &str, message: &str, status: Option<u16>) -> CliError {
 struct Developers {
     origin: Url,
     client: Client,
+    /// Whether `THRU_API_KEY` may go to this origin even though it is neither
+    /// [`DEFAULT_ORIGIN`] nor loopback; set by [`SEND_API_KEY_VAR`].
+    send_api_key: bool,
 }
+
+/// The Developers origin used when `THRU_DEVELOPERS_URL` is unset.
+const DEFAULT_ORIGIN: &str = "https://dev.thru.org";
+
+/// Set to `1` to send `THRU_API_KEY` as the faucet bearer to a Developers
+/// origin other than [`DEFAULT_ORIGIN`] or loopback.
+const SEND_API_KEY_VAR: &str = "THRU_DEVELOPERS_SEND_API_KEY";
+
 /// The Developers origin selected by `THRU_DEVELOPERS_URL` (default
-/// `https://dev.thru.org`), validated like [`Developers::new`].
+/// [`DEFAULT_ORIGIN`]), validated like [`Developers::new`].
 fn configured_origin() -> Result<Url, CliError> {
     let origin = match std::env::var("THRU_DEVELOPERS_URL") {
         Ok(value) => value,
-        Err(std::env::VarError::NotPresent) => "https://dev.thru.org".into(),
+        Err(std::env::VarError::NotPresent) => DEFAULT_ORIGIN.into(),
         Err(_) => {
             return Err(failure(
                 "INVALID_ORIGIN",
@@ -644,13 +660,7 @@ fn configured_origin() -> Result<Url, CliError> {
 
 fn parse_origin(origin: &str) -> Result<Url, CliError> {
     let url = Url::parse(origin).map_err(|_| failure("INVALID_ORIGIN", "Developers URL must be an HTTPS origin (or explicit HTTP loopback for local development)", None))?;
-    let loopback = match url.host() {
-        Some(Host::Domain("localhost")) => true,
-        Some(Host::Ipv4(address)) => address.is_loopback(),
-        Some(Host::Ipv6(address)) => address.is_loopback(),
-        _ => false,
-    };
-    if !(url.scheme() == "https" || (url.scheme() == "http" && loopback))
+    if !(url.scheme() == "https" || (url.scheme() == "http" && is_loopback(&url)))
         || url.host().is_none()
         || !url.username().is_empty()
         || url.password().is_some()
@@ -667,9 +677,57 @@ fn parse_origin(origin: &str) -> Result<Url, CliError> {
     Ok(url)
 }
 
+fn is_loopback(url: &Url) -> bool {
+    match url.host() {
+        Some(Host::Domain("localhost")) => true,
+        Some(Host::Ipv4(address)) => address.is_loopback(),
+        Some(Host::Ipv6(address)) => address.is_loopback(),
+        _ => false,
+    }
+}
+
+/// Whether [`SEND_API_KEY_VAR`] is `1`.
+fn send_api_key_opted_in() -> bool {
+    std::env::var(SEND_API_KEY_VAR).is_ok_and(|value| value.trim() == "1")
+}
+
+/// The `THRU_API_KEY` value (`env_key`) that faucet withdrawals send to
+/// `developers` instead of the login; `Ok(None)` when none is set, so the
+/// login is used. A malformed key is an error, and so is an origin other than
+/// [`DEFAULT_ORIGIN`] or loopback unless [`SEND_API_KEY_VAR`] opts in: the
+/// key is never sent there, and the login is not used in its place.
+fn faucet_api_key<'a>(
+    env_key: Option<&'a str>,
+    developers: &Developers,
+) -> Result<Option<&'a str>, CliError> {
+    let Some(key) = env_key else {
+        return Ok(None);
+    };
+    if !valid_token(key) {
+        return Err(failure(
+            "INVALID_API_KEY",
+            "THRU_API_KEY must contain a raw Bearer API key, never a header or newline",
+            None,
+        ));
+    }
+    let origin = developers.origin();
+    if !(developers.send_api_key || origin == DEFAULT_ORIGIN || is_loopback(&developers.origin)) {
+        return Err(failure(
+            "API_KEY_WITHHELD",
+            &format!(
+                "THRU_API_KEY was not sent to the Developers origin {origin}; it is sent only to {DEFAULT_ORIGIN} or loopback. No funding request was sent. To send it to this origin, set {SEND_API_KEY_VAR}=1; to fund with your `thru auth login` login instead, unset THRU_API_KEY."
+            ),
+            None,
+        ));
+    }
+    Ok(Some(key))
+}
+
 impl Developers {
     fn configured() -> Result<Self, CliError> {
-        Self::from_url(configured_origin()?)
+        let mut developers = Self::from_url(configured_origin()?)?;
+        developers.send_api_key = send_api_key_opted_in();
+        Ok(developers)
     }
     #[cfg(test)]
     fn new(origin: &str) -> Result<Self, CliError> {
@@ -692,6 +750,7 @@ impl Developers {
         Ok(Self {
             origin: url,
             client,
+            send_api_key: false,
         })
     }
     fn origin(&self) -> String {
@@ -919,7 +978,7 @@ impl Developers {
         let saved = store.load().await?.ok_or_else(|| {
             failure(
                 "NOT_LOGGED_IN",
-                "No saved CLI login for this Developers origin. Run thru auth login; API-key overrides apply only to faucet withdrawals",
+                "No saved CLI login for this Developers origin. Run thru auth login for account access, or set THRU_API_KEY for RPC and faucet requests.",
                 None,
             )
         })?;
@@ -1899,18 +1958,6 @@ fn open_browser(url: &str) -> std::io::Result<()> {
     }
 }
 
-fn api_key() -> Result<Option<String>, CliError> {
-    match std::env::var("THRU_DEVELOPERS_API_KEY") {
-        Ok(key) if valid_token(&key) => Ok(Some(key)),
-        Err(std::env::VarError::NotPresent) => Ok(None),
-        _ => Err(failure(
-            "INVALID_API_KEY",
-            "THRU_DEVELOPERS_API_KEY must contain a raw Bearer API key, never a header or newline",
-            None,
-        )),
-    }
-}
-
 /// Runs a `thru auth` command. `rpc` is the user's RPC configuration, used
 /// only by `status` to say whether RPC calls carry an API key; the other
 /// commands ignore it.
@@ -1955,7 +2002,12 @@ pub async fn handle_auth(
                 rpc,
             )
             .await?;
+            let malformed = status["auth"]["status"] == STATUS_API_KEY_MALFORMED;
             output::print_output(status, json_format);
+            if malformed {
+                // The report above explains the failure; nothing usable is configured.
+                return Err(CliError::Reported);
+            }
         }
         AuthCommands::Logout => {
             let (revoked, key) = developers
@@ -2005,6 +2057,16 @@ pub async fn handle_auth(
             output::print_output(result, json_format);
             if shown {
                 eprintln!("{NEW_KEY_WARNING}");
+            }
+        }
+        AuthCommands::Keys {
+            subcommand: AuthKeysCommands::Show,
+        } => {
+            let key = blocking(&KeyStore::configured(&origin)?, stored_api_key).await?;
+            if json_format {
+                output::print_output(json!({"auth_key":{"plaintext": key}}), true);
+            } else {
+                println!("{key}");
             }
         }
         AuthCommands::Keys { subcommand } => {
@@ -2277,9 +2339,19 @@ async fn finish_key<R: Runner>(
 /// Shown after `thru auth keys create` prints a key.
 const NEW_KEY_WARNING: &str = "warning: this is the only time this API key is shown. Store it now, for example in a secret manager or CI secret; it cannot be retrieved later.";
 
+/// `auth.status` when there is no saved login and `THRU_API_KEY` is malformed.
+/// `thru auth status` prints the report, then fails.
+const STATUS_API_KEY_MALFORMED: &str = "api_key_malformed";
+
 /// `thru auth status` output: the account, this machine's key, the
-/// organization and its limits, and whether RPC calls to the endpoint `rpc`
-/// selects carry an API key.
+/// organization and its limits, whether RPC calls to the endpoint `rpc`
+/// selects carry a credential, and which credential faucet withdrawals use.
+///
+/// Without a saved login, only API keys are reported: a well-formed
+/// `THRU_API_KEY` or a key `thru auth login` provisioned earlier gives
+/// `api_key_configured`, and a malformed `THRU_API_KEY` gives
+/// [`STATUS_API_KEY_MALFORMED`]. A network's own auth token is never an API
+/// key. With neither a login nor an API key, this fails with `NOT_LOGGED_IN`.
 async fn auth_status(
     developers: &Developers,
     store: &Store,
@@ -2287,24 +2359,104 @@ async fn auth_status(
     rpc: &Config,
 ) -> Result<Value, CliError> {
     let origin = developers.origin();
-    // API-key automation is faucet-only, never used for account introspection.
-    let account = developers.status(store).await?;
+    // Account introspection uses the browser login, never an API key.
+    // `Err` here is only `NOT_LOGGED_IN`; any other failure fails the command.
+    let account = match developers.status(store).await {
+        Err(error) if !has_code(&error, "NOT_LOGGED_IN") => return Err(error),
+        account => account,
+    };
     // Metadata only: status never reads the secret.
-    let rpc_api_key = match blocking(keys, |keys| keys.load_metadata()).await {
-        Ok(Some(key)) => {
-            json!({"present":true,"prefix":key.prefix,"organization":key.organization_name})
-        }
-        Ok(None) => json!({"present":false}),
-        Err(_) => json!({"present":false,"error":"stored API key details are unreadable"}),
+    let (rpc_api_key, provisioned) = match blocking(keys, |keys| keys.load_metadata()).await {
+        Ok(Some(key)) => (
+            json!({"present":true,"prefix":key.prefix,"organization":key.organization_name}),
+            true,
+        ),
+        Ok(None) => (json!({"present":false}), false),
+        Err(_) => (
+            json!({"present":false,"error":"stored API key details are unreadable"}),
+            false,
+        ),
+    };
+    let env_key = rpc.env_api_key.as_deref();
+    // The same check faucet withdrawals apply before sending the key.
+    let env_malformed = env_key.is_some_and(|key| !valid_token(key));
+    let rpc_credential = if rpc.auth_token.is_some() {
+        json!("network_auth_token")
+    } else if !rpc.rpc_auth_token_present() {
+        Value::Null
+    } else if env_key.is_some() {
+        json!("env_api_key")
+    } else {
+        json!("provisioned_api_key")
+    };
+    // Faucet withdrawals use THRU_API_KEY or the login, never the provisioned key.
+    let (faucet_credential, faucet_note) = match faucet_api_key(env_key, developers) {
+        Ok(Some(_)) => ("api_key", None),
+        Ok(None) if account.is_ok() => ("login", None),
+        Ok(None) => (
+            "login_required",
+            Some(
+                "Faucet withdrawals need `thru auth login` or THRU_API_KEY; the key `thru auth login` provisioned is used only for RPC."
+                    .to_owned(),
+            ),
+        ),
+        Err(_) if env_malformed => (
+            "api_key_malformed",
+            Some(
+                "Faucet withdrawals fail: THRU_API_KEY must contain the raw API key, never a header or newline."
+                    .to_owned(),
+            ),
+        ),
+        Err(_) => (
+            "api_key_withheld",
+            Some(format!(
+                "Faucet withdrawals fail: THRU_API_KEY is sent only to {DEFAULT_ORIGIN} or loopback, not {origin}. Set {SEND_API_KEY_VAR}=1 to send it here, or unset THRU_API_KEY to use the login."
+            )),
+        ),
     };
     let mut status = json!({
-        "status":"authenticated",
         "origin":origin,
-        "credential_kind":"device",
-        "api_key_override_configured":std::env::var_os("THRU_DEVELOPERS_API_KEY").is_some(),
-        "account":account,
+        "api_key_override_configured":env_key.is_some() && !env_malformed,
+        "api_key_override_malformed":env_malformed,
+        "rpc_endpoint":rpc.rpc_base_url,
+        "rpc_api_key_used":rpc.rpc_auth_token_present(),
+        "rpc_credential":rpc_credential,
         "rpc_api_key":rpc_api_key,
+        "faucet_credential":faucet_credential,
     });
+    if let Some(note) = faucet_note {
+        status["faucet_note"] = json!(note);
+    }
+    let account = match account {
+        Ok(account) => account,
+        Err(not_logged_in) => {
+            let (state, note) = if env_malformed {
+                (
+                    STATUS_API_KEY_MALFORMED,
+                    "No saved browser login, and THRU_API_KEY is malformed: set it to the raw API key, without a `Bearer` prefix, header or newline. Run `thru auth login` to view your account or list and revoke keys.",
+                )
+            } else if env_key.is_some() || provisioned {
+                (
+                    "api_key_configured",
+                    "No saved browser login. API-key configuration is reported locally, not validated. Run `thru auth login` to view your account or list and revoke keys.",
+                )
+            } else {
+                return Err(not_logged_in);
+            };
+            status["status"] = json!(state);
+            status["credential_kind"] = if state == STATUS_API_KEY_MALFORMED {
+                Value::Null
+            } else {
+                json!("api_key")
+            };
+            status["api_key_validated"] = json!(false);
+            status["note"] = json!(note);
+            return Ok(json!({ "auth": status }));
+        }
+    };
+    status["status"] = json!("authenticated");
+    status["credential_kind"] = json!("device");
+    status["account"] = json!(account);
     // Status never fails because organization details are unavailable.
     match developers.org_keys(store).await {
         Ok(list) => {
@@ -2327,8 +2479,6 @@ async fn auth_status(
             ));
         }
     }
-    status["rpc_endpoint"] = json!(rpc.rpc_base_url);
-    status["rpc_api_key_used"] = json!(rpc.rpc_auth_token_present());
     Ok(json!({ "auth": status }))
 }
 
@@ -2348,10 +2498,12 @@ async fn auth_keys(
                 "keys":list.keys,
             }}))
         }
-        // Needs a browser approval, not the login: see [`create_key`].
-        AuthKeysCommands::Create { .. } => Err(failure(
+        // Neither uses the login, so `handle_auth` serves them: `create` needs
+        // a browser approval ([`create_key`]) and `show` reads this machine's
+        // key store ([`stored_api_key`]).
+        AuthKeysCommands::Create { .. } | AuthKeysCommands::Show => Err(failure(
             "UNSUPPORTED",
-            "Creating a key needs a browser approval; run `thru auth keys create`.",
+            "`thru auth keys create` and `show` do not use the `thru auth login` credentials.",
             None,
         )),
         AuthKeysCommands::Revoke { key_id } => {
@@ -2359,6 +2511,18 @@ async fn auth_keys(
             Ok(json!({"auth_key":{"id":key_id,"status":"revoked"}}))
         }
     }
+}
+
+/// `thru auth keys show`: the API key `thru auth login` stored in `keys`,
+/// or `NOT_LOGGED_IN` when there is none.
+fn stored_api_key(keys: &KeyStore) -> Result<String, CliError> {
+    keys.load_secret()?.ok_or_else(|| {
+        failure(
+            "NOT_LOGGED_IN",
+            "No API key is stored on this machine. Run `thru auth login` first.",
+            None,
+        )
+    })
 }
 
 /// Runs the interactive `thru auth login` (browser approval), as offered by
@@ -2590,9 +2754,10 @@ async fn fund_asset(
         json!({"network":network,"tokenAddress":account,"amount":amount})
     };
     let developers = Developers::configured()?;
-    let key = api_key()?;
-    let result = if let Some(key) = key {
-        submit_funding(&developers, &key, &payload).await?
+    // A configured THRU_API_KEY replaces the login; a rejected, malformed or
+    // withheld key is never retried with, or replaced by, the login.
+    let result = if let Some(key) = faucet_api_key(config.env_api_key.as_deref(), &developers)? {
+        submit_funding(&developers, key, &payload).await?
     } else {
         let store = Store::configured(&developers.origin())?;
         let _guard = store.lock().await?;

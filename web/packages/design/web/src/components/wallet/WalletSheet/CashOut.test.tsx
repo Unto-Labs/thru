@@ -175,6 +175,18 @@ it("collects the bank's details, digits only for the numbers, and masks the acco
   expect(buttonNamed("Save bank")?.type).toBe("submit");
 });
 
+it("keeps Save bank off until every field is filled", async () => {
+  const filled = { ...bankValues, owner: "Test Holder", routing_number: "021000021", account_number: "1234", account_number_confirm: "1234" };
+  await renderBank();
+  expect(buttonNamed("Save bank")?.disabled).toBe(true);
+  await renderBank({ values: { ...filled, account_number_confirm: "" } });
+  expect(buttonNamed("Save bank")?.disabled).toBe(true);
+  await renderBank({ values: { ...filled, owner: "  " } });
+  expect(buttonNamed("Save bank")?.disabled).toBe(true);
+  await renderBank({ values: filled });
+  expect(buttonNamed("Save bank")?.disabled).toBe(false);
+});
+
 it("switches the account type and never clears it", async () => {
   const onFieldChange = vi.fn();
   await renderBank({ onFieldChange });
@@ -446,13 +458,15 @@ it("follows a payout from the wallet to the bank in one status region", async ()
   await renderStatus("processing", { onDone });
   // The same node, so a screen reader hears the new headline.
   expect(container.querySelector('[role="status"]')).toBe(status);
-  expect(status?.textContent).toBe("On its way");
+  expect(status?.textContent).toBe("Withdrawal submittedPending. You can close this.");
   expect(steps()).toEqual([
     ["Done: Sent from wallet", "done"],
     ["Processing", "active"],
     ["In your bankToday", "pending"],
   ]);
-  expect(container.querySelector(".tds-screen__badge--neutral .tds-spinner")).not.toBeNull();
+  // Submitted is an end state: a check, not a spinner that reads as a hang.
+  expect(container.querySelector(".tds-screen__badge--success")).not.toBeNull();
+  expect(container.querySelector(".tds-screen__badge .tds-spinner")).toBeNull();
 
   await renderStatus("sent", { onDone });
   expect(container.querySelector('[role="status"]')).toBe(status);
@@ -471,7 +485,7 @@ it("follows a payout from the wallet to the bank in one status region", async ()
 
 it("draws no amount, bank line or arrival hint it was not given", async () => {
   await renderStatus("processing", { amount: undefined, bank: undefined, arrives: undefined });
-  expect(container.querySelector(".tds-screen__header")?.textContent).toBe("On its way");
+  expect(container.querySelector(".tds-screen__header")?.textContent).toBe("Withdrawal submittedPending. You can close this.");
   expect(container.querySelector(".tds-screen__sub")).toBeNull();
   expect(container.querySelector(".tds-steps__detail")).toBeNull();
   expect(steps()).toHaveLength(3);

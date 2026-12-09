@@ -55,10 +55,10 @@ export function decodeSignature(value: string): Uint8Array {
     let outIdx = 0;
 
     while (remaining > 0) {
-        const a = BASE64_URL_MAP[value.charCodeAt(inIdx)];
-        const b = BASE64_URL_MAP[value.charCodeAt(inIdx + 1)];
-        const c = BASE64_URL_MAP[value.charCodeAt(inIdx + 2)];
-        const d = BASE64_URL_MAP[value.charCodeAt(inIdx + 3)];
+        const a = BASE64_URL_MAP[value.charCodeAt(inIdx)] ?? -1;
+        const b = BASE64_URL_MAP[value.charCodeAt(inIdx + 1)] ?? -1;
+        const c = BASE64_URL_MAP[value.charCodeAt(inIdx + 2)] ?? -1;
+        const d = BASE64_URL_MAP[value.charCodeAt(inIdx + 3)] ?? -1;
         if (a < 0 || b < 0 || c < 0 || d < 0) {
             throw new Error("Invalid signature encoding");
         }
@@ -76,10 +76,10 @@ export function decodeSignature(value: string): Uint8Array {
         remaining -= 4;
     }
 
-    const a = BASE64_URL_MAP[value.charCodeAt(inIdx)];
-    const b = BASE64_URL_MAP[value.charCodeAt(inIdx + 1)];
-    const c = BASE64_URL_MAP[value.charCodeAt(inIdx + 2)];
-    const d = BASE64_URL_MAP[value.charCodeAt(inIdx + 3)];
+    const a = BASE64_URL_MAP[value.charCodeAt(inIdx)] ?? -1;
+    const b = BASE64_URL_MAP[value.charCodeAt(inIdx + 1)] ?? -1;
+    const c = BASE64_URL_MAP[value.charCodeAt(inIdx + 2)] ?? -1;
+    const d = BASE64_URL_MAP[value.charCodeAt(inIdx + 3)] ?? -1;
     if (a < 0 || b < 0 || c < 0 || d < 0) {
         throw new Error("Invalid signature encoding");
     }

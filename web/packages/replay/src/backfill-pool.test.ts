@@ -431,21 +431,45 @@ describe("readAllAccounts reads", () => {
     ]);
   });
 
-  it("reports a batch that still fails after its retries and yields the rest", async () => {
+  it("retries a read the edge rate-limits, after the wait it asks for up to 4 s, instead of splitting it", async () => {
+    vi.useFakeTimers();
+    const accounts = Array.from({ length: 1_000 }, (_, i) => hashed(`limited-${i}`));
+    const node = new FakeNode(accounts);
+    const retryAfter = ["1", "1", "60", "1"];
+    const readAt: number[] = [];
+    node.readFault = () => {
+      readAt.push(Date.now());
+      const seconds = retryAfter.shift();
+      return seconds
+        ? new ConnectError("rate limit for requests without an API key exceeded", Code.ResourceExhausted, { "retry-after": seconds })
+        : undefined;
+    };
+    const failures: BackfillPoolFailure[] = [];
+
+    expect(await withFakeClock(listedBy(poolOptions(node, { partitions: 1 }), failures))).toEqual(sorted(accounts));
+    expect(failures).toEqual([]);
+    expect(node.reads).toEqual([1_000, 1_000, 1_000, 1_000, 1_000]);
+    expect(readAt.slice(1).map((at, i) => at - readAt[i])).toEqual([1_000, 1_000, 4_000, 2_000]);
+  });
+
+  it.each([
+    ["unavailable", Code.Unavailable],
+    ["rate limit for requests without an API key exceeded", Code.ResourceExhausted],
+  ] as const)("reports a batch that still fails (%s) after its retries and yields the rest", async (message, code) => {
     vi.useFakeTimers();
     const accounts = Array.from({ length: 1_500 }, (_, i) => hashed(`fail-${i}`));
     const node = new FakeNode(accounts);
     /* The first page's 1,000 accounts are one batch; the last 500 are the other. */
     const doomed = new Set(sorted(accounts).slice(1_000));
     node.readFault = (_, addresses) =>
-      addresses.some((address) => doomed.has(hex(address))) ? new ConnectError("unavailable", Code.Unavailable) : undefined;
+      addresses.some((address) => doomed.has(hex(address))) ? new ConnectError(message, code) : undefined;
     const failures: BackfillPoolFailure[] = [];
 
     const listed = await withFakeClock(listedBy(poolOptions(node, { partitions: 1 }), failures));
 
     expect(listed).toEqual(sorted(accounts).slice(0, 1_000));
     expect(failures.map((failure) => hex(failure.address)).sort()).toEqual(sorted(accounts).slice(1_000));
-    expect(failures.map((failure) => (failure.error as ConnectError).code)).toEqual(Array(500).fill(Code.Unavailable));
+    expect(failures.map((failure) => (failure.error as ConnectError).code)).toEqual(Array(500).fill(code));
     expect(node.reads.sort((a, b) => b - a)).toEqual([1_000, 500, 500, 500, 500, 500, 500, 500, 500]);
   });
 });

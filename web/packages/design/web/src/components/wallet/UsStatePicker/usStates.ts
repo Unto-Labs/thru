@@ -1,9 +1,6 @@
-import {
-  matchesRegion,
-  type RegionOption,
-} from "../RegionPicker/regionOptions";
+import { matchesOption, type PickerOption } from "../Picker/options";
 
-export { regionOptionLabel as usStateOptionLabel } from "../RegionPicker/regionOptions";
+export { pickerOptionLabel as usStateOptionLabel } from "../Picker/options";
 
 export const US_STATES = [
   { code: "AL", name: "Alabama" },
@@ -63,7 +60,7 @@ export const US_STATES = [
 export type UsStateCode = (typeof US_STATES)[number]["code"];
 export type UsStateBlocks = Partial<Record<UsStateCode, string>>;
 
-export type UsStateOption = RegionOption<UsStateCode>;
+export type UsStateOption = PickerOption<UsStateCode>;
 
 export function usStateOptions(blocked?: UsStateBlocks): UsStateOption[] {
   return US_STATES.map((state) => ({
@@ -73,5 +70,5 @@ export function usStateOptions(blocked?: UsStateBlocks): UsStateOption[] {
 }
 
 export function matchesUsState(option: UsStateOption, query: string): boolean {
-  return matchesRegion(option, query);
+  return matchesOption(option, query);
 }

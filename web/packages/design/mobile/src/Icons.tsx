@@ -48,8 +48,8 @@ export function IconSwap({ size = 21, color }: IconProps) {
   const c = useIconColor(color);
   return (
     <Svg {...base(size)}>
-      <Path d="M4 8h13M14 4l4 4-4 4" {...stroke(c)} />
-      <Path d="M20 16H7M10 12l-4 4 4 4" {...stroke(c)} />
+      <Path d="M3.5 8H17M14 4l4 4-4 4" {...stroke(c)} />
+      <Path d="M20.5 16H7M10 12l-4 4 4 4" {...stroke(c)} />
     </Svg>
   );
 }

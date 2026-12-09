@@ -83,8 +83,8 @@ tn_crypto_sign_message( tn_bls_signature_t * signature, void const * message,
    what upstream Firedancer's Alpenglow BLS code does, and is worth ~78 us per
    verification.
 
-   On-chain builds keep the older formulation for a stack reason; see the
-   THRU_VM branch.
+   On-chain builds run the same single Miller loop through a blst_pairing
+   context for a stack reason; see the THRU_VM branch.
 
    Returns 1 if the pairing check holds, 0 otherwise.  Callers are responsible
    for the subgroup checks; this does no validation. */
@@ -116,20 +116,14 @@ tn_crypto_pairing_check( tn_bls_signature_t const * signature,
   if( UNLIKELY( blst_p2_affine_is_inf( signature ) ) ) return 0;
 
 #ifdef THRU_VM
-  /* On-chain builds keep the incremental blst_pairing formulation.
+  /* On-chain builds use the incremental blst_pairing formulation, with the
+     signature term added raw as e(-G1, signature): both terms share one
+     Miller loop and the product must be the identity of GT.
 
-     blst_miller_loop_n is the faster form on the host, but in blst's portable
-     RISC-V build the public wrapper reserves roughly 9.9 KiB of stack -- a
-     1744-byte frame plus a fixed 8 KiB scratch allocation -- where the
-     blst_pairing path uses about 2.4 KiB (a 640-byte frame, the ~1.5 KiB
-     alloca'd context, and 48-224 byte callee frames, which reach blst's
-     internal 144-byte miller_loop_n rather than the public wrapper).  That
-     overruns an on-chain program's stack budget and faults the VM with
-     TN_VM_ERR_SIGSEGV.  On-chain verification is not the throughput-critical
-     path, so the cheaper formulation stays here. */
-  blst_fp12 gtsig;
-  blst_aggregated_in_g2( &gtsig, signature );
-
+     RISC-V builds keep this context path to avoid the public
+     blst_miller_loop_n wrapper's large scratch allocation. That wrapper
+     can overrun an on-chain program's stack budget and fault the VM with
+     TN_VM_ERR_SIGSEGV. */
   blst_pairing * pairing = (blst_pairing *)__builtin_alloca( blst_pairing_sizeof() );
   blst_pairing_init( pairing, 1, dst, dst_len );
 
@@ -137,10 +131,11 @@ tn_crypto_pairing_check( tn_bls_signature_t const * signature,
                                                  (uchar const *)message,
                                                  message_len, NULL, 0 )
                 != BLST_SUCCESS ) ) return 0;
+  blst_pairing_raw_aggregate( pairing, signature, &BLS12_381_NEG_G1 );
 
   blst_pairing_commit( pairing );
 
-  return !!blst_pairing_finalverify( pairing, &gtsig );
+  return !!blst_pairing_finalverify( pairing, NULL );
 #else
   blst_p2        hash_proj;
   blst_p2_affine hash_affine;

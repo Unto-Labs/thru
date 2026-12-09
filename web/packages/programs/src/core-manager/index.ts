@@ -2,7 +2,7 @@ import { deriveProgramAddress } from '@thru/sdk';
 import type { Thru } from '@thru/sdk/client';
 import { StateProofType } from '@thru/sdk/proto';
 import { getWebCrypto } from '@thru/sdk/helpers';
-import { CORE_CONFIG_SEED } from '../bootstrap-addresses/registry';
+import { CORE_CONFIG_SEED } from '../bootstrap-addresses/canonical';
 import { BOOTSTRAP_PROGRAM_ADDRESSES, BOOTSTRAP_PROGRAM_PAIRS, BOOTSTRAP_PROGRAM_SEEDS } from '../bootstrap-addresses';
 import { deriveManagedProgramAddresses } from '../manager/derivation';
 import type { ManagedProgramAddresses } from '../manager/types';

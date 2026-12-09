@@ -1,0 +1,4431 @@
+abi:
+  package: thru.program.perp
+  name: "Perp Program"
+  abi-version: 1
+  package-version: "1.0.0"
+  description: ABI for the Thru perp program (oracle mark, initial/maintenance margin, liquidation, funding, cross margin accounts) instructions (with the loss waterfall - insurance fund, socialized loss, bad debt freeze - and trading fees with builder codes, platform fees and signed maker fees, mark sources - ema_book with graduation and dated futures), account state, events, and errors
+  imports:
+    - type: path
+      path: thru_primitives.abi.yaml
+  options:
+    program-metadata:
+      root-types:
+        instruction-root: "PerpInstruction"
+        account-root: "PerpProgramAccount"
+        errors: "PerpError"
+        events: "PerpEvent"
+types:
+- name: ClientId
+  kind:
+    array:
+      packed: true
+      size:
+        literal:
+          u64: 16
+      element-type:
+        primitive: u8
+- name: MarketRecordInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: seat_arena_account_idx
+        field-type:
+          primitive: u16
+      - name: order_arena_account_idx
+        field-type:
+          primitive: u16
+      - name: bids_cbook_account_idx
+        field-type:
+          primitive: u16
+      - name: asks_cbook_account_idx
+        field-type:
+          primitive: u16
+      - name: seat_authority_account_idx
+        field-type:
+          primitive: u16
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: exchange_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: token_program_idx
+        field-type:
+          primitive: u16
+      - name: quote_vault_account_idx
+        field-type:
+          primitive: u16
+      - name: market_authority_account_idx
+        field-type:
+          primitive: u16
+      - name: oracle_feed_account_idx
+        field-type:
+          primitive: u16
+      - name: builder_seat_idx
+        field-type:
+          primitive: u16
+      - name: builder_fee_ppm
+        field-type:
+          primitive: u16
+      - name: platform_config_account_idx
+        field-type:
+          primitive: u16
+- name: TokenTransferInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: token_program_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 4
+            element-type:
+              primitive: u8
+      - name: amount
+        field-type:
+          primitive: u64
+      - name: from_account_idx
+        field-type:
+          primitive: u16
+      - name: to_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 4
+            element-type:
+              primitive: u8
+- name: SeatCreateInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: seat_authority_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 4
+            element-type:
+              primitive: u8
+- name: CreateOrderEntryInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: instruction_flags
+        field-type:
+          primitive: u8
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 5
+            element-type:
+              primitive: u8
+      - name: price
+        field-type:
+          primitive: u64
+      - name: quantity
+        field-type:
+          primitive: u64
+      - name: exp_time
+        field-type:
+          primitive: i64
+      - name: client_id
+        field-type:
+          array:
+            size:
+              mul:
+                left:
+                  bit-and:
+                    left:
+                      right-shift:
+                        left:
+                          field-ref:
+                            path: ["instruction_flags"]
+                        right:
+                          literal:
+                            u8: 6
+                    right:
+                      literal:
+                        u8: 1
+                right:
+                  literal:
+                    u64: 16
+            element-type:
+              primitive: u8
+- name: ModifyOrderEntryInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: instruction_flags
+        field-type:
+          primitive: u8
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: order_entry_idx
+        field-type:
+          primitive: u32
+      - name: quantity
+        field-type:
+          primitive: u64
+      - name: exp_time
+        field-type:
+          primitive: i64
+      - name: metadata
+        field-type:
+          array:
+            size:
+              add:
+                left:
+                  mul:
+                    left:
+                      bit-and:
+                        left:
+                          right-shift:
+                            left:
+                              field-ref:
+                                path: ["instruction_flags"]
+                            right:
+                              literal:
+                                u8: 1
+                        right:
+                          literal:
+                            u8: 1
+                    right:
+                      literal:
+                        u64: 16
+                right:
+                  mul:
+                    left:
+                      bit-and:
+                        left:
+                          right-shift:
+                            left:
+                              field-ref:
+                                path: ["instruction_flags"]
+                            right:
+                              literal:
+                                u8: 2
+                        right:
+                          literal:
+                            u8: 1
+                    right:
+                      literal:
+                        u64: 8
+            element-type:
+              primitive: u8
+- name: MarketCreateInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: token_program_idx
+        field-type:
+          primitive: u16
+      - name: exchange_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: quote_mint_idx
+        field-type:
+          primitive: u16
+      - name: lot_size
+        field-type:
+          primitive: u64
+      - name: tick_size
+        field-type:
+          primitive: u64
+      - name: price_cap
+        field-type:
+          primitive: u64
+      - name: max_position_lots
+        field-type:
+          primitive: u64
+      - name: seat_arena_account_idx
+        field-type:
+          primitive: u16
+      - name: order_arena_account_idx
+        field-type:
+          primitive: u16
+      - name: bids_cbook_account_idx
+        field-type:
+          primitive: u16
+      - name: asks_cbook_account_idx
+        field-type:
+          primitive: u16
+      - name: quote_vault_account_idx
+        field-type:
+          primitive: u16
+      - name: market_authority_account_idx
+        field-type:
+          primitive: u16
+      - name: proof_sz_seat_arena
+        field-type:
+          primitive: u32
+      - name: proof_sz_order_arena
+        field-type:
+          primitive: u32
+      - name: proof_sz_bids_cbook
+        field-type:
+          primitive: u32
+      - name: proof_sz_asks_cbook
+        field-type:
+          primitive: u32
+      - name: proof_sz_quote_vault
+        field-type:
+          primitive: u32
+      - name: oracle_feed_account_idx
+        field-type:
+          primitive: u16
+      - name: initial_margin_bps
+        field-type:
+          primitive: u16
+      - name: maintenance_margin_bps
+        field-type:
+          primitive: u16
+      - name: liquidation_fee_bps
+        field-type:
+          primitive: u16
+      - name: mark_num
+        field-type:
+          primitive: u64
+      - name: mark_den
+        field-type:
+          primitive: u64
+      - name: oracle_exponent
+        field-type:
+          primitive: i32
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: max_mark_age_ns
+        field-type:
+          primitive: u64
+      - name: proof_seat_arena
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz_seat_arena"]
+            element-type:
+              primitive: u8
+      - name: proof_order_arena
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz_order_arena"]
+            element-type:
+              primitive: u8
+      - name: proof_bids_cbook
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz_bids_cbook"]
+            element-type:
+              primitive: u8
+      - name: proof_asks_cbook
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz_asks_cbook"]
+            element-type:
+              primitive: u8
+      - name: proof_quote_vault
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz_quote_vault"]
+            element-type:
+              primitive: u8
+- name: ExchangeInitializeInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: exchange_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: program_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: authority_account_idx
+        field-type:
+          primitive: u16
+      - name: token_program_idx
+        field-type:
+          primitive: u16
+      - name: exchange_admin_account_idx
+        field-type:
+          primitive: u16
+      - name: proof_sz
+        field-type:
+          primitive: u32
+      - name: proof
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz"]
+            element-type:
+              primitive: u8
+- name: MarketSetStatusInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 5
+            element-type:
+              primitive: u8
+- name: ExchangeSetStatusInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: exchange_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: exchange_admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u16
+- name: ExchangeSetAdminInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: exchange_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: authority_account_idx
+        field-type:
+          primitive: u16
+      - name: new_admin_account_idx
+        field-type:
+          primitive: u16
+- name: ExchangeRecoverAdminInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: exchange_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: program_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: authority_account_idx
+        field-type:
+          primitive: u16
+      - name: new_admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 6
+            element-type:
+              primitive: u8
+- name: MarketSetExchangeStatusInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: exchange_admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u16
+- name: LiquidateInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: target_seat_idx
+        field-type:
+          primitive: u32
+- name: MarketSetOracleInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: oracle_feed_account_idx
+        field-type:
+          primitive: u16
+      - name: oracle_exponent
+        field-type:
+          primitive: i32
+      - name: mark_num
+        field-type:
+          primitive: u64
+      - name: mark_den
+        field-type:
+          primitive: u64
+      - name: max_mark_age_ns
+        field-type:
+          primitive: u64
+      - name: reserved0
+        field-type:
+          primitive: u64
+- name: FundingUpdateInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+- name: SettleFundingInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: target_seat_idx
+        field-type:
+          primitive: u32
+- name: MarketSetFundingInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: interest_rate
+        field-type:
+          primitive: u32
+      - name: clamp_small
+        field-type:
+          primitive: u32
+      - name: clamp_big
+        field-type:
+          primitive: u32
+      - name: premium_multiplier
+        field-type:
+          primitive: u32
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: impact_notional
+        field-type:
+          primitive: u64
+- name: MarginAccountCreateInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: owner_account_idx
+        field-type:
+          primitive: u16
+      - name: margin_account_idx
+        field-type:
+          primitive: u16
+      - name: vault_account_idx
+        field-type:
+          primitive: u16
+      - name: account_id
+        field-type:
+          primitive: u32
+      - name: proof_sz
+        field-type:
+          primitive: u32
+      - name: proof
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz"]
+            element-type:
+              primitive: u8
+- name: MarginRecordEntry
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_arena_account_idx
+        field-type:
+          primitive: u16
+      - name: oracle_feed_account_idx
+        field-type:
+          primitive: u16
+- name: MarginRecordInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: margin_record_idx
+        field-type:
+          primitive: u8
+      - name: margin_account_idx
+        field-type:
+          primitive: u16
+      - name: link_cnt
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: exchange_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: entries
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["link_cnt"]
+            element-type:
+              type-ref:
+                name: MarginRecordEntry
+      - name: padding
+        field-type:
+          array:
+            size:
+              mul:
+                left:
+                  bit-and:
+                    left:
+                      field-ref:
+                        path: ["link_cnt"]
+                    right:
+                      literal:
+                        u8: 1
+                right:
+                  literal:
+                    u64: 4
+            element-type:
+              primitive: u8
+- name: MarginLinkInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: margin_record_idx
+        field-type:
+          primitive: u8
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 5
+            element-type:
+              primitive: u8
+- name: MarginTransferInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: margin_record_idx
+        field-type:
+          primitive: u8
+      - name: from_link
+        field-type:
+          primitive: u8
+      - name: to_link
+        field-type:
+          primitive: u8
+      - name: owner_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: amount
+        field-type:
+          primitive: u64
+- name: MarketSetVaultInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: exchange_admin_account_idx
+        field-type:
+          primitive: u16
+      - name: new_vault_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u16
+- name: MarketSetCrossInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: cross_upnl_haircut_bps
+        field-type:
+          primitive: u32
+- name: InsuranceDepositInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: amount
+        field-type:
+          primitive: u64
+- name: ResolveBadDebtInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+- name: MarketSetRiskParamsInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: socialize_cap_bps
+        field-type:
+          primitive: u16
+      - name: if_epoch_budget_bps
+        field-type:
+          primitive: u16
+      - name: bankrupt_liq_reward_bps
+        field-type:
+          primitive: u16
+- name: MarketSetFeesInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: maker_rebate_ppm
+        field-type:
+          primitive: u32
+      - name: builder_fee_cap_ppm
+        field-type:
+          primitive: u32
+      - name: fee_insurance_share_ppm
+        field-type:
+          primitive: u32
+      - name: liq_insurance_share_ppm
+        field-type:
+          primitive: u32
+- name: FeeClaimInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: amount
+        field-type:
+          primitive: u64
+- name: SeatSetFeeReceiverInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+- name: SeatSetBuilderApprovalInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: max_fee_ppm
+        field-type:
+          primitive: u16
+      - name: builder_seat_idx
+        field-type:
+          primitive: u32
+# Platform fees and market fee bounds (utils/platform.h, tn_perp_platform_params_t,
+# 32 bytes): live and pending sets of the platform config, and the set
+# platform_config_init / platform_config_set send.
+- name: PlatformParams
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: maker_fee_ppm
+        field-type:
+          primitive: i32
+      - name: max_market_taker_ppm
+        field-type:
+          primitive: u32
+      - name: max_market_maker_ppm
+        field-type:
+          primitive: i32
+      - name: min_market_maker_ppm
+        field-type:
+          primitive: i32
+      - name: reserved0
+        field-type:
+          primitive: u32
+      - name: timelock_ns
+        field-type:
+          primitive: u64
+- name: PlatformConfigInitInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: platform_config_account_idx
+        field-type:
+          primitive: u16
+      - name: program_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: authority_account_idx
+        field-type:
+          primitive: u16
+      - name: admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u16
+      - name: proof_sz
+        field-type:
+          primitive: u32
+      - name: params
+        field-type:
+          type-ref:
+            name: PlatformParams
+      - name: proof
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz"]
+            element-type:
+              primitive: u8
+- name: PlatformConfigSetInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: platform_config_account_idx
+        field-type:
+          primitive: u16
+      - name: admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u16
+      - name: params
+        field-type:
+          type-ref:
+            name: PlatformParams
+- name: PlatformConfigActivateInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: platform_config_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+- name: PlatformAdminProposeInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: platform_config_account_idx
+        field-type:
+          primitive: u16
+      - name: admin_account_idx
+        field-type:
+          primitive: u16
+      - name: new_admin_account_idx
+        field-type:
+          primitive: u16
+- name: PlatformAdminAcceptInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: platform_config_account_idx
+        field-type:
+          primitive: u16
+      - name: new_admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u16
+- name: PlatformFeeClaimInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u32
+      - name: amount
+        field-type:
+          primitive: u64
+- name: PlatformMarketBindInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: admin_account_idx
+        field-type:
+          primitive: u16
+      - name: admin_seat_idx
+        field-type:
+          primitive: u32
+- name: MarketSetFeesV2Instruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: maker_fee_ppm
+        field-type:
+          primitive: i32
+      - name: builder_fee_cap_ppm
+        field-type:
+          primitive: u32
+      - name: fee_insurance_share_ppm
+        field-type:
+          primitive: u32
+      - name: liq_insurance_share_ppm
+        field-type:
+          primitive: u32
+- name: MarketConvertV1Instruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u32
+# Mark sources (utils/mark.h).  Mark init: the market authority gives a fresh
+# market its mark source and terms (v3) and creates its mark account; the
+# state proof follows.
+- name: MarkInitInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: mark_source
+        field-type:
+          primitive: u8
+      - name: flags
+        field-type:
+          primitive: u8
+      - name: mark_account_idx
+        field-type:
+          primitive: u16
+      - name: move_cap_bps
+        field-type:
+          primitive: u16
+      - name: basis_cap_bps
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: proof_sz
+        field-type:
+          primitive: u32
+      - name: max_mark_age_ns
+        field-type:
+          primitive: u64
+      - name: ema_window_ns
+        field-type:
+          primitive: u64
+      - name: impact_notional
+        field-type:
+          primitive: u64
+      - name: band_min
+        field-type:
+          primitive: u64
+      - name: band_max
+        field-type:
+          primitive: u64
+      - name: initial_mark
+        field-type:
+          primitive: u64
+      - name: min_notice_ns
+        field-type:
+          primitive: u64
+      - name: blend_window_ns
+        field-type:
+          primitive: u64
+      - name: stable_ns
+        field-type:
+          primitive: u64
+      - name: guard_ns
+        field-type:
+          primitive: u64
+      - name: settle_at_ns
+        field-type:
+          primitive: u64
+      - name: settle_window_ns
+        field-type:
+          primitive: u64
+      - name: reduce_only_ns
+        field-type:
+          primitive: u64
+      - name: stable_range_bps
+        field-type:
+          primitive: u32
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: origin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: proof
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz"]
+            element-type:
+              primitive: u8
+- name: MarkCrankInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: feed_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u32
+- name: GraduationAnnounceInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: target_feed_account_idx
+        field-type:
+          primitive: u16
+      - name: target_exponent
+        field-type:
+          primitive: i32
+      - name: conversion_at_ns
+        field-type:
+          primitive: u64
+      - name: target_mark_num
+        field-type:
+          primitive: u64
+      - name: target_mark_den
+        field-type:
+          primitive: u64
+- name: GraduationCrankInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: target_feed_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u32
+- name: SettleSeatInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: target_seat_idx
+        field-type:
+          primitive: u32
+- name: MarkTightenInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: move_cap_bps
+        field-type:
+          primitive: u16
+      - name: basis_cap_bps
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: stable_range_bps
+        field-type:
+          primitive: u32
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: blend_window_ns
+        field-type:
+          primitive: u64
+      - name: min_notice_ns
+        field-type:
+          primitive: u64
+      - name: stable_ns
+        field-type:
+          primitive: u64
+      - name: reduce_only_ns
+        field-type:
+          primitive: u64
+- name: MarketSeedInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: from_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u32
+      - name: insurance_amount
+        field-type:
+          primitive: u64
+      - name: budget_amount
+        field-type:
+          primitive: u64
+      - name: origin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+# Instruction root.  Tags 6, 7 and 10 belonged to removed instructions and
+# are never reused; a new instruction takes the next unused tag (51).
+- name: PerpInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: discriminant
+        field-type:
+          primitive: u8
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            tag-ref:
+              field-ref:
+                path:
+                - discriminant
+            variants:
+            - name: market_record
+              tag-value: 0
+              variant-type:
+                type-ref:
+                  name: MarketRecordInstruction
+            - name: seat_create
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: SeatCreateInstruction
+            - name: token_deposit
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: TokenTransferInstruction
+            - name: token_withdraw
+              tag-value: 3
+              variant-type:
+                type-ref:
+                  name: TokenTransferInstruction
+            - name: create_order_entry
+              tag-value: 4
+              variant-type:
+                type-ref:
+                  name: CreateOrderEntryInstruction
+            - name: modify_order_entry
+              tag-value: 5
+              variant-type:
+                type-ref:
+                  name: ModifyOrderEntryInstruction
+            - name: market_set_status
+              tag-value: 8
+              variant-type:
+                type-ref:
+                  name: MarketSetStatusInstruction
+            - name: market_create
+              tag-value: 9
+              variant-type:
+                type-ref:
+                  name: MarketCreateInstruction
+            - name: exchange_initialize
+              tag-value: 11
+              variant-type:
+                type-ref:
+                  name: ExchangeInitializeInstruction
+            - name: exchange_set_status
+              tag-value: 12
+              variant-type:
+                type-ref:
+                  name: ExchangeSetStatusInstruction
+            - name: exchange_set_admin
+              tag-value: 13
+              variant-type:
+                type-ref:
+                  name: ExchangeSetAdminInstruction
+            - name: exchange_recover_admin
+              tag-value: 14
+              variant-type:
+                type-ref:
+                  name: ExchangeRecoverAdminInstruction
+            - name: market_set_exchange_status
+              tag-value: 15
+              variant-type:
+                type-ref:
+                  name: MarketSetExchangeStatusInstruction
+            - name: liquidate
+              tag-value: 16
+              variant-type:
+                type-ref:
+                  name: LiquidateInstruction
+            - name: market_set_oracle
+              tag-value: 17
+              variant-type:
+                type-ref:
+                  name: MarketSetOracleInstruction
+            - name: funding_update
+              tag-value: 18
+              variant-type:
+                type-ref:
+                  name: FundingUpdateInstruction
+            - name: market_set_funding
+              tag-value: 19
+              variant-type:
+                type-ref:
+                  name: MarketSetFundingInstruction
+            - name: settle_funding
+              tag-value: 20
+              variant-type:
+                type-ref:
+                  name: SettleFundingInstruction
+            - name: margin_account_create
+              tag-value: 21
+              variant-type:
+                type-ref:
+                  name: MarginAccountCreateInstruction
+            - name: margin_record
+              tag-value: 22
+              variant-type:
+                type-ref:
+                  name: MarginRecordInstruction
+            - name: margin_link
+              tag-value: 23
+              variant-type:
+                type-ref:
+                  name: MarginLinkInstruction
+            - name: margin_unlink
+              tag-value: 24
+              variant-type:
+                type-ref:
+                  name: MarginLinkInstruction
+            - name: margin_transfer
+              tag-value: 25
+              variant-type:
+                type-ref:
+                  name: MarginTransferInstruction
+            - name: market_set_vault
+              tag-value: 26
+              variant-type:
+                type-ref:
+                  name: MarketSetVaultInstruction
+            - name: market_set_cross
+              tag-value: 27
+              variant-type:
+                type-ref:
+                  name: MarketSetCrossInstruction
+            - name: market_set_fees
+              tag-value: 28
+              variant-type:
+                type-ref:
+                  name: MarketSetFeesInstruction
+            - name: fee_claim
+              tag-value: 29
+              variant-type:
+                type-ref:
+                  name: FeeClaimInstruction
+            - name: insurance_deposit
+              tag-value: 30
+              variant-type:
+                type-ref:
+                  name: InsuranceDepositInstruction
+            - name: seat_set_fee_receiver
+              tag-value: 31
+              variant-type:
+                type-ref:
+                  name: SeatSetFeeReceiverInstruction
+            - name: seat_set_builder_approval
+              tag-value: 32
+              variant-type:
+                type-ref:
+                  name: SeatSetBuilderApprovalInstruction
+            - name: resolve_bad_debt
+              tag-value: 33
+              variant-type:
+                type-ref:
+                  name: ResolveBadDebtInstruction
+            - name: market_set_risk_params
+              tag-value: 34
+              variant-type:
+                type-ref:
+                  name: MarketSetRiskParamsInstruction
+            - name: platform_config_init
+              tag-value: 35
+              variant-type:
+                type-ref:
+                  name: PlatformConfigInitInstruction
+            - name: platform_config_set
+              tag-value: 36
+              variant-type:
+                type-ref:
+                  name: PlatformConfigSetInstruction
+            - name: platform_config_activate
+              tag-value: 37
+              variant-type:
+                type-ref:
+                  name: PlatformConfigActivateInstruction
+            - name: platform_admin_propose
+              tag-value: 38
+              variant-type:
+                type-ref:
+                  name: PlatformAdminProposeInstruction
+            - name: platform_admin_accept
+              tag-value: 39
+              variant-type:
+                type-ref:
+                  name: PlatformAdminAcceptInstruction
+            - name: platform_fee_claim
+              tag-value: 40
+              variant-type:
+                type-ref:
+                  name: PlatformFeeClaimInstruction
+            - name: platform_market_bind
+              tag-value: 41
+              variant-type:
+                type-ref:
+                  name: PlatformMarketBindInstruction
+            - name: market_set_fees_v2
+              tag-value: 42
+              variant-type:
+                type-ref:
+                  name: MarketSetFeesV2Instruction
+            - name: market_convert_v1
+              tag-value: 43
+              variant-type:
+                type-ref:
+                  name: MarketConvertV1Instruction
+            - name: mark_init
+              tag-value: 44
+              variant-type:
+                type-ref:
+                  name: MarkInitInstruction
+            - name: mark_crank
+              tag-value: 45
+              variant-type:
+                type-ref:
+                  name: MarkCrankInstruction
+            - name: graduation_announce
+              tag-value: 46
+              variant-type:
+                type-ref:
+                  name: GraduationAnnounceInstruction
+            - name: graduation_crank
+              tag-value: 47
+              variant-type:
+                type-ref:
+                  name: GraduationCrankInstruction
+            - name: settle_seat
+              tag-value: 48
+              variant-type:
+                type-ref:
+                  name: SettleSeatInstruction
+            - name: mark_tighten
+              tag-value: 49
+              variant-type:
+                type-ref:
+                  name: MarkTightenInstruction
+            - name: market_seed
+              tag-value: 50
+              variant-type:
+                type-ref:
+                  name: MarketSeedInstruction
+- name: MarketAccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: exchange_status_flags
+        field-type:
+          primitive: u8
+      - name: risk_flags
+        field-type:
+          primitive: u8
+      - name: socialize_cap_bps
+        field-type:
+          primitive: u16
+      - name: if_epoch_budget_bps
+        field-type:
+          primitive: u16
+      - name: lot_size
+        field-type:
+          primitive: u64
+      - name: tick_size
+        field-type:
+          primitive: u64
+      - name: next_order_id
+        field-type:
+          primitive: u64
+      - name: price_cap
+        field-type:
+          primitive: u64
+      - name: max_position_lots
+        field-type:
+          primitive: u64
+      - name: open_interest_lots
+        field-type:
+          primitive: u64
+      - name: bad_debt
+        field-type:
+          primitive: u64
+      - name: order_entry_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: bids_cbook_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: asks_cbook_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: quote_vault_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: market_authority_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: oracle_feed_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: mark_num
+        field-type:
+          primitive: u64
+      - name: mark_den
+        field-type:
+          primitive: u64
+      - name: initial_margin_bps
+        field-type:
+          primitive: u32
+      - name: maintenance_margin_bps
+        field-type:
+          primitive: u32
+      - name: liquidation_fee_bps
+        field-type:
+          primitive: u32
+      - name: oracle_exponent
+        field-type:
+          primitive: i32
+      - name: max_mark_age_ns
+        field-type:
+          primitive: u64
+      - name: taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: maker_rebate_ppm
+        field-type:
+          primitive: u32
+      - name: builder_fee_cap_ppm
+        field-type:
+          primitive: u32
+      - name: fee_insurance_share_ppm
+        field-type:
+          primitive: u32
+      - name: liq_insurance_share_ppm
+        field-type:
+          primitive: u32
+      - name: bankrupt_liq_reward_bps
+        field-type:
+          primitive: u16
+      - name: reserved3
+        field-type:
+          primitive: u16
+      - name: funding_index_lo
+        field-type:
+          primitive: u64
+      - name: funding_index_hi
+        field-type:
+          primitive: u64
+      - name: funding_balance
+        field-type:
+          primitive: i64
+      - name: funding_last_round_ns
+        field-type:
+          primitive: u64
+      - name: funding_last_sample_ns
+        field-type:
+          primitive: u64
+      - name: funding_premium_sum
+        field-type:
+          primitive: i64
+      - name: funding_impact_notional
+        field-type:
+          primitive: u64
+      - name: funding_rate
+        field-type:
+          primitive: i64
+      - name: funding_interest_rate
+        field-type:
+          primitive: u32
+      - name: funding_clamp_small
+        field-type:
+          primitive: u32
+      - name: funding_clamp_big
+        field-type:
+          primitive: u32
+      - name: funding_premium_multiplier
+        field-type:
+          primitive: u32
+      - name: funding_sample_cnt
+        field-type:
+          primitive: u32
+      - name: cross_upnl_haircut_bps
+        field-type:
+          primitive: u32
+      - name: fee_balance
+        field-type:
+          primitive: u64
+      - name: insurance_balance
+        field-type:
+          primitive: u64
+      - name: epoch_if_drawn
+        field-type:
+          primitive: u64
+      - name: epoch_soc_ticks
+        field-type:
+          primitive: u64
+      - name: bad_debt_both
+        field-type:
+          primitive: u64
+      - name: loss_offset_long_lo
+        field-type:
+          primitive: u64
+      - name: loss_offset_long_hi
+        field-type:
+          primitive: u64
+      - name: loss_offset_short_lo
+        field-type:
+          primitive: u64
+      - name: loss_offset_short_hi
+        field-type:
+          primitive: u64
+      - name: epoch_id
+        field-type:
+          primitive: u32
+      - name: reserved5
+        field-type:
+          primitive: u32
+      - name: pending_taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: pending_builder_fee_cap_ppm
+        field-type:
+          primitive: u32
+      - name: pending_activation_ns
+        field-type:
+          primitive: u64
+      - name: reserved6
+        field-type:
+          primitive: u64
+# Market header v2 (account_type 6, utils/market.h): v1's bytes but four
+# fields: 300 i32 maker_fee_ppm (signed, < 0 a rebate; v1 u32
+# maker_rebate_ppm), 318 u8 fee_flags (bit0 BOUND, bit1 PENDING_MAKER) +
+# u8 reserved3, 484 i16 pending_maker_fee_ppm + u16 reserved5, 504 u64
+# platform_fee_balance.
+- name: MarketV2AccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: exchange_status_flags
+        field-type:
+          primitive: u8
+      - name: risk_flags
+        field-type:
+          primitive: u8
+      - name: socialize_cap_bps
+        field-type:
+          primitive: u16
+      - name: if_epoch_budget_bps
+        field-type:
+          primitive: u16
+      - name: lot_size
+        field-type:
+          primitive: u64
+      - name: tick_size
+        field-type:
+          primitive: u64
+      - name: next_order_id
+        field-type:
+          primitive: u64
+      - name: price_cap
+        field-type:
+          primitive: u64
+      - name: max_position_lots
+        field-type:
+          primitive: u64
+      - name: open_interest_lots
+        field-type:
+          primitive: u64
+      - name: bad_debt
+        field-type:
+          primitive: u64
+      - name: order_entry_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: bids_cbook_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: asks_cbook_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: quote_vault_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: market_authority_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: oracle_feed_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: mark_num
+        field-type:
+          primitive: u64
+      - name: mark_den
+        field-type:
+          primitive: u64
+      - name: initial_margin_bps
+        field-type:
+          primitive: u32
+      - name: maintenance_margin_bps
+        field-type:
+          primitive: u32
+      - name: liquidation_fee_bps
+        field-type:
+          primitive: u32
+      - name: oracle_exponent
+        field-type:
+          primitive: i32
+      - name: max_mark_age_ns
+        field-type:
+          primitive: u64
+      - name: taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: maker_fee_ppm
+        field-type:
+          primitive: i32
+      - name: builder_fee_cap_ppm
+        field-type:
+          primitive: u32
+      - name: fee_insurance_share_ppm
+        field-type:
+          primitive: u32
+      - name: liq_insurance_share_ppm
+        field-type:
+          primitive: u32
+      - name: bankrupt_liq_reward_bps
+        field-type:
+          primitive: u16
+      - name: fee_flags
+        field-type:
+          primitive: u8
+      - name: reserved3
+        field-type:
+          primitive: u8
+      - name: funding_index_lo
+        field-type:
+          primitive: u64
+      - name: funding_index_hi
+        field-type:
+          primitive: u64
+      - name: funding_balance
+        field-type:
+          primitive: i64
+      - name: funding_last_round_ns
+        field-type:
+          primitive: u64
+      - name: funding_last_sample_ns
+        field-type:
+          primitive: u64
+      - name: funding_premium_sum
+        field-type:
+          primitive: i64
+      - name: funding_impact_notional
+        field-type:
+          primitive: u64
+      - name: funding_rate
+        field-type:
+          primitive: i64
+      - name: funding_interest_rate
+        field-type:
+          primitive: u32
+      - name: funding_clamp_small
+        field-type:
+          primitive: u32
+      - name: funding_clamp_big
+        field-type:
+          primitive: u32
+      - name: funding_premium_multiplier
+        field-type:
+          primitive: u32
+      - name: funding_sample_cnt
+        field-type:
+          primitive: u32
+      - name: cross_upnl_haircut_bps
+        field-type:
+          primitive: u32
+      - name: fee_balance
+        field-type:
+          primitive: u64
+      - name: insurance_balance
+        field-type:
+          primitive: u64
+      - name: epoch_if_drawn
+        field-type:
+          primitive: u64
+      - name: epoch_soc_ticks
+        field-type:
+          primitive: u64
+      - name: bad_debt_both
+        field-type:
+          primitive: u64
+      - name: loss_offset_long_lo
+        field-type:
+          primitive: u64
+      - name: loss_offset_long_hi
+        field-type:
+          primitive: u64
+      - name: loss_offset_short_lo
+        field-type:
+          primitive: u64
+      - name: loss_offset_short_hi
+        field-type:
+          primitive: u64
+      - name: epoch_id
+        field-type:
+          primitive: u32
+      - name: pending_maker_fee_ppm
+        field-type:
+          primitive: i16
+      - name: reserved5
+        field-type:
+          primitive: u16
+      - name: pending_taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: pending_builder_fee_cap_ppm
+        field-type:
+          primitive: u32
+      - name: pending_activation_ns
+        field-type:
+          primitive: u64
+      - name: platform_fee_balance
+        field-type:
+          primitive: u64
+# Platform config (account_type 7, utils/platform.h platform_config_t, 200
+# bytes with account_type), at the program-defined address of seed
+# "platform_config".  pending is valid while activation_ns != 0;
+# pending_admin zero = none.
+# Market v3 (account_type 8): the v2 layout with byte 319 holding the
+# mark source (0 oracle, 1 ema_book, 2 dated, 3 reserved amm_twap).
+- name: MarketV3AccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: exchange_status_flags
+        field-type:
+          primitive: u8
+      - name: risk_flags
+        field-type:
+          primitive: u8
+      - name: socialize_cap_bps
+        field-type:
+          primitive: u16
+      - name: if_epoch_budget_bps
+        field-type:
+          primitive: u16
+      - name: lot_size
+        field-type:
+          primitive: u64
+      - name: tick_size
+        field-type:
+          primitive: u64
+      - name: next_order_id
+        field-type:
+          primitive: u64
+      - name: price_cap
+        field-type:
+          primitive: u64
+      - name: max_position_lots
+        field-type:
+          primitive: u64
+      - name: open_interest_lots
+        field-type:
+          primitive: u64
+      - name: bad_debt
+        field-type:
+          primitive: u64
+      - name: order_entry_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: bids_cbook_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: asks_cbook_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: quote_vault_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: market_authority_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: oracle_feed_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: mark_num
+        field-type:
+          primitive: u64
+      - name: mark_den
+        field-type:
+          primitive: u64
+      - name: initial_margin_bps
+        field-type:
+          primitive: u32
+      - name: maintenance_margin_bps
+        field-type:
+          primitive: u32
+      - name: liquidation_fee_bps
+        field-type:
+          primitive: u32
+      - name: oracle_exponent
+        field-type:
+          primitive: i32
+      - name: max_mark_age_ns
+        field-type:
+          primitive: u64
+      - name: taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: maker_fee_ppm
+        field-type:
+          primitive: i32
+      - name: builder_fee_cap_ppm
+        field-type:
+          primitive: u32
+      - name: fee_insurance_share_ppm
+        field-type:
+          primitive: u32
+      - name: liq_insurance_share_ppm
+        field-type:
+          primitive: u32
+      - name: bankrupt_liq_reward_bps
+        field-type:
+          primitive: u16
+      - name: fee_flags
+        field-type:
+          primitive: u8
+      - name: mark_source
+        field-type:
+          primitive: u8
+      - name: funding_index_lo
+        field-type:
+          primitive: u64
+      - name: funding_index_hi
+        field-type:
+          primitive: u64
+      - name: funding_balance
+        field-type:
+          primitive: i64
+      - name: funding_last_round_ns
+        field-type:
+          primitive: u64
+      - name: funding_last_sample_ns
+        field-type:
+          primitive: u64
+      - name: funding_premium_sum
+        field-type:
+          primitive: i64
+      - name: funding_impact_notional
+        field-type:
+          primitive: u64
+      - name: funding_rate
+        field-type:
+          primitive: i64
+      - name: funding_interest_rate
+        field-type:
+          primitive: u32
+      - name: funding_clamp_small
+        field-type:
+          primitive: u32
+      - name: funding_clamp_big
+        field-type:
+          primitive: u32
+      - name: funding_premium_multiplier
+        field-type:
+          primitive: u32
+      - name: funding_sample_cnt
+        field-type:
+          primitive: u32
+      - name: cross_upnl_haircut_bps
+        field-type:
+          primitive: u32
+      - name: fee_balance
+        field-type:
+          primitive: u64
+      - name: insurance_balance
+        field-type:
+          primitive: u64
+      - name: epoch_if_drawn
+        field-type:
+          primitive: u64
+      - name: epoch_soc_ticks
+        field-type:
+          primitive: u64
+      - name: bad_debt_both
+        field-type:
+          primitive: u64
+      - name: loss_offset_long_lo
+        field-type:
+          primitive: u64
+      - name: loss_offset_long_hi
+        field-type:
+          primitive: u64
+      - name: loss_offset_short_lo
+        field-type:
+          primitive: u64
+      - name: loss_offset_short_hi
+        field-type:
+          primitive: u64
+      - name: epoch_id
+        field-type:
+          primitive: u32
+      - name: pending_maker_fee_ppm
+        field-type:
+          primitive: i16
+      - name: reserved5
+        field-type:
+          primitive: u16
+      - name: pending_taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: pending_builder_fee_cap_ppm
+        field-type:
+          primitive: u32
+      - name: pending_activation_ns
+        field-type:
+          primitive: u64
+      - name: platform_fee_balance
+        field-type:
+          primitive: u64
+# Platform config (account_type 7, utils/platform.h platform_config_t, 200
+# bytes with account_type), at the program-defined address of seed
+# "platform_config".  pending is valid while activation_ns != 0;
+# pending_admin zero = none.
+# Mark account (account_type 9, utils/mark.h mark_state_t, 448 bytes with
+# account_type) at the program-defined address of seed
+# sha256( "perp_mark" || market ).  Phases: 0 live, 1 announced, 2 blending,
+# 3 graduated, 4 settling, 5 settled.  Flags: 1 guard reduce-only, 2 fallback
+# settle.
+- name: MarkAccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: mark_source
+        field-type:
+          primitive: u8
+      - name: phase
+        field-type:
+          primitive: u8
+      - name: flags
+        field-type:
+          primitive: u8
+      - name: move_cap_bps
+        field-type:
+          primitive: u16
+      - name: basis_cap_bps
+        field-type:
+          primitive: u16
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: creator
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: origin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: feed
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: ema_window_ns
+        field-type:
+          primitive: u64
+      - name: impact_notional
+        field-type:
+          primitive: u64
+      - name: band_min
+        field-type:
+          primitive: u64
+      - name: band_max
+        field-type:
+          primitive: u64
+      - name: mark
+        field-type:
+          primitive: u64
+      - name: ema
+        field-type:
+          primitive: u64
+      - name: ema_frac
+        field-type:
+          primitive: u32
+      - name: stable_range_bps
+        field-type:
+          primitive: u32
+      - name: basis
+        field-type:
+          primitive: i64
+      - name: basis_frac
+        field-type:
+          primitive: u32
+      - name: reserved0
+        field-type:
+          primitive: u32
+      - name: last_update_ns
+        field-type:
+          primitive: u64
+      - name: last_sample_ns
+        field-type:
+          primitive: u64
+      - name: index
+        field-type:
+          primitive: u64
+      - name: min_notice_ns
+        field-type:
+          primitive: u64
+      - name: blend_window_ns
+        field-type:
+          primitive: u64
+      - name: stable_ns
+        field-type:
+          primitive: u64
+      - name: guard_ns
+        field-type:
+          primitive: u64
+      - name: conversion_at_ns
+        field-type:
+          primitive: u64
+      - name: feed_live_since_ns
+        field-type:
+          primitive: u64
+      - name: feed_seen_ns
+        field-type:
+          primitive: u64
+      - name: feed_lo
+        field-type:
+          primitive: u64
+      - name: feed_hi
+        field-type:
+          primitive: u64
+      - name: blend_start_ns
+        field-type:
+          primitive: u64
+      - name: target_mark_num
+        field-type:
+          primitive: u64
+      - name: target_mark_den
+        field-type:
+          primitive: u64
+      - name: target_exponent
+        field-type:
+          primitive: i32
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: settle_at_ns
+        field-type:
+          primitive: u64
+      - name: settle_window_ns
+        field-type:
+          primitive: u64
+      - name: reduce_only_ns
+        field-type:
+          primitive: u64
+      - name: twap_sum_lo
+        field-type:
+          primitive: u64
+      - name: twap_sum_hi
+        field-type:
+          primitive: u64
+      - name: twap_dt_ns
+        field-type:
+          primitive: u64
+      - name: twap_last_ns
+        field-type:
+          primitive: u64
+      - name: twap_last_px
+        field-type:
+          primitive: u64
+      - name: settle_price
+        field-type:
+          primitive: u64
+      - name: settled_seats
+        field-type:
+          primitive: u64
+      - name: settle_short_lots
+        field-type:
+          primitive: u64
+      - name: reserved2
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 3
+            element-type:
+              primitive: u64
+- name: PlatformConfigAccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: pending_admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: live
+        field-type:
+          type-ref:
+            name: PlatformParams
+      - name: pending
+        field-type:
+          type-ref:
+            name: PlatformParams
+      - name: activation_ns
+        field-type:
+          primitive: u64
+      - name: claimed_total
+        field-type:
+          primitive: u64
+      - name: created_ns
+        field-type:
+          primitive: u64
+      - name: reserved2
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 40
+            element-type:
+              primitive: u8
+- name: ExchangeMetaAccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 6
+            element-type:
+              primitive: u8
+      - name: token_program_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: exchange_admin_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: reserved1
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 16
+            element-type:
+              primitive: u8
+- name: MarginLink
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: reserved
+        field-type:
+          primitive: u32
+- name: MarginAccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: link_cnt
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 6
+            element-type:
+              primitive: u8
+      - name: account_id
+        field-type:
+          primitive: u32
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: owner
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: vault
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: links
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 8
+            element-type:
+              type-ref:
+                name: MarginLink
+      - name: reserved2
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 4
+            element-type:
+              primitive: u64
+- name: SeatArenaHeader
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 116
+            element-type:
+              primitive: u8
+      - name: next_entry_idx
+        field-type:
+          primitive: u32
+      - name: free_magic
+        field-type:
+          primitive: u64
+- name: OrderArenaHeader
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 52
+            element-type:
+              primitive: u8
+      - name: next_entry_idx
+        field-type:
+          primitive: u32
+      - name: free_magic
+        field-type:
+          primitive: u64
+- name: SeatEntry
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_authority_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: quantity_quote
+        field-type:
+          primitive: u64
+      - name: long_lots
+        field-type:
+          primitive: u64
+      - name: short_lots
+        field-type:
+          primitive: u64
+      - name: open_bid_lots
+        field-type:
+          primitive: u64
+      - name: open_ask_lots
+        field-type:
+          primitive: u64
+      - name: head_order_entry_idx
+        field-type:
+          primitive: u32
+      - name: funding_carry
+        field-type:
+          primitive: u32
+      - name: entry_notional
+        field-type:
+          primitive: u64
+      - name: open_bid_notional
+        field-type:
+          primitive: u64
+      - name: open_ask_notional
+        field-type:
+          primitive: u64
+      - name: funding_snapshot_lo
+        field-type:
+          primitive: u64
+      - name: funding_snapshot_hi
+        field-type:
+          primitive: u64
+      - name: flags
+        field-type:
+          primitive: u64
+- name: OrderEntry
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_ptrs
+        field-type:
+          primitive: u64
+      - name: level_ptrs
+        field-type:
+          primitive: u64
+      - name: qty_in_lots
+        field-type:
+          primitive: u64
+      - name: order_id
+        field-type:
+          primitive: u64
+      - name: builder_seat_idx
+        field-type:
+          primitive: u32
+      - name: builder_fee_ppm
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: client_id
+        field-type:
+          type-ref:
+            name: ClientId
+      - name: expiry
+        field-type:
+          primitive: i64
+- name: CbookHeader
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 3
+            element-type:
+              primitive: u8
+      - name: best_level_idx
+        field-type:
+          primitive: u32
+      - name: best_price_in_ticks
+        field-type:
+          primitive: u64
+- name: CbookLevel
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: head_entry_idx
+        field-type:
+          primitive: u32
+      - name: tail_entry_idx
+        field-type:
+          primitive: u32
+- name: SeatArenaAccount
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: MarketAccountPayload
+      - name: header
+        field-type:
+          type-ref:
+            name: SeatArenaHeader
+      - name: entries
+        field-type:
+          array:
+            size:
+              div:
+                left:
+                  sub:
+                    left:
+                      field-ref:
+                        path: ["__buffer_size"]
+                    right:
+                      literal:
+                        u64: 639
+                right:
+                  literal:
+                    u64: 128
+            element-type:
+              type-ref:
+                name: SeatEntry
+- name: SeatArenaV2Account
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: MarketV2AccountPayload
+      - name: header
+        field-type:
+          type-ref:
+            name: SeatArenaHeader
+      - name: entries
+        field-type:
+          array:
+            size:
+              div:
+                left:
+                  sub:
+                    left:
+                      field-ref:
+                        path: ["__buffer_size"]
+                    right:
+                      literal:
+                        u64: 639
+                right:
+                  literal:
+                    u64: 128
+            element-type:
+              type-ref:
+                name: SeatEntry
+- name: SeatArenaV3Account
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: MarketV3AccountPayload
+      - name: header
+        field-type:
+          type-ref:
+            name: SeatArenaHeader
+      - name: entries
+        field-type:
+          array:
+            size:
+              div:
+                left:
+                  sub:
+                    left:
+                      field-ref:
+                        path: ["__buffer_size"]
+                    right:
+                      literal:
+                        u64: 639
+                right:
+                  literal:
+                    u64: 128
+            element-type:
+              type-ref:
+                name: SeatEntry
+- name: OrderArenaAccount
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved_header
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 7
+            element-type:
+              primitive: u8
+      - name: header
+        field-type:
+          type-ref:
+            name: OrderArenaHeader
+      - name: entries
+        field-type:
+          array:
+            size:
+              div:
+                left:
+                  sub:
+                    left:
+                      field-ref:
+                        path: ["__buffer_size"]
+                    right:
+                      literal:
+                        u64: 71
+                right:
+                  literal:
+                    u64: 64
+            element-type:
+              type-ref:
+                name: OrderEntry
+- name: CbookAccount
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: header
+        field-type:
+          type-ref:
+            name: CbookHeader
+      - name: levels
+        field-type:
+          array:
+            size:
+              div:
+                left:
+                  sub:
+                    left:
+                      field-ref:
+                        path: ["__buffer_size"]
+                    right:
+                      literal:
+                        u64: 15
+                right:
+                  literal:
+                    u64: 8
+            element-type:
+              type-ref:
+                name: CbookLevel
+# Account root.  Byte 0 of every Perps account is account_type, one value
+# per (account kind, layout); the payload follows (the bytes after the
+# discriminator).  Values are never reused: a changed layout of an existing
+# kind, or a new kind of account, takes the next unused value (10 is next),
+# and reserved fields keep their meaning (none).  0 is invalid.
+- name: PerpProgramAccount
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: account_type
+        field-type:
+          primitive: u8
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            tag-ref:
+              field-ref:
+                path:
+                - account_type
+            variants:
+            - name: exchange_meta_v1
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: ExchangeMetaAccountPayload
+            - name: market_v1
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: SeatArenaAccount
+            - name: margin_account_v1
+              tag-value: 3
+              variant-type:
+                type-ref:
+                  name: MarginAccountPayload
+            - name: order_arena_v1
+              tag-value: 4
+              variant-type:
+                type-ref:
+                  name: OrderArenaAccount
+            - name: cbook_v1
+              tag-value: 5
+              variant-type:
+                type-ref:
+                  name: CbookAccount
+            - name: market_v2
+              tag-value: 6
+              variant-type:
+                type-ref:
+                  name: SeatArenaV2Account
+            - name: platform_config_v1
+              tag-value: 7
+              variant-type:
+                type-ref:
+                  name: PlatformConfigAccountPayload
+            - name: market_v3
+              tag-value: 8
+              variant-type:
+                type-ref:
+                  name: SeatArenaV3Account
+            - name: mark_v1
+              tag-value: 9
+              variant-type:
+                type-ref:
+                  name: MarkAccountPayload
+# PerpError.code is the program's user error code as an unsigned 64-bit
+# value (two's complement of the signed code). The perp program shares the
+# spot CLOB error table and adds these program specific codes:
+#   -205 PRICE_ABOVE_CAP           order price above market.price_cap
+#   -206 INVALID_PRICE_CAP         market create: bad price cap
+#   -207 INVALID_POSITION_LIMIT    market create: bad max_position_lots
+#   -208 POSITION_LIMIT            order would exceed max_position_lots
+#   -209 ARITH_OVERFLOW            intermediate does not fit
+#   -210 ORACLE_MISSING            market record has no oracle feed account
+#   -211 ORACLE_MISMATCH           feed pubkey != market.oracle_feed_pubkey
+#   -212 ORACLE_INVALID            feed size/type/exponent invalid or mark is 0
+#   -213 ORACLE_STALE              feed older than max_mark_age_ns / max_staleness_ns
+#   -214 INVALID_MARGIN_PARAMS     market create/set oracle: bad bps or mark_den == 0
+#   -215 NOT_LIQUIDATABLE          target has no position or equity >= maintenance margin
+#   -216 SELF_LIQUIDATION          liquidator seat == target seat
+#   -217 FUNDING_DISABLED          funding update on a market without funding
+#   -218 INVALID_FUNDING_PARAMS    market set funding: bad rate, clamp, multiplier or impact notional
+#   -219 FUNDING_UPDATE_NOT_ALONE  funding update shares its transaction with a book instruction or is not called at the top level
+#   -220 MARGIN_ACCOUNT_MISSING    a cross seat needs its account and no margin record lists it
+#   -221 MARGIN_LINK_MISMATCH      margin record does not name every link in order, or a link is not the owner's cross seat
+#   -222 MARGIN_LINK_LIMIT         margin account already has 8 links
+#   -223 MARGIN_ALREADY_LINKED     seat already cross, or market already linked
+#   -224 MARGIN_VAULT_MISMATCH     market not on the margin account's vault, or a vault move would strand cross seats
+#   -225 MARGIN_SEAT_NOT_FLAT      unlink needs a flat seat with no resting orders
+#   -226 MARGIN_ACCOUNT_INVALID    not a margin account of this program
+#   -227 MARGIN_UNAUTHORIZED       the margin account's owner did not sign, or the seat is not the owner's
+#   -228 INVALID_CROSS_PARAMS      market set cross: haircut above 10000 bps
+#   -229 NOTHING_RESOLVED          resolve bad debt: no balance, budget or open position covered any of it
+#   -230 RISK_PARAM_INVALID        market set risk params: cap above IM - MM, budget above 10000 or reward above the liquidation fee; insurance deposit of 0
+#   -235 PLATFORM_CONFIG_INVALID   not this program's platform config (owner, address, account_type or size)
+#   -236 PLATFORM_CONFIG_MISSING   a bound market's fill or fee change, or a platform instruction, without the platform config named
+#   -237 PLATFORM_UNAUTHORIZED     the platform admin, pending admin or upgrade authority did not sign
+#   -238 PLATFORM_PARAM_INVALID    platform fees, bounds or timelock out of range, or a level's rebate above its taker fee
+#   -239 PLATFORM_NOT_DUE          platform config activate with nothing pending, or before activation_ns
+#   -240 FEE_OUT_OF_BOUNDS         a bound market's fee change outside the platform's bounds
+#   -241 PLATFORM_CLAIM_BLOCKED    platform fee claim while the market has bad debt, for 0 or more than its platform fee balance
+#   -242 MARKET_NOT_CONVERTIBLE    market convert v1: platform fees held, maker fee > 0 or pending, or bound without the admin
+#   -243..-257 mark sources (utils/mark.h; see the error variants)
+#   -403 INSUFFICIENT_COLLATERAL   free margin would go negative
+- name: PerpError
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: code
+        field-type:
+          primitive: u64
+      - name: error
+        field-type:
+          enum:
+            tag-ref:
+              field-ref:
+                path:
+                - code
+            variants:
+            - name: invalid_instr_size
+              tag-value: -101
+              comment: Instruction data is too short or the wrong size for this instruction.
+            - name: invalid_instr_type
+              tag-value: -102
+              comment: Instruction is not a known perp instruction.
+            - name: invalid_exchange_init_proof_size
+              tag-value: -103
+              comment: The state proof size in the exchange setup instruction is larger than the instruction data.
+            - name: invalid_status_flags
+              tag-value: -104
+              comment: The status flags contain a value that is not known.
+            - name: indivisible_price_ticks
+              tag-value: -201
+              comment: The price is not a multiple of the tick size of the market.
+            - name: indivisible_qty_lots
+              tag-value: -202
+              comment: The amount is not a whole number of lots.
+            - name: over_max_price
+              tag-value: -203
+              comment: The price is above what this market accepts.
+            - name: invalid_lot_or_tick_size
+              tag-value: -204
+              comment: The lot size or tick size is zero.
+            - name: gtt_order_expired
+              tag-value: -301
+              comment: The expiry time of the order has already passed.
+            - name: order_id_not_found
+              tag-value: -302
+              comment: No open order has this order id.
+            - name: client_id_not_found
+              tag-value: -303
+              comment: No open order has this client id.
+            - name: modify_increase_not_allowed
+              tag-value: -304
+              comment: The size of an order can be reduced but not increased.
+            - name: ask_bid_side_undef
+              tag-value: -305
+              comment: The order does not say whether it is a bid or an ask.
+            - name: cbook_full
+              tag-value: -306
+              comment: The price is too far from the best price for this side of the book.
+            - name: ob_side_state_mismatch
+              tag-value: -308
+              comment: The order book changed under the order.
+            - name: insufficient_funds_quote
+              tag-value: -401
+              comment: The amount is more than the free collateral or vault balance available.
+            - name: market_deposits_frozen
+              tag-value: -501
+              comment: Deposits to this market are frozen.
+            - name: market_withdrawals_frozen
+              tag-value: -502
+              comment: Withdrawals from this market are frozen.
+            - name: market_paused
+              tag-value: -503
+              comment: Trading on this market is paused.
+            - name: market_postonly_mode
+              tag-value: -504
+              comment: This market only accepts post-only orders right now.
+            - name: seat_not_found
+              tag-value: -601
+              comment: The trading seat does not exist.
+            - name: seat_arena_data_not_found
+              tag-value: -602
+              comment: The seat storage account of the market is missing.
+            - name: seat_arena_full
+              tag-value: -603
+              comment: This market has no free trading seats left.
+            - name: entry_idx_out_of_bounds
+              tag-value: -604
+              comment: The order or seat index is out of range.
+            - name: reserved_seat_idx
+              tag-value: -605
+              comment: This seat index is reserved for orders placed without a seat.
+            - name: arena_entry_not_active
+              tag-value: -606
+              comment: The order or seat is no longer active.
+            - name: arena_full
+              tag-value: -607
+              comment: The order storage of this market is full.
+            - name: invalid_account_type
+              tag-value: -701
+              comment: An account is not the kind of exchange account this instruction expects.
+            - name: invalid_account_idx
+              tag-value: -702
+              comment: An account index in the instruction is outside the account list of the transaction.
+            - name: invalid_vault_pubkey
+              tag-value: -703
+              comment: The vault account is not the quote vault of this market, or the wallet account is the vault itself.
+            - name: exchange_meta_invalid_idx
+              tag-value: -704
+              comment: The exchange metadata account index is outside the account list of the transaction.
+            - name: exchange_meta_not_found
+              tag-value: -705
+              comment: The exchange metadata account does not exist.
+            - name: exchange_meta_wrong_owner
+              tag-value: -706
+              comment: The exchange metadata account is not owned by the exchange program.
+            - name: exchange_meta_invalid_size
+              tag-value: -707
+              comment: The exchange metadata account is the wrong size.
+            - name: exchange_meta_invalid_account_type
+              tag-value: -708
+              comment: The account is not an exchange metadata account.
+            - name: program_meta_invalid_idx
+              tag-value: -710
+              comment: The program metadata account index is outside the account list of the transaction.
+            - name: program_meta_not_found
+              tag-value: -711
+              comment: The program metadata account does not exist.
+            - name: program_meta_wrong_owner
+              tag-value: -712
+              comment: The account is not a valid program metadata account.
+            - name: program_meta_invalid_size
+              tag-value: -713
+              comment: The program metadata account is the wrong size.
+            - name: token_program_invalid_idx
+              tag-value: -714
+              comment: The token program account index is outside the account list of the transaction.
+            - name: token_program_not_found
+              tag-value: -715
+              comment: The token program account does not exist.
+            - name: token_account_not_program
+              tag-value: -716
+              comment: The token program account is not a program.
+            - name: token_program_not_canonical
+              tag-value: -717
+              comment: The token program account is not the official token program.
+            - name: mismatch_pubkey
+              tag-value: -801
+              comment: An account is not the one the market expects.
+            - name: mismatch_token_program_pubkey
+              tag-value: -802
+              comment: The token program is not the one the exchange was set up with.
+            - name: mismatch_seat_auth_pubkey
+              tag-value: -803
+              comment: The seat authority account is not the authority of this seat.
+            - name: mismatch_quote_vault_pubkey
+              tag-value: -805
+              comment: The quote vault account is not the quote vault of this market.
+            - name: mismatch_market_auth_pubkey
+              tag-value: -806
+              comment: The market authority account is not the authority of this market.
+            - name: mismatch_order_arena_pubkey
+              tag-value: -807
+              comment: The order storage account is not the order storage of this market.
+            - name: mismatch_bids_cbook_pubkey
+              tag-value: -808
+              comment: The bids book account is not the bids book of this market.
+            - name: mismatch_asks_cbook_pubkey
+              tag-value: -809
+              comment: The asks book account is not the asks book of this market.
+            - name: mismatch_exchange_meta_pubkey
+              tag-value: -810
+              comment: The exchange metadata account is not at the expected address.
+            - name: mismatch_program_pubkey
+              tag-value: -811
+              comment: The program metadata account belongs to a different program.
+            - name: unauthorized_seat_auth
+              tag-value: -901
+              comment: The seat authority did not authorize this transaction.
+            - name: unauthorized_market_auth
+              tag-value: -902
+              comment: The market authority did not authorize this transaction.
+            - name: unauthorized_wallet_owner
+              tag-value: -903
+              comment: The owner of the token account did not authorize this transaction.
+            - name: exchange_auth_invalid_idx
+              tag-value: -904
+              comment: The exchange authority account index is outside the account list of the transaction.
+            - name: exchange_auth_not_signer
+              tag-value: -905
+              comment: The exchange authority did not authorize this transaction.
+            - name: exchange_auth_mismatch
+              tag-value: -906
+              comment: The signer is not the authority of the exchange program.
+            - name: exchange_admin_invalid_idx
+              tag-value: -907
+              comment: The exchange admin account index is outside the account list of the transaction.
+            - name: exchange_admin_not_signer
+              tag-value: -908
+              comment: The exchange admin did not authorize this transaction.
+            - name: exchange_admin_mismatch
+              tag-value: -909
+              comment: The signer is not the admin of this exchange.
+            - name: new_exchange_admin_invalid_idx
+              tag-value: -910
+              comment: The new exchange admin account index is outside the account list of the transaction.
+            - name: invalid_market_record_idx
+              tag-value: -1001
+              comment: The market record index is zero or out of range.
+            - name: market_record_missing_seat_authority
+              tag-value: -1002
+              comment: The market record has no seat authority, so it cannot be used to trade.
+            - name: market_record_missing_seat_arena
+              tag-value: -1003
+              comment: The market record has no seat storage account.
+            - name: market_record_missing_market_auth
+              tag-value: -1004
+              comment: The market record has no market authority, so it cannot be used to manage the market.
+            - name: market_record_mismatch_seat_idx
+              tag-value: -1006
+              comment: The order belongs to a different seat.
+            - name: price_above_cap
+              tag-value: -205
+              comment: The order price is above the price cap of the market.
+            - name: invalid_price_cap
+              tag-value: -206
+              comment: The price cap of the new market is zero, not a multiple of the tick size, or above the highest price the book supports.
+            - name: invalid_position_limit
+              tag-value: -207
+              comment: The position limit of the new market is zero or allows a position too large to value.
+            - name: position_limit
+              tag-value: -208
+              comment: This order would take the position past the position limit of the market.
+            - name: arith_overflow
+              tag-value: -209
+              comment: A value in the calculation is too large; try a smaller size.
+            - name: oracle_missing
+              tag-value: -210
+              comment: The transaction does not include the oracle price feed account of the market.
+            - name: oracle_mismatch
+              tag-value: -211
+              comment: The oracle price feed account is not the feed this market uses.
+            - name: oracle_invalid
+              tag-value: -212
+              comment: The oracle price feed is not a valid feed for this market, or it gives a mark price of zero.
+            - name: oracle_stale
+              tag-value: -213
+              comment: The oracle price is too old to use.
+            - name: invalid_margin_params
+              tag-value: -214
+              comment: The margin rates, liquidation fee or mark price ratio are not valid.
+            - name: not_liquidatable
+              tag-value: -215
+              comment: The seat has no position, or its equity still covers the maintenance margin.
+            - name: self_liquidation
+              tag-value: -216
+              comment: A seat cannot liquidate itself.
+            - name: funding_disabled
+              tag-value: -217
+              comment: Funding is not turned on for this market.
+            - name: invalid_funding_params
+              tag-value: -218
+              comment: The funding rate, clamps, multiplier or impact size are not valid.
+            - name: funding_update_not_alone
+              tag-value: -219
+              comment: A funding update must be called directly and cannot share its transaction with an instruction that could change the book.
+            - name: margin_account_missing
+              tag-value: -220
+              comment: The seat uses cross margin and no margin record in the transaction lists its margin account.
+            - name: margin_link_mismatch
+              tag-value: -221
+              comment: The margin record does not list every linked seat of the margin account in order, or a linked seat is not a cross seat of the owner.
+            - name: margin_link_limit
+              tag-value: -222
+              comment: The margin account already links the most markets it can.
+            - name: margin_already_linked
+              tag-value: -223
+              comment: The seat already uses cross margin, or the margin account already links this market.
+            - name: margin_vault_mismatch
+              tag-value: -224
+              comment: The market does not use the vault of the margin account, or moving the vault would strand cross margin seats.
+            - name: margin_seat_not_flat
+              tag-value: -225
+              comment: Only a seat with no position and no resting orders can be unlinked.
+            - name: margin_account_invalid
+              tag-value: -226
+              comment: The account is not a margin account of this program.
+            - name: margin_unauthorized
+              tag-value: -227
+              comment: The owner of the margin account did not sign, or the seat does not belong to the owner.
+            - name: invalid_cross_params
+              tag-value: -228
+              comment: The cross margin haircut is above 100 percent.
+            - name: nothing_resolved
+              tag-value: -229
+              comment: "Nothing could cover any of the bad debt: no balance, insurance budget or open position was available."
+            - name: risk_param_invalid
+              tag-value: -230
+              comment: The loss waterfall settings are not valid, or the insurance deposit is zero.
+            - name: fee_param_invalid
+              tag-value: -231
+              comment: The trading fee settings are not valid, or the fee claim is zero.
+            - name: fee_seat
+              tag-value: -232
+              comment: A fee seat cannot trade, rest orders, link or liquidate, and only a flat seat with no orders or margin link can become one.
+            - name: builder_invalid
+              tag-value: -233
+              comment: The builder is not a fee seat of this market, is the trader itself, or charges more than the maximum rate.
+            - name: fee_claim_blocked
+              tag-value: -234
+              comment: Protocol fees cannot be claimed while the market has bad debt, or the claim is more than the fee balance.
+            - name: platform_config_invalid
+              tag-value: -235
+              comment: "The account is not this program's platform config (owner, address, account type or size)."
+            - name: platform_config_missing
+              tag-value: -236
+              comment: The market pays platform fees and its record names no platform config, or the instruction needs the platform config and none was named.
+            - name: platform_unauthorized
+              tag-value: -237
+              comment: The signer is not the platform admin, the pending admin or the program upgrade authority, as the instruction requires.
+            - name: platform_param_invalid
+              tag-value: -238
+              comment: "The platform fees, bounds or timelock are out of range, or the change would leave a level's maker rebate above its taker fee."
+            - name: platform_not_due
+              tag-value: -239
+              comment: Nothing is pending on the platform config, or its activation time has not been reached.
+            - name: fee_out_of_bounds
+              tag-value: -240
+              comment: "The bound market's fee change is outside the platform's bounds."
+            - name: platform_claim_blocked
+              tag-value: -241
+              comment: Platform fees cannot be claimed while the market has bad debt, for zero, or for more than the platform fee balance.
+            - name: market_not_convertible
+              tag-value: -242
+              comment: The market holds platform fees, has a positive or pending maker fee, or is bound and the platform admin did not sign.
+            - name: mark_source_invalid
+              tag-value: -243
+              comment: "The market's mark source does not allow this instruction, or the mark source is unknown or reserved."
+            - name: mark_param_invalid
+              tag-value: -244
+              comment: "The mark terms are outside the program limits."
+            - name: mark_account_invalid
+              tag-value: -245
+              comment: "The account is not the market's mark account (address, owner, account type or size)."
+            - name: mark_market_not_fresh
+              tag-value: -246
+              comment: "Mark init needs a market that has never had an order and holds no open interest."
+            - name: mark_phase
+              tag-value: -247
+              comment: "The mark account is in the wrong phase for this instruction."
+            - name: mark_notice
+              tag-value: -248
+              comment: "The graduation announcement is too soon, earlier than the current one, after the guard window started, or not before the fallback date."
+            - name: mark_not_due
+              tag-value: -249
+              comment: "The graduation or settlement conditions do not hold yet."
+            - name: mark_not_converged
+              tag-value: -250
+              comment: "The blend ran its window but the published mark is more than one move cap from the target mark; crank the mark first."
+            - name: market_expired
+              tag-value: -251
+              comment: "The market has expired or is settling: no trading."
+            - name: reduce_only
+              tag-value: -252
+              comment: "The market is reduce-only and the order would not reduce the position."
+            - name: mark_isolated_only
+              tag-value: -253
+              comment: "ema_book and dated markets are isolated only."
+            - name: mark_locked
+              tag-value: -254
+              comment: "The oracle and funding of an ema_book or dated market cannot be changed."
+            - name: mark_loosen
+              tag-value: -255
+              comment: "Mark terms can only be tightened."
+            - name: seed_invalid
+              tag-value: -256
+              comment: "Market seed with nothing to move, or a budget without a seat."
+            - name: mark_crank_not_alone
+              tag-value: -257
+              comment: "The mark crank shares its transaction with a book instruction or is not called at the top level."
+            - name: insufficient_collateral
+              tag-value: -403
+              comment: The free margin of the seat would go below zero.
+- name: SeatAssignedEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: seat_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: MarketCreatedEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: lot_size
+        field-type:
+          primitive: u64
+      - name: tick_size
+        field-type:
+          primitive: u64
+      - name: price_cap
+        field-type:
+          primitive: u64
+      - name: max_position_lots
+        field-type:
+          primitive: u64
+      - name: quote_mint
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: market_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: order_arena
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: bids_cbook
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: asks_cbook
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: quote_vault
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: OrderCancelledEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: side
+        field-type:
+          primitive: u8
+      - name: order_type
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u8
+      - name: price
+        field-type:
+          primitive: u64
+      - name: qty
+        field-type:
+          primitive: u64
+      - name: client_id
+        field-type:
+          type-ref:
+            name: ClientId
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: seat_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: OrderFilledEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: taker_seat_idx
+        field-type:
+          primitive: u32
+      - name: maker_seat_idx
+        field-type:
+          primitive: u32
+      - name: taker_side
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 3
+            element-type:
+              primitive: u8
+      - name: price
+        field-type:
+          primitive: u64
+      - name: qty
+        field-type:
+          primitive: u64
+      - name: maker_order_id
+        field-type:
+          primitive: u64
+      - name: maker_client_id
+        field-type:
+          type-ref:
+            name: ClientId
+      - name: taker_long_lots
+        field-type:
+          primitive: u64
+      - name: taker_short_lots
+        field-type:
+          primitive: u64
+      - name: maker_long_lots
+        field-type:
+          primitive: u64
+      - name: maker_short_lots
+        field-type:
+          primitive: u64
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: taker_seat_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: maker_seat_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: OrderPostedEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: side
+        field-type:
+          primitive: u8
+      - name: order_type
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u8
+      - name: price
+        field-type:
+          primitive: u64
+      - name: qty
+        field-type:
+          primitive: u64
+      - name: order_id
+        field-type:
+          primitive: u64
+      - name: client_id
+        field-type:
+          type-ref:
+            name: ClientId
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: seat_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: OrderEntryRemovedEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: side
+        field-type:
+          primitive: u8
+      - name: reason
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u8
+      - name: price
+        field-type:
+          primitive: u64
+      - name: qty
+        field-type:
+          primitive: u64
+      - name: order_id
+        field-type:
+          primitive: u64
+      - name: client_id
+        field-type:
+          type-ref:
+            name: ClientId
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: seat_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: OrderModifiedEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: side
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 3
+            element-type:
+              primitive: u8
+      - name: price
+        field-type:
+          primitive: u64
+      - name: qty
+        field-type:
+          primitive: u64
+      - name: order_id
+        field-type:
+          primitive: u64
+      - name: client_id
+        field-type:
+          type-ref:
+            name: ClientId
+      - name: exp_time
+        field-type:
+          primitive: i64
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: seat_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: TokenBalanceEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 4
+            element-type:
+              primitive: u8
+      - name: amount
+        field-type:
+          primitive: u64
+      - name: quantity_quote
+        field-type:
+          primitive: u64
+      - name: long_lots
+        field-type:
+          primitive: u64
+      - name: short_lots
+        field-type:
+          primitive: u64
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: seat_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: wallet
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: vault
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: MarketStatusEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 7
+            element-type:
+              primitive: u8
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: market_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: ExchangeInitializedEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 7
+            element-type:
+              primitive: u8
+      - name: exchange_meta
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: token_program
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: exchange_admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: ExchangeStatusEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: old_status_flags
+        field-type:
+          primitive: u8
+      - name: new_status_flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 6
+            element-type:
+              primitive: u8
+      - name: exchange_meta
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: exchange_admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: ExchangeAdminEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: is_recovery
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 7
+            element-type:
+              primitive: u8
+      - name: exchange_meta
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: old_admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: new_admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: MarketExchangeStatusEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 7
+            element-type:
+              primitive: u8
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: exchange_admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: LiquidationEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: liquidator
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: target
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: liquidator_seat_idx
+        field-type:
+          primitive: u32
+      - name: target_seat_idx
+        field-type:
+          primitive: u32
+      - name: lots
+        field-type:
+          primitive: u64
+      - name: mark_price
+        field-type:
+          primitive: u64
+      - name: fee
+        field-type:
+          primitive: u64
+      - name: bad_debt
+        field-type:
+          primitive: u64
+      - name: target_quote_after
+        field-type:
+          primitive: u64
+      - name: liquidator_quote_after
+        field-type:
+          primitive: u64
+      - name: side
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 7
+            element-type:
+              primitive: u8
+- name: FundingRoundEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: rate
+        field-type:
+          primitive: i64
+      - name: premium_sum
+        field-type:
+          primitive: i64
+      - name: sample_cnt
+        field-type:
+          primitive: u32
+      - name: reserved0
+        field-type:
+          primitive: u32
+      - name: index_price
+        field-type:
+          primitive: u64
+      - name: funding_index_lo
+        field-type:
+          primitive: u64
+      - name: funding_index_hi
+        field-type:
+          primitive: u64
+      - name: round_ns
+        field-type:
+          primitive: u64
+- name: MarginEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: action
+        field-type:
+          primitive: u8
+      - name: link_cnt
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u8
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: to_seat_idx
+        field-type:
+          primitive: u32
+      - name: account_id
+        field-type:
+          primitive: u32
+      - name: amount
+        field-type:
+          primitive: u64
+      - name: margin_account
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: owner
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: to_market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: LossEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: deficit
+        field-type:
+          primitive: u64
+      - name: fee_cover
+        field-type:
+          primitive: u64
+      - name: ins_cover
+        field-type:
+          primitive: u64
+      - name: soc_cover
+        field-type:
+          primitive: u64
+      - name: residual
+        field-type:
+          primitive: u64
+      - name: delta
+        field-type:
+          primitive: u64
+      - name: oi_lots
+        field-type:
+          primitive: u64
+      - name: mark
+        field-type:
+          primitive: u64
+      - name: bad_debt_after
+        field-type:
+          primitive: u64
+      - name: insurance_after
+        field-type:
+          primitive: u64
+      - name: epoch_id
+        field-type:
+          primitive: u32
+      - name: side
+        field-type:
+          primitive: u8
+      - name: cause
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u8
+- name: InsuranceEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: amount
+        field-type:
+          primitive: u64
+      - name: balance_after
+        field-type:
+          primitive: u64
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: kind
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 3
+            element-type:
+              primitive: u8
+- name: FeeEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: builder_seat_idx
+        field-type:
+          primitive: u32
+      - name: kind
+        field-type:
+          primitive: u8
+      - name: fill_cnt
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u8
+      - name: taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: maker_rebate_ppm
+        field-type:
+          primitive: u32
+      - name: builder_fee_ppm
+        field-type:
+          primitive: u32
+      - name: notional
+        field-type:
+          primitive: u64
+      - name: taker_fee
+        field-type:
+          primitive: u64
+      - name: taker_fee_waived
+        field-type:
+          primitive: u64
+      - name: maker_rebates
+        field-type:
+          primitive: u64
+      - name: builder_fee
+        field-type:
+          primitive: u64
+      - name: builder_fee_waived
+        field-type:
+          primitive: u64
+      - name: maker_builder_fees
+        field-type:
+          primitive: u64
+      - name: protocol_fee
+        field-type:
+          primitive: u64
+      - name: insurance
+        field-type:
+          primitive: u64
+      - name: fee_balance
+        field-type:
+          primitive: u64
+      - name: insurance_balance
+        field-type:
+          primitive: u64
+      - name: waived_map
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u64
+      - name: maker_fee_map
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u64
+      # Platform fees and signed maker fees (appended): the fields above are the
+      # market level's; these add its signed maker fee and maker charges and the
+      # platform level.  A CLAIM leaves them zero but for platform_fee_balance.
+      - name: maker_fee_ppm
+        field-type:
+          primitive: i32
+      - name: platform_taker_fee_ppm
+        field-type:
+          primitive: u32
+      - name: platform_maker_fee_ppm
+        field-type:
+          primitive: i32
+      - name: reserved2
+        field-type:
+          primitive: u32
+      - name: maker_fees
+        field-type:
+          primitive: u64
+      - name: maker_fees_waived
+        field-type:
+          primitive: u64
+      - name: platform_taker_fee
+        field-type:
+          primitive: u64
+      - name: platform_taker_fee_waived
+        field-type:
+          primitive: u64
+      - name: platform_maker_rebates
+        field-type:
+          primitive: u64
+      - name: platform_maker_fees
+        field-type:
+          primitive: u64
+      - name: platform_maker_fees_waived
+        field-type:
+          primitive: u64
+      - name: platform_fee
+        field-type:
+          primitive: u64
+      - name: platform_fee_balance
+        field-type:
+          primitive: u64
+      - name: maker_waived_map
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 2
+            element-type:
+              primitive: u64
+# PLATFORM (21): a change of the platform config or of a market's platform
+# state.  kind: 0 INIT, 1 SET, 2 ACTIVATE, 3 PROPOSE, 4 ACCEPT, 5 CLAIM, 6 BIND,
+# 7 CONVERT.  subject: the new or proposed admin, or the market (BIND, CONVERT,
+# CLAIM); live/pending the config's after the change; balance the market's
+# platform_fee_balance after a CLAIM, BIND or CONVERT.
+- name: PlatformEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: config
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: signer
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: subject
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: kind
+        field-type:
+          primitive: u8
+      - name: reserved
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 7
+            element-type:
+              primitive: u8
+      - name: live
+        field-type:
+          type-ref:
+            name: PlatformParams
+      - name: pending
+        field-type:
+          type-ref:
+            name: PlatformParams
+      - name: activation_ns
+        field-type:
+          primitive: u64
+      - name: amount
+        field-type:
+          primitive: u64
+      - name: balance
+        field-type:
+          primitive: u64
+# MARK (event type 22): kinds 0 init, 1 crank, 2 announce, 3 blend start,
+# 4 graduated, 5 settle price, 6 settle seat, 7 settled, 8 tighten, 9 seed.
+# Every kind carries the market, feed and origin tag (utils/mark.h).
+- name: MarkEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: kind
+        field-type:
+          primitive: u8
+      - name: mark_source
+        field-type:
+          primitive: u8
+      - name: phase
+        field-type:
+          primitive: u8
+      - name: side
+        field-type:
+          primitive: u8
+      - name: seat_idx
+        field-type:
+          primitive: u32
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: actor
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: feed
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: origin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: mark
+        field-type:
+          primitive: u64
+      - name: ema
+        field-type:
+          primitive: u64
+      - name: index
+        field-type:
+          primitive: u64
+      - name: time_ns
+        field-type:
+          primitive: u64
+      - name: amount
+        field-type:
+          primitive: u64
+      - name: amount2
+        field-type:
+          primitive: u64
+      - name: pnl
+        field-type:
+          primitive: i64
+      - name: bad_debt
+        field-type:
+          primitive: u64
+- name: PerpEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: event_type
+        field-type:
+          primitive: u64
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            tag-ref:
+              field-ref:
+                path:
+                - event_type
+            variants:
+            - name: seat_assigned
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: SeatAssignedEvent
+            - name: order_cancelled
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: OrderCancelledEvent
+            - name: market_created
+              tag-value: 3
+              variant-type:
+                type-ref:
+                  name: MarketCreatedEvent
+            - name: order_filled
+              tag-value: 4
+              variant-type:
+                type-ref:
+                  name: OrderFilledEvent
+            - name: order_posted
+              tag-value: 5
+              variant-type:
+                type-ref:
+                  name: OrderPostedEvent
+            - name: order_entry_removed
+              tag-value: 6
+              variant-type:
+                type-ref:
+                  name: OrderEntryRemovedEvent
+            - name: order_modified
+              tag-value: 7
+              variant-type:
+                type-ref:
+                  name: OrderModifiedEvent
+            - name: token_deposit
+              tag-value: 8
+              variant-type:
+                type-ref:
+                  name: TokenBalanceEvent
+            - name: token_withdraw
+              tag-value: 9
+              variant-type:
+                type-ref:
+                  name: TokenBalanceEvent
+            - name: market_status
+              tag-value: 10
+              variant-type:
+                type-ref:
+                  name: MarketStatusEvent
+            - name: exchange_initialized
+              tag-value: 11
+              variant-type:
+                type-ref:
+                  name: ExchangeInitializedEvent
+            - name: exchange_status
+              tag-value: 12
+              variant-type:
+                type-ref:
+                  name: ExchangeStatusEvent
+            - name: exchange_admin
+              tag-value: 13
+              variant-type:
+                type-ref:
+                  name: ExchangeAdminEvent
+            - name: market_exchange_status
+              tag-value: 14
+              variant-type:
+                type-ref:
+                  name: MarketExchangeStatusEvent
+            - name: liquidation
+              tag-value: 15
+              variant-type:
+                type-ref:
+                  name: LiquidationEvent
+            - name: funding_round
+              tag-value: 16
+              variant-type:
+                type-ref:
+                  name: FundingRoundEvent
+            - name: margin
+              tag-value: 17
+              variant-type:
+                type-ref:
+                  name: MarginEvent
+            - name: fee
+              tag-value: 18
+              variant-type:
+                type-ref:
+                  name: FeeEvent
+            - name: loss
+              tag-value: 19
+              variant-type:
+                type-ref:
+                  name: LossEvent
+            - name: insurance
+              tag-value: 20
+              variant-type:
+                type-ref:
+                  name: InsuranceEvent
+            - name: platform
+              tag-value: 21
+              variant-type:
+                type-ref:
+                  name: PlatformEvent
+            - name: mark
+              tag-value: 22
+              variant-type:
+                type-ref:
+                  name: MarkEvent

@@ -246,6 +246,7 @@ export {
 export type {
   WalletSheetDepositMethod,
   WalletSheetDepositProps,
+  WalletSheetWithdrawProps,
   WalletSheetDepositCryptoProps,
   WalletSheetDepositAgreementProps,
   WalletSheetDepositCardProps,

@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { rawAccountToAccount } from "@thru/sdk";
+import { rawAccountToAccount, toThruRateLimitError } from "@thru/sdk";
 import { AccountStateFilter, AccountView, type Account, type Filter } from "@thru/sdk/proto";
 import { AsyncQueue } from "./async-queue";
 import type { AccountSource } from "./chain-client";
@@ -82,7 +82,8 @@ export async function* readAllAccounts(
   };
 
   /* InvalidArgument cannot change on retry. ResourceExhausted on a read is the
-     response budget, so the reader splits the batch instead. */
+     response budget, so the reader splits the batch instead, unless it is the
+     edge's rate limit, which a smaller batch does not help. */
   const retry = async <T>(fn: () => Promise<T>, splitOnExhausted: boolean): Promise<T> => {
     for (let attempt = 1; ; attempt++) {
       /* A closed ChainClient reconnects on its next call, so no call may start after a stop. */
@@ -91,9 +92,14 @@ export async function* readAllAccounts(
         return await fn();
       } catch (err) {
         const code = err instanceof ConnectError ? err.code : undefined;
-        const final = code === Code.InvalidArgument || (splitOnExhausted && code === Code.ResourceExhausted);
+        const limited = toThruRateLimitError(err);
+        const final =
+          code === Code.InvalidArgument || (splitOnExhausted && code === Code.ResourceExhausted && !limited);
         if (final || stopped() || attempt >= Math.max(options.maxRetries, POOL_ATTEMPTS)) throw err;
-        await abortableDelay(Math.min(250 * 2 ** (attempt - 1), 4_000), controller.signal);
+        await abortableDelay(
+          Math.min(Math.max(250 * 2 ** (attempt - 1), (limited?.retryAfterSeconds ?? 0) * 1_000), 4_000),
+          controller.signal,
+        );
       }
     }
   };
@@ -167,7 +173,12 @@ export async function* readAllAccounts(
       );
     } catch (err) {
       if (stopped()) return;
-      if (err instanceof ConnectError && err.code === Code.ResourceExhausted && addresses.length > 1) {
+      if (
+        err instanceof ConnectError &&
+        err.code === Code.ResourceExhausted &&
+        !toThruRateLimitError(err) &&
+        addresses.length > 1
+      ) {
         const half = Math.ceil(addresses.length / 2);
         await read(client, addresses.slice(0, half));
         await read(client, addresses.slice(half));

@@ -16,8 +16,6 @@ pub use crate::bootstrap_addresses::{
     NOOP_PROGRAM_BYTES as NOOP_PROGRAM,
     TOKEN_PROGRAM_BYTES as TOKEN_PROGRAM,
     UPLOADER_PROGRAM_BYTES as UPLOADER_PROGRAM,
-    // Test harnesses must upload this fixture; production networks do not install it.
-    SYSTEM_TEST_PROGRAM_BYTES as SYSTEM_TEST_PROGRAM,
 };
 
 /// Domain separation for proofs bound to a registering validator identity.
@@ -5909,7 +5907,7 @@ impl TransactionBuilder {
         Ok(tx.with_instructions(instruction_data))
     }
 
-    /// Build a BP DeleteAccount transaction (disc 6).  Returns native lamports
+    /// Build a BP DeleteAccount transaction (disc 6).  Returns native THRU
     /// to `dest`; requires active==0 && staged==0 && slot>=unlock_slot.  `dest`
     /// may equal the fee payer (collapses to index 0 via add_sorted_accounts).
     pub fn build_bp_delete_account(

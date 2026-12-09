@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Input, type InputProps } from "../../Input/Input";
 import { Button } from "../../Button/Button";
-import { Field } from "../../Field/Field";
 import { PasskeyIcon } from "../../PasskeyIcon/PasskeyIcon";
 import { Spinner } from "../../Spinner/Spinner";
 import { Screen } from "../Screen/Screen";
@@ -10,6 +9,7 @@ import { UsStatePicker } from "../UsStatePicker/UsStatePicker";
 import type { UsStateCode, UsStateBlocks } from "../UsStatePicker/usStates";
 import { IdentityNumberInput } from "../IdentityNumberInput/IdentityNumberInput";
 import { DobInput } from "../DobInput/DobInput";
+import { Picker } from "../Picker/Picker";
 import { StepHeader, type DepositStepProgress } from "./DepositScreens";
 import "./DepositScreens.css";
 
@@ -76,6 +76,8 @@ interface DepositKycProps<Values> {
   blockedStates?: UsStateBlocks;
   disabled?: boolean;
   submitLabel?: React.ReactNode;
+  /** A required field is still empty. */
+  submitDisabled?: boolean;
   identitySubmit?: "verify" | "continue";
   submitting?: boolean;
   status?: React.ReactNode;
@@ -117,6 +119,7 @@ export function DepositKyc(props: WalletSheetDepositKycProps) {
     disabled,
     identitySubmit = nonUs ? "continue" : "verify",
     submitting,
+    submitDisabled,
     status,
     notice,
     errorAttempt = 0,
@@ -175,7 +178,7 @@ export function DepositKyc(props: WalletSheetDepositKycProps) {
         className="tds-dep__kyc"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!submitting) onSubmit();
+          if (!submitting && !submitDisabled) onSubmit();
         }}
       >
         {showDetails && (
@@ -299,35 +302,19 @@ export function DepositKyc(props: WalletSheetDepositKycProps) {
               />
             ) : (
               <>
-                <Field.Root
-                  className="tds-dep__kyc-id-type"
-                  invalid={!!errors.idType}
+                <Picker
+                  label="ID type"
+                  placeholder="Select…"
+                  noun="ID types"
+                  options={idTypes.map((type) => ({
+                    code: type,
+                    name: depositKycIdLabels[type],
+                  }))}
+                  value={values.idType ?? null}
+                  onValueChange={(type) => setField("idType", type)}
+                  error={errors.idType}
                   disabled={disabled}
-                >
-                  <Field.Label>ID type</Field.Label>
-                  <Field.Control
-                    render={
-                      <select>
-                        <option value="" disabled>
-                          Select…
-                        </option>
-                        {idTypes.map((type) => (
-                          <option key={type} value={type}>
-                            {depositKycIdLabels[type]}
-                          </option>
-                        ))}
-                      </select>
-                    }
-                    value={values.idType ?? ""}
-                    onValueChange={(value) => {
-                      const type = idTypes.find((type) => type === value);
-                      if (type) setField("idType", type);
-                    }}
-                  />
-                  {errors.idType && (
-                    <Field.Error match>{errors.idType}</Field.Error>
-                  )}
-                </Field.Root>
+                />
                 <IdentityNumberInput
                   kind="id"
                   {...idNumber}
@@ -363,7 +350,7 @@ export function DepositKyc(props: WalletSheetDepositKycProps) {
             type="submit"
             variant="primary"
             className="tds-wsheet__cta"
-            disabled={submitting}
+            disabled={submitting || submitDisabled}
             aria-busy={submitting || undefined}
           >
             {submitting ? (

@@ -4,6 +4,12 @@ import { deriveTokenAccountAddress } from '../../token/derivation';
 import {
   buildPerpOrderBookSnapshot,
   derivePerpMarginAccountAddress,
+  derivePerpPlatformConfigAddress,
+  parsePerpPlatformConfigAccount,
+  perpFeeParamsV2Problem,
+  perpMarketMakerFeePpm,
+  perpPlatformFeesFor,
+  perpPlatformMarketFeesProblem,
   PERP_FEE_MAX_PPM,
   perpEffectiveFeeRates,
   perpFeeParamsProblem,
@@ -22,6 +28,8 @@ import {
   perpSeatOrders,
   perpSettleFunding,
   type PerpFeeParams,
+  type PerpFeeParamsV2,
+  type PerpPlatformConfig,
   type PerpMarginAccount,
   type PerpMarket,
   type PerpOrderBookLevel,
@@ -59,6 +67,7 @@ import {
   marginAccountCreateTx,
   marginLinkTx,
   marketSetFeesTx,
+  marketSetFeesV2Tx,
   marketSetRiskParamsTx,
   modifyOrderTx,
   ordersTx,
@@ -153,16 +162,37 @@ export interface PerpsBuilderTerms {
   feePpm: number;
 }
 
+/** A taker fee and a signed maker fee (< 0 a rebate), ppm. */
+export interface PerpsFeePair {
+  takerFeePpm: number;
+  makerFeePpm: number;
+}
+
 /** A market's trading fees (getFees). */
 export interface PerpsFeesInfo {
+  /** The market's address (kept as the first field for compatibility). */
   market: string;
-  /** The rates in effect now (a pending increase that is due included). */
-  rates: PerpFeeParams;
-  /** An increase that has not taken effect yet (market_set_fees waits an hour). */
-  pending: { takerFeePpm: number; builderFeeCapPpm: number; activationNs: bigint } | null;
+  /** The rates in effect now (a pending increase that is due included);
+      makerRebatePpm is max(0, -makerFeePpm), makerFeePpm the signed maker fee. */
+  rates: PerpFeeParams & { makerFeePpm: number };
+  /** An increase that has not taken effect yet (market_set_fees waits an
+      hour); makerFeePpm when the maker fee waits (a rebate cut). */
+  pending: { takerFeePpm: number; builderFeeCapPpm: number; activationNs: bigint; makerFeePpm?: number } | null;
   /** Protocol fees the market authority can claim (claimFees). */
   feeBalance: bigint;
   insuranceBalance: bigint;
+  /** The market level's pair in effect. */
+  marketFees: PerpsFeePair;
+  /** The platform level's pair: the platform config's live fees when the
+      market is bound and the config exists, else zeros. */
+  platform: PerpsFeePair;
+  /** What a fill pays in total: market + platform, per side (a taker also
+      pays its builder, if any). */
+  effective: PerpsFeePair;
+  /** The market pays platform fees (platform_market_bind). */
+  platformBound: boolean;
+  /** Platform fees the market holds for the platform admin. */
+  platformFeeBalance: bigint;
 }
 
 /** A builder's fee seat in a market (getBuilderCode). */
@@ -260,12 +290,29 @@ export class PerpsClient {
 
   /** The accounts a market's transactions carry, with its current quote
       vault (market_set_vault may have moved it since the record was written). */
-  marketRef(market: string, state?: Pick<PerpMarket, 'quoteVault'>): MarketRef {
+  marketRef(market: string, state?: Pick<PerpMarket, 'quoteVault'> & Partial<Pick<PerpMarket, 'fees'>>): MarketRef {
     const record = this.market(market);
     return {
-      deployment: { exchangeMeta: this.deployment.exchangeMeta, tokenProgram: this.deployment.tokenProgram },
-      market: { ...record, quoteVault: state?.quoteVault ?? record.quoteVault },
+      deployment: { exchangeMeta: this.deployment.exchangeMeta, tokenProgram: this.deployment.tokenProgram, perpProgram: this.programAddress },
+      market: { ...record, quoteVault: state?.quoteVault ?? record.quoteVault, ...(state?.fees?.platformBound ? { platformBound: true } : {}) },
     };
+  }
+
+  /** The platform config's address (derivePerpPlatformConfigAddress of the program). */
+  get platformConfigAddress(): string {
+    return derivePerpPlatformConfigAddress(this.programAddress).address;
+  }
+
+  /** The platform config (admin, pending admin, live and pending fees and
+      bounds, activation time, claimed total), or null when the program has
+      none.  Read from the chain. */
+  async getPlatformConfig(): Promise<PerpPlatformConfig | null> {
+    try {
+      return parsePerpPlatformConfigAccount(await readAccount(this.thru, this.platformConfigAddress));
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
   }
 
   async getMarkets(): Promise<PerpsMarketInfo[]> {
@@ -379,17 +426,33 @@ export class PerpsClient {
   /** The market's fee rates in effect now, a pending increase, and its fee
       and insurance balances.  Every rate starts at 0. */
   async getFees(market: string, options: PerpsReadOptions = {}): Promise<PerpsFeesInfo> {
-    const { address, state } = await this.getMarket(market, options);
+    let { address, state } = await this.getMarket(market, options);
+    /* An indexer older than market header v2 omits the platform binding
+       (and the signed maker fee): read the header from the chain then. */
+    if (state.fees.platformBound === undefined && options.source !== 'rpc') ({ address, state } = await this.getMarket(market, { ...options, source: 'rpc' }));
     const fees = state.fees;
     const pending = fees.pendingActivationNs !== 0n && !perpFeesPendingDue(fees, this.nowNs())
-      ? { takerFeePpm: fees.pendingTakerFeePpm, builderFeeCapPpm: fees.pendingBuilderFeeCapPpm, activationNs: fees.pendingActivationNs }
+      ? {
+          takerFeePpm: fees.pendingTakerFeePpm,
+          builderFeeCapPpm: fees.pendingBuilderFeeCapPpm,
+          activationNs: fees.pendingActivationNs,
+          ...(fees.pendingMaker ? { makerFeePpm: fees.pendingMakerFeePpm ?? 0 } : {}),
+        }
       : null;
+    const rates = perpEffectiveFeeRates(state, this.nowNs());
+    const platformBound = !!fees.platformBound;
+    const platform = platformBound ? perpPlatformFeesFor(state, await this.getPlatformConfig()) : { takerFeePpm: 0, makerFeePpm: 0 };
     return {
       market: address,
-      rates: perpEffectiveFeeRates(state, this.nowNs()),
+      rates,
       pending,
       feeBalance: state.risk.feeBalance,
       insuranceBalance: state.risk.insuranceBalance,
+      marketFees: { takerFeePpm: rates.takerFeePpm, makerFeePpm: rates.makerFeePpm },
+      platform,
+      effective: { takerFeePpm: rates.takerFeePpm + platform.takerFeePpm, makerFeePpm: rates.makerFeePpm + platform.makerFeePpm },
+      platformBound,
+      platformFeeBalance: fees.platformFeeBalance ?? 0n,
     };
   }
 
@@ -744,14 +807,21 @@ export class PerpsClient {
   /** Market authority: sets the fee rates (ppm).  An increase of the taker
       fee or the builder cap takes effect an hour later (getFees shows it
       pending); decreases, the rebate and the insurance shares apply at once. */
-  async setFees(params: PerpFeeParams & { market: string; authority: string }): Promise<PerpsBuilt> {
+  async setFees(params: (PerpFeeParams | PerpFeeParamsV2) & { market: string; authority: string }): Promise<PerpsBuilt> {
     const { market, authority: rawAuthority, ...rates } = params;
-    const problem = perpFeeParamsProblem(rates);
+    const v2 = 'makerFeePpm' in rates && rates.makerFeePpm !== undefined;
+    const problem = v2 ? perpFeeParamsV2Problem(rates as PerpFeeParamsV2) : perpFeeParamsProblem(rates as PerpFeeParams);
     if (problem) throw new Error(problem);
     const authority = normalizeAddress(rawAuthority);
     const { state } = await this.getMarket(market, { source: 'rpc' });
     this.requireMarketAuthority(market, state, authority);
-    const tx = marketSetFeesTx(this.marketRef(market, state), authority, rates);
+    if (state.fees.platformBound) {
+      const maker = v2 ? (rates as PerpFeeParamsV2).makerFeePpm : perpMarketMakerFeePpm({ makerRebatePpm: (rates as PerpFeeParams).makerRebatePpm });
+      const bounds = perpPlatformMarketFeesProblem(state, await this.getPlatformConfig(), rates.takerFeePpm, maker);
+      if (bounds) throw new Error(bounds);
+    }
+    const ref = this.marketRef(market, state);
+    const tx = v2 ? marketSetFeesV2Tx(ref, authority, rates as PerpFeeParamsV2) : marketSetFeesTx(ref, authority, rates as PerpFeeParams);
     return this.built('setFees', tx, { market: this.market(market).seatArena, owner: authority });
   }
 

@@ -9,12 +9,12 @@ export interface ManagerSelection {
   canonicalProgram?: Exclude<BootstrapProgramName, 'core_manager'>;
 }
 /** Arbitrary user seeds default to Public. Canonical genesis entries require
- * Core's distinct wire; the eight canonical applications (UNTO-3561) are
- * Public-managed and never Core-managed. */
+ * Core's distinct wire; the canonical applications are Public-managed and
+ * never Core-managed. */
 export function resolveManagerSelection(selection: ManagerSelection, seed: string) {
   if (selection.canonicalProgram && BOOTSTRAP_PROGRAM_SEEDS[selection.canonicalProgram] !== seed) throw new Error('Seed does not match canonical registry entry');
   const canonical = selection.canonicalProgram ? CANONICAL_PROGRAMS.find(entry => entry.name === selection.canonicalProgram) : undefined;
-  const canonicalManager = canonical ? (canonical.parent === 'public' ? 'public' : 'core') : undefined;
+  const canonicalManager = canonical ? (canonical.manager === 'public' ? 'public' : 'core') : undefined;
   const manager = canonicalManager ?? selection.manager ?? (selection.managerProgramAddress && Pubkey.from(selection.managerProgramAddress).equals(CORE_MANAGER_PROGRAM_ADDRESS) ? 'core' : 'public');
   if (canonicalManager === 'core' && selection.manager === 'public') throw new Error('Canonical genesis programs are Core-managed');
   if (canonicalManager === 'public' && selection.manager === 'core') throw new Error(`${selection.canonicalProgram} is a Public application deployed under the Public program manager`);

@@ -43,21 +43,17 @@ export interface WalletSheetDepositBankDetailsProps {
   methods: WalletSheetDepositBankMethod[];
   onDone: () => void;
   doneLabel?: React.ReactNode;
-  onHistory: () => void;
-  historyLabel?: React.ReactNode;
-  /** A test-only action under the history link (simulate a deposit). */
+  /** A test-only action under Done (simulate a deposit). */
   testAction?: { label: React.ReactNode; onClick: () => void };
 }
 
 /** Where to send USD: a tab per transfer method, and that method's bank details, each with a copy button. */
 export function DepositBankDetails({
-  title = "Your bank details",
+  title = "Bank Transfer Instructions",
   description = "Send USD from any bank.",
   methods,
   onDone,
   doneLabel = "Done",
-  onHistory,
-  historyLabel = "Deposit history",
   testAction,
 }: WalletSheetDepositBankDetailsProps) {
   const [copied, setCopied] = React.useState<string | null>(null);
@@ -113,9 +109,6 @@ export function DepositBankDetails({
       </span>
       <Button variant="primary" className="tds-wsheet__cta" onClick={onDone}>
         {doneLabel}
-      </Button>
-      <Button variant="ghost" className="tds-wsheet__cta" onClick={onHistory}>
-        {historyLabel}
       </Button>
       {testAction && (
         <Button variant="ghost" className="tds-wsheet__cta" onClick={testAction.onClick}>

@@ -49,7 +49,7 @@ afterEach(() => {
 const renderBank = (props: Partial<React.ComponentProps<typeof WalletSheet.DepositBankDetails>> = {}) =>
   act(async () =>
     root.render(
-      <WalletSheet.DepositBankDetails methods={bankMethods} onDone={() => {}} onHistory={() => {}} {...props} />,
+      <WalletSheet.DepositBankDetails methods={bankMethods} onDone={() => {}} {...props} />,
     ),
   );
 const clickCopy = (label: string) =>
@@ -62,13 +62,12 @@ const buttonNamed = (name: string) =>
 
 it("lists the first method's details with a copy button each, its wait and the actions", async () => {
   const onDone = vi.fn();
-  const onHistory = vi.fn();
   const onTest = vi.fn();
   await renderBank({
     onDone,
-    onHistory,
-    testAction: { label: "Simulate a deposit", onClick: onTest },
+    testAction: { label: "Simulate Deposit", onClick: onTest },
   });
+  expect(container.textContent).toContain("Bank Transfer Instructions");
   const rows = Array.from(container.querySelectorAll(".tds-dep__list [role=listitem]"));
   expect(rows.map((row) => row.textContent)).toEqual([
     "NameTest Holder",
@@ -88,8 +87,7 @@ it("lists the first method's details with a copy button each, its wait and the a
   expect(Array.from(container.querySelectorAll(".tds-tag")).map((chip) => chip.textContent)).toEqual(["1-3 business days"]);
   for (const [name, handler] of [
     ["Done", onDone],
-    ["Deposit history", onHistory],
-    ["Simulate a deposit", onTest],
+    ["Simulate Deposit", onTest],
   ] as const) {
     await act(async () => buttonNamed(name)?.click());
     expect(handler).toHaveBeenCalledTimes(1);
@@ -116,7 +114,6 @@ it("leaves the test action out unless one is passed", async () => {
   await renderBank();
   expect(Array.from(container.querySelectorAll(".tds-wsheet__cta")).map((button) => button.textContent)).toEqual([
     "Done",
-    "Deposit history",
   ]);
 });
 
@@ -186,38 +183,27 @@ it("keeps the rows on screen during a reload", async () => {
   expect(container.querySelector(".tds-skeleton")).toBeNull();
 });
 
-it("shows a step's trailing detail, holds the verified button while disabled, then announces the change", async () => {
+it("shows a step's trailing detail, and a button only when given onDone", async () => {
   const onDone = vi.fn();
-  const render = (disabled: boolean) =>
+  const render = (done?: () => void) =>
     act(async () =>
       root.render(
         <WalletSheet.DepositVerified
           items={[
             { label: "Identity verified", status: "done" },
-            { label: "Bank details", status: disabled ? "active" : "done", detail: disabled ? "Creating" : undefined },
+            { label: "Bank details", status: "active", detail: "Creating" },
           ]}
-          doneLabel="Show bank details"
-          disabled={disabled}
-          announce={disabled ? undefined : "Bank details ready"}
-          onDone={onDone}
+          doneLabel="Check again"
+          onDone={done}
         />,
       ),
     );
-  await render(true);
-  const status = container.querySelector('[role="status"]');
-  expect(status?.textContent).toBe("");
+  await render();
   expect(container.querySelector('[aria-current="step"]')?.textContent).toBe("Bank detailsCreating");
   expect(container.querySelectorAll(".tds-steps__detail")).toHaveLength(1);
-  expect(buttonNamed("Show bank details")?.disabled).toBe(true);
-  await act(async () => buttonNamed("Show bank details")?.click());
-  expect(onDone).not.toHaveBeenCalled();
+  expect(container.querySelector("button")).toBeNull();
 
-  await render(false);
-  // The same node, so a screen reader hears the new text.
-  expect(container.querySelector('[role="status"]')).toBe(status);
-  expect(status?.textContent).toBe("Bank details ready");
-  expect(container.querySelector(".tds-steps__detail")).toBeNull();
-  expect(buttonNamed("Show bank details")?.disabled).toBe(false);
-  await act(async () => buttonNamed("Show bank details")?.click());
+  await render(onDone);
+  await act(async () => buttonNamed("Check again")?.click());
   expect(onDone).toHaveBeenCalledTimes(1);
 });

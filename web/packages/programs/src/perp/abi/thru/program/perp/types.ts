@@ -3710,6 +3710,461 @@ __tnRegisterFootprint("FundingUpdateInstruction", (params) => FundingUpdateInstr
 __tnRegisterValidate("FundingUpdateInstruction", (buffer, params) => FundingUpdateInstruction.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("FundingUpdateInstruction", (buffer) => { const result = FundingUpdateInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
+/* ----- TYPE DEFINITION FOR GraduationAnnounceInstruction ----- */
+
+const __tn_ir_GraduationAnnounceInstruction = {
+  typeName: "GraduationAnnounceInstruction",
+  root: { op: "const", value: 31n }
+} as const;
+
+export class GraduationAnnounceInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): GraduationAnnounceInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("GraduationAnnounceInstruction.__tnCreateView requires a Uint8Array");
+    return new GraduationAnnounceInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): GraduationAnnounceInstructionBuilder {
+    return new GraduationAnnounceInstructionBuilder();
+  }
+
+  static fromBuilder(builder: GraduationAnnounceInstructionBuilder): GraduationAnnounceInstruction | null {
+    const buffer = builder.build();
+    return GraduationAnnounceInstruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_target_feed_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_target_feed_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get target_feed_account_idx(): number {
+    return this.get_target_feed_account_idx();
+  }
+
+  set target_feed_account_idx(value: number) {
+    this.set_target_feed_account_idx(value);
+  }
+
+  get_target_exponent(): number {
+    const offset = 3;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_target_exponent(value: number): void {
+    const offset = 3;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get target_exponent(): number {
+    return this.get_target_exponent();
+  }
+
+  set target_exponent(value: number) {
+    this.set_target_exponent(value);
+  }
+
+  get_conversion_at_ns(): bigint {
+    const offset = 7;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_conversion_at_ns(value: bigint): void {
+    const offset = 7;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get conversion_at_ns(): bigint {
+    return this.get_conversion_at_ns();
+  }
+
+  set conversion_at_ns(value: bigint) {
+    this.set_conversion_at_ns(value);
+  }
+
+  get_target_mark_num(): bigint {
+    const offset = 15;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_target_mark_num(value: bigint): void {
+    const offset = 15;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get target_mark_num(): bigint {
+    return this.get_target_mark_num();
+  }
+
+  set target_mark_num(value: bigint) {
+    this.set_target_mark_num(value);
+  }
+
+  get_target_mark_den(): bigint {
+    const offset = 23;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_target_mark_den(value: bigint): void {
+    const offset = 23;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get target_mark_den(): bigint {
+    return this.get_target_mark_den();
+  }
+
+  set target_mark_den(value: bigint) {
+    this.set_target_mark_den(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_GraduationAnnounceInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_GraduationAnnounceInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for GraduationAnnounceInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'GraduationAnnounceInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 31) return { ok: false, code: "tn.buffer_too_small", consumed: 31 };
+    return { ok: true, consumed: 31 };
+  }
+
+  static new(market_record_idx: number, target_feed_account_idx: number, target_exponent: number, conversion_at_ns: bigint, target_mark_num: bigint, target_mark_den: bigint): GraduationAnnounceInstruction {
+    const buffer = new Uint8Array(31);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, target_feed_account_idx, true); /* target_feed_account_idx (little-endian) */
+    view.setInt32(3, target_exponent, true); /* target_exponent (little-endian) */
+    view.setBigUint64(7, conversion_at_ns, true); /* conversion_at_ns (little-endian) */
+    view.setBigUint64(15, target_mark_num, true); /* target_mark_num (little-endian) */
+    view.setBigUint64(23, target_mark_den, true); /* target_mark_den (little-endian) */
+
+    return new GraduationAnnounceInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): GraduationAnnounceInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new GraduationAnnounceInstruction(buffer);
+  }
+
+}
+
+export class GraduationAnnounceInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(31);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_target_feed_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_target_exponent(value: number): this {
+    this.view.setInt32(3, value, true);
+    return this;
+  }
+
+  set_conversion_at_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(7, cast, true);
+    return this;
+  }
+
+  set_target_mark_num(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(15, cast, true);
+    return this;
+  }
+
+  set_target_mark_den(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(23, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("GraduationAnnounceInstruction", GraduationAnnounceInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("GraduationAnnounceInstruction", GraduationAnnounceInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): GraduationAnnounceInstruction {
+    const view = GraduationAnnounceInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build GraduationAnnounceInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("GraduationAnnounceInstruction", (params) => GraduationAnnounceInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("GraduationAnnounceInstruction", (buffer, params) => GraduationAnnounceInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("GraduationAnnounceInstruction", (buffer) => { const result = GraduationAnnounceInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR GraduationCrankInstruction ----- */
+
+const __tn_ir_GraduationCrankInstruction = {
+  typeName: "GraduationCrankInstruction",
+  root: { op: "const", value: 7n }
+} as const;
+
+export class GraduationCrankInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): GraduationCrankInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("GraduationCrankInstruction.__tnCreateView requires a Uint8Array");
+    return new GraduationCrankInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): GraduationCrankInstructionBuilder {
+    return new GraduationCrankInstructionBuilder();
+  }
+
+  static fromBuilder(builder: GraduationCrankInstructionBuilder): GraduationCrankInstruction | null {
+    const buffer = builder.build();
+    return GraduationCrankInstruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_target_feed_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_target_feed_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get target_feed_account_idx(): number {
+    return this.get_target_feed_account_idx();
+  }
+
+  set target_feed_account_idx(value: number) {
+    this.set_target_feed_account_idx(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_GraduationCrankInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_GraduationCrankInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for GraduationCrankInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'GraduationCrankInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 7) return { ok: false, code: "tn.buffer_too_small", consumed: 7 };
+    return { ok: true, consumed: 7 };
+  }
+
+  static new(market_record_idx: number, target_feed_account_idx: number, reserved0: number): GraduationCrankInstruction {
+    const buffer = new Uint8Array(7);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, target_feed_account_idx, true); /* target_feed_account_idx (little-endian) */
+    view.setUint32(3, reserved0, true); /* reserved0 (little-endian) */
+
+    return new GraduationCrankInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): GraduationCrankInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new GraduationCrankInstruction(buffer);
+  }
+
+}
+
+export class GraduationCrankInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(7);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_target_feed_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("GraduationCrankInstruction", GraduationCrankInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("GraduationCrankInstruction", GraduationCrankInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): GraduationCrankInstruction {
+    const view = GraduationCrankInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build GraduationCrankInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("GraduationCrankInstruction", (params) => GraduationCrankInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("GraduationCrankInstruction", (buffer, params) => GraduationCrankInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("GraduationCrankInstruction", (buffer) => { const result = GraduationCrankInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
 /* ----- TYPE DEFINITION FOR InsuranceDepositInstruction ----- */
 
 const __tn_ir_InsuranceDepositInstruction = {
@@ -5715,6 +6170,748 @@ __tnRegisterFootprint("MarginTransferInstruction", (params) => MarginTransferIns
 __tnRegisterValidate("MarginTransferInstruction", (buffer, params) => MarginTransferInstruction.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("MarginTransferInstruction", (buffer) => { const result = MarginTransferInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
+/* ----- TYPE DEFINITION FOR MarkCrankInstruction ----- */
+
+const __tn_ir_MarkCrankInstruction = {
+  typeName: "MarkCrankInstruction",
+  root: { op: "const", value: 7n }
+} as const;
+
+export class MarkCrankInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarkCrankInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("MarkCrankInstruction.__tnCreateView requires a Uint8Array");
+    return new MarkCrankInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): MarkCrankInstructionBuilder {
+    return new MarkCrankInstructionBuilder();
+  }
+
+  static fromBuilder(builder: MarkCrankInstructionBuilder): MarkCrankInstruction | null {
+    const buffer = builder.build();
+    return MarkCrankInstruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_feed_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_feed_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get feed_account_idx(): number {
+    return this.get_feed_account_idx();
+  }
+
+  set feed_account_idx(value: number) {
+    this.set_feed_account_idx(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarkCrankInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarkCrankInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarkCrankInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'MarkCrankInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 7) return { ok: false, code: "tn.buffer_too_small", consumed: 7 };
+    return { ok: true, consumed: 7 };
+  }
+
+  static new(market_record_idx: number, feed_account_idx: number, reserved0: number): MarkCrankInstruction {
+    const buffer = new Uint8Array(7);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, feed_account_idx, true); /* feed_account_idx (little-endian) */
+    view.setUint32(3, reserved0, true); /* reserved0 (little-endian) */
+
+    return new MarkCrankInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): MarkCrankInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarkCrankInstruction(buffer);
+  }
+
+}
+
+export class MarkCrankInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(7);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_feed_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarkCrankInstruction", MarkCrankInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarkCrankInstruction", MarkCrankInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarkCrankInstruction {
+    const view = MarkCrankInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarkCrankInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarkCrankInstruction", (params) => MarkCrankInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarkCrankInstruction", (buffer, params) => MarkCrankInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarkCrankInstruction", (buffer) => { const result = MarkCrankInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MarkTightenInstruction ----- */
+
+const __tn_ir_MarkTightenInstruction = {
+  typeName: "MarkTightenInstruction",
+  root: { op: "const", value: 47n }
+} as const;
+
+export class MarkTightenInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarkTightenInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("MarkTightenInstruction.__tnCreateView requires a Uint8Array");
+    return new MarkTightenInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): MarkTightenInstructionBuilder {
+    return new MarkTightenInstructionBuilder();
+  }
+
+  static fromBuilder(builder: MarkTightenInstructionBuilder): MarkTightenInstruction | null {
+    const buffer = builder.build();
+    return MarkTightenInstruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_move_cap_bps(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_move_cap_bps(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get move_cap_bps(): number {
+    return this.get_move_cap_bps();
+  }
+
+  set move_cap_bps(value: number) {
+    this.set_move_cap_bps(value);
+  }
+
+  get_basis_cap_bps(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_basis_cap_bps(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get basis_cap_bps(): number {
+    return this.get_basis_cap_bps();
+  }
+
+  set basis_cap_bps(value: number) {
+    this.set_basis_cap_bps(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_stable_range_bps(): number {
+    const offset = 7;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_stable_range_bps(value: number): void {
+    const offset = 7;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get stable_range_bps(): number {
+    return this.get_stable_range_bps();
+  }
+
+  set stable_range_bps(value: number) {
+    this.set_stable_range_bps(value);
+  }
+
+  get_reserved1(): number {
+    const offset = 11;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved1(value: number): void {
+    const offset = 11;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved1(): number {
+    return this.get_reserved1();
+  }
+
+  set reserved1(value: number) {
+    this.set_reserved1(value);
+  }
+
+  get_blend_window_ns(): bigint {
+    const offset = 15;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_blend_window_ns(value: bigint): void {
+    const offset = 15;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get blend_window_ns(): bigint {
+    return this.get_blend_window_ns();
+  }
+
+  set blend_window_ns(value: bigint) {
+    this.set_blend_window_ns(value);
+  }
+
+  get_min_notice_ns(): bigint {
+    const offset = 23;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_min_notice_ns(value: bigint): void {
+    const offset = 23;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get min_notice_ns(): bigint {
+    return this.get_min_notice_ns();
+  }
+
+  set min_notice_ns(value: bigint) {
+    this.set_min_notice_ns(value);
+  }
+
+  get_stable_ns(): bigint {
+    const offset = 31;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_stable_ns(value: bigint): void {
+    const offset = 31;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get stable_ns(): bigint {
+    return this.get_stable_ns();
+  }
+
+  set stable_ns(value: bigint) {
+    this.set_stable_ns(value);
+  }
+
+  get_reduce_only_ns(): bigint {
+    const offset = 39;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_reduce_only_ns(value: bigint): void {
+    const offset = 39;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get reduce_only_ns(): bigint {
+    return this.get_reduce_only_ns();
+  }
+
+  set reduce_only_ns(value: bigint) {
+    this.set_reduce_only_ns(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarkTightenInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarkTightenInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarkTightenInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'MarkTightenInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 47) return { ok: false, code: "tn.buffer_too_small", consumed: 47 };
+    return { ok: true, consumed: 47 };
+  }
+
+  static new(market_record_idx: number, move_cap_bps: number, basis_cap_bps: number, reserved0: number, stable_range_bps: number, reserved1: number, blend_window_ns: bigint, min_notice_ns: bigint, stable_ns: bigint, reduce_only_ns: bigint): MarkTightenInstruction {
+    const buffer = new Uint8Array(47);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, move_cap_bps, true); /* move_cap_bps (little-endian) */
+    view.setUint16(3, basis_cap_bps, true); /* basis_cap_bps (little-endian) */
+    view.setUint16(5, reserved0, true); /* reserved0 (little-endian) */
+    view.setUint32(7, stable_range_bps, true); /* stable_range_bps (little-endian) */
+    view.setUint32(11, reserved1, true); /* reserved1 (little-endian) */
+    view.setBigUint64(15, blend_window_ns, true); /* blend_window_ns (little-endian) */
+    view.setBigUint64(23, min_notice_ns, true); /* min_notice_ns (little-endian) */
+    view.setBigUint64(31, stable_ns, true); /* stable_ns (little-endian) */
+    view.setBigUint64(39, reduce_only_ns, true); /* reduce_only_ns (little-endian) */
+
+    return new MarkTightenInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): MarkTightenInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarkTightenInstruction(buffer);
+  }
+
+}
+
+export class MarkTightenInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(47);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_move_cap_bps(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_basis_cap_bps(value: number): this {
+    this.view.setUint16(3, value, true);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint16(5, value, true);
+    return this;
+  }
+
+  set_stable_range_bps(value: number): this {
+    this.view.setUint32(7, value, true);
+    return this;
+  }
+
+  set_reserved1(value: number): this {
+    this.view.setUint32(11, value, true);
+    return this;
+  }
+
+  set_blend_window_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(15, cast, true);
+    return this;
+  }
+
+  set_min_notice_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(23, cast, true);
+    return this;
+  }
+
+  set_stable_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(31, cast, true);
+    return this;
+  }
+
+  set_reduce_only_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(39, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarkTightenInstruction", MarkTightenInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarkTightenInstruction", MarkTightenInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarkTightenInstruction {
+    const view = MarkTightenInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarkTightenInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarkTightenInstruction", (params) => MarkTightenInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarkTightenInstruction", (buffer, params) => MarkTightenInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarkTightenInstruction", (buffer) => { const result = MarkTightenInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MarketConvertV1Instruction ----- */
+
+const __tn_ir_MarketConvertV1Instruction = {
+  typeName: "MarketConvertV1Instruction",
+  root: { op: "const", value: 7n }
+} as const;
+
+export class MarketConvertV1Instruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketConvertV1Instruction {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketConvertV1Instruction.__tnCreateView requires a Uint8Array");
+    return new MarketConvertV1Instruction(new Uint8Array(buffer));
+  }
+
+  static builder(): MarketConvertV1InstructionBuilder {
+    return new MarketConvertV1InstructionBuilder();
+  }
+
+  static fromBuilder(builder: MarketConvertV1InstructionBuilder): MarketConvertV1Instruction | null {
+    const buffer = builder.build();
+    return MarketConvertV1Instruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_admin_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_admin_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get admin_account_idx(): number {
+    return this.get_admin_account_idx();
+  }
+
+  set admin_account_idx(value: number) {
+    this.set_admin_account_idx(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarketConvertV1Instruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarketConvertV1Instruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarketConvertV1Instruction');
+    }
+    return __tnBigIntToNumber(irResult, 'MarketConvertV1Instruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 7) return { ok: false, code: "tn.buffer_too_small", consumed: 7 };
+    return { ok: true, consumed: 7 };
+  }
+
+  static new(market_record_idx: number, admin_account_idx: number, reserved0: number): MarketConvertV1Instruction {
+    const buffer = new Uint8Array(7);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, admin_account_idx, true); /* admin_account_idx (little-endian) */
+    view.setUint32(3, reserved0, true); /* reserved0 (little-endian) */
+
+    return new MarketConvertV1Instruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): MarketConvertV1Instruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarketConvertV1Instruction(buffer);
+  }
+
+}
+
+export class MarketConvertV1InstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(7);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_admin_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarketConvertV1Instruction", MarketConvertV1Instruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarketConvertV1Instruction", MarketConvertV1Instruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarketConvertV1Instruction {
+    const view = MarketConvertV1Instruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarketConvertV1Instruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarketConvertV1Instruction", (params) => MarketConvertV1Instruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarketConvertV1Instruction", (buffer, params) => MarketConvertV1Instruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarketConvertV1Instruction", (buffer) => { const result = MarketConvertV1Instruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
 /* ----- TYPE DEFINITION FOR MarketCreateInstruction ----- */
 
 const __tn_ir_MarketCreateInstruction = {
@@ -7554,31 +8751,22 @@ export class MarketRecordInstruction {
     this.set_builder_fee_ppm(value);
   }
 
-  get_reserved0(): number[] {
+  get_platform_config_account_idx(): number {
     const offset = 29;
-    const result: number[] = [];
-    for (let i = 0; i < 2; i++) {
-      result.push(this.view.getUint8((offset + i * 1)));
-    }
-    return result;
+    return this.view.getUint16(offset, true); /* little-endian */
   }
 
-  set_reserved0(value: number[]): void {
+  set_platform_config_account_idx(value: number): void {
     const offset = 29;
-    if (value.length !== 2) {
-      throw new Error('Array length must be 2');
-    }
-    for (let i = 0; i < 2; i++) {
-      this.view.setUint8((offset + i * 1), value[i]);
-    }
+    this.view.setUint16(offset, value, true); /* little-endian */
   }
 
-  get reserved0(): number[] {
-    return this.get_reserved0();
+  get platform_config_account_idx(): number {
+    return this.get_platform_config_account_idx();
   }
 
-  set reserved0(value: number[]) {
-    this.set_reserved0(value);
+  set platform_config_account_idx(value: number) {
+    this.set_platform_config_account_idx(value);
   }
 
   private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
@@ -7613,6 +8801,30 @@ export class MarketRecordInstruction {
   static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
     if (buffer.length < 31) return { ok: false, code: "tn.buffer_too_small", consumed: 31 };
     return { ok: true, consumed: 31 };
+  }
+
+  static new(market_record_idx: number, seat_arena_account_idx: number, order_arena_account_idx: number, bids_cbook_account_idx: number, asks_cbook_account_idx: number, seat_authority_account_idx: number, seat_idx: number, exchange_meta_account_idx: number, token_program_idx: number, quote_vault_account_idx: number, market_authority_account_idx: number, oracle_feed_account_idx: number, builder_seat_idx: number, builder_fee_ppm: number, platform_config_account_idx: number): MarketRecordInstruction {
+    const buffer = new Uint8Array(31);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, seat_arena_account_idx, true); /* seat_arena_account_idx (little-endian) */
+    view.setUint16(3, order_arena_account_idx, true); /* order_arena_account_idx (little-endian) */
+    view.setUint16(5, bids_cbook_account_idx, true); /* bids_cbook_account_idx (little-endian) */
+    view.setUint16(7, asks_cbook_account_idx, true); /* asks_cbook_account_idx (little-endian) */
+    view.setUint16(9, seat_authority_account_idx, true); /* seat_authority_account_idx (little-endian) */
+    view.setUint32(11, seat_idx, true); /* seat_idx (little-endian) */
+    view.setUint16(15, exchange_meta_account_idx, true); /* exchange_meta_account_idx (little-endian) */
+    view.setUint16(17, token_program_idx, true); /* token_program_idx (little-endian) */
+    view.setUint16(19, quote_vault_account_idx, true); /* quote_vault_account_idx (little-endian) */
+    view.setUint16(21, market_authority_account_idx, true); /* market_authority_account_idx (little-endian) */
+    view.setUint16(23, oracle_feed_account_idx, true); /* oracle_feed_account_idx (little-endian) */
+    view.setUint16(25, builder_seat_idx, true); /* builder_seat_idx (little-endian) */
+    view.setUint16(27, builder_fee_ppm, true); /* builder_fee_ppm (little-endian) */
+    view.setUint16(29, platform_config_account_idx, true); /* platform_config_account_idx (little-endian) */
+
+    return new MarketRecordInstruction(buffer);
   }
 
   static from_array(buffer: Uint8Array): MarketRecordInstruction | null {
@@ -7708,12 +8920,8 @@ export class MarketRecordInstructionBuilder {
     return this;
   }
 
-  set_reserved0(values: number[]): this {
-    if (values.length !== 2) throw new Error("reserved0 expects 2 elements");
-    for (let i = 0; i < values.length; i++) {
-      const byteOffset = 29 + i * 1;
-      this.view.setUint8(byteOffset, values[i]);
-    }
+  set_platform_config_account_idx(value: number): this {
+    this.view.setUint16(29, value, true);
     return this;
   }
 
@@ -8454,6 +9662,292 @@ export class MarketSetFeesInstructionBuilder {
 __tnRegisterFootprint("MarketSetFeesInstruction", (params) => MarketSetFeesInstruction.__tnInvokeFootprint(params));
 __tnRegisterValidate("MarketSetFeesInstruction", (buffer, params) => MarketSetFeesInstruction.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("MarketSetFeesInstruction", (buffer) => { const result = MarketSetFeesInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MarketSetFeesV2Instruction ----- */
+
+const __tn_ir_MarketSetFeesV2Instruction = {
+  typeName: "MarketSetFeesV2Instruction",
+  root: { op: "const", value: 23n }
+} as const;
+
+export class MarketSetFeesV2Instruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketSetFeesV2Instruction {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketSetFeesV2Instruction.__tnCreateView requires a Uint8Array");
+    return new MarketSetFeesV2Instruction(new Uint8Array(buffer));
+  }
+
+  static builder(): MarketSetFeesV2InstructionBuilder {
+    return new MarketSetFeesV2InstructionBuilder();
+  }
+
+  static fromBuilder(builder: MarketSetFeesV2InstructionBuilder): MarketSetFeesV2Instruction | null {
+    const buffer = builder.build();
+    return MarketSetFeesV2Instruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_taker_fee_ppm(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_taker_fee_ppm(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get taker_fee_ppm(): number {
+    return this.get_taker_fee_ppm();
+  }
+
+  set taker_fee_ppm(value: number) {
+    this.set_taker_fee_ppm(value);
+  }
+
+  get_maker_fee_ppm(): number {
+    const offset = 7;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_maker_fee_ppm(value: number): void {
+    const offset = 7;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get maker_fee_ppm(): number {
+    return this.get_maker_fee_ppm();
+  }
+
+  set maker_fee_ppm(value: number) {
+    this.set_maker_fee_ppm(value);
+  }
+
+  get_builder_fee_cap_ppm(): number {
+    const offset = 11;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_builder_fee_cap_ppm(value: number): void {
+    const offset = 11;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get builder_fee_cap_ppm(): number {
+    return this.get_builder_fee_cap_ppm();
+  }
+
+  set builder_fee_cap_ppm(value: number) {
+    this.set_builder_fee_cap_ppm(value);
+  }
+
+  get_fee_insurance_share_ppm(): number {
+    const offset = 15;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_fee_insurance_share_ppm(value: number): void {
+    const offset = 15;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get fee_insurance_share_ppm(): number {
+    return this.get_fee_insurance_share_ppm();
+  }
+
+  set fee_insurance_share_ppm(value: number) {
+    this.set_fee_insurance_share_ppm(value);
+  }
+
+  get_liq_insurance_share_ppm(): number {
+    const offset = 19;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_liq_insurance_share_ppm(value: number): void {
+    const offset = 19;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get liq_insurance_share_ppm(): number {
+    return this.get_liq_insurance_share_ppm();
+  }
+
+  set liq_insurance_share_ppm(value: number) {
+    this.set_liq_insurance_share_ppm(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarketSetFeesV2Instruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarketSetFeesV2Instruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarketSetFeesV2Instruction');
+    }
+    return __tnBigIntToNumber(irResult, 'MarketSetFeesV2Instruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 23) return { ok: false, code: "tn.buffer_too_small", consumed: 23 };
+    return { ok: true, consumed: 23 };
+  }
+
+  static new(market_record_idx: number, reserved0: number, taker_fee_ppm: number, maker_fee_ppm: number, builder_fee_cap_ppm: number, fee_insurance_share_ppm: number, liq_insurance_share_ppm: number): MarketSetFeesV2Instruction {
+    const buffer = new Uint8Array(23);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, reserved0, true); /* reserved0 (little-endian) */
+    view.setUint32(3, taker_fee_ppm, true); /* taker_fee_ppm (little-endian) */
+    view.setInt32(7, maker_fee_ppm, true); /* maker_fee_ppm (little-endian) */
+    view.setUint32(11, builder_fee_cap_ppm, true); /* builder_fee_cap_ppm (little-endian) */
+    view.setUint32(15, fee_insurance_share_ppm, true); /* fee_insurance_share_ppm (little-endian) */
+    view.setUint32(19, liq_insurance_share_ppm, true); /* liq_insurance_share_ppm (little-endian) */
+
+    return new MarketSetFeesV2Instruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): MarketSetFeesV2Instruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarketSetFeesV2Instruction(buffer);
+  }
+
+}
+
+export class MarketSetFeesV2InstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(23);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_taker_fee_ppm(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  set_maker_fee_ppm(value: number): this {
+    this.view.setInt32(7, value, true);
+    return this;
+  }
+
+  set_builder_fee_cap_ppm(value: number): this {
+    this.view.setUint32(11, value, true);
+    return this;
+  }
+
+  set_fee_insurance_share_ppm(value: number): this {
+    this.view.setUint32(15, value, true);
+    return this;
+  }
+
+  set_liq_insurance_share_ppm(value: number): this {
+    this.view.setUint32(19, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarketSetFeesV2Instruction", MarketSetFeesV2Instruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarketSetFeesV2Instruction", MarketSetFeesV2Instruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarketSetFeesV2Instruction {
+    const view = MarketSetFeesV2Instruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarketSetFeesV2Instruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarketSetFeesV2Instruction", (params) => MarketSetFeesV2Instruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarketSetFeesV2Instruction", (buffer, params) => MarketSetFeesV2Instruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarketSetFeesV2Instruction", (buffer) => { const result = MarketSetFeesV2Instruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR MarketSetFundingInstruction ----- */
 
@@ -12078,6 +13572,328 @@ export class PerpError_error_fee_claim_blocked_Inner {
 
 }
 
+export class PerpError_error_platform_config_invalid_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_platform_config_invalid_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_platform_config_invalid_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_platform_config_invalid_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_platform_config_missing_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_platform_config_missing_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_platform_config_missing_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_platform_config_missing_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_platform_unauthorized_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_platform_unauthorized_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_platform_unauthorized_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_platform_unauthorized_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_platform_param_invalid_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_platform_param_invalid_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_platform_param_invalid_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_platform_param_invalid_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_platform_not_due_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_platform_not_due_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_platform_not_due_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_platform_not_due_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_fee_out_of_bounds_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_fee_out_of_bounds_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_fee_out_of_bounds_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_fee_out_of_bounds_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_platform_claim_blocked_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_platform_claim_blocked_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_platform_claim_blocked_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_platform_claim_blocked_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_market_not_convertible_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_market_not_convertible_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_market_not_convertible_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_market_not_convertible_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_source_invalid_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_source_invalid_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_source_invalid_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_source_invalid_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_param_invalid_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_param_invalid_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_param_invalid_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_param_invalid_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_account_invalid_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_account_invalid_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_account_invalid_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_account_invalid_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_market_not_fresh_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_market_not_fresh_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_market_not_fresh_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_market_not_fresh_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_phase_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_phase_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_phase_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_phase_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_notice_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_notice_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_notice_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_notice_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_not_due_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_not_due_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_not_due_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_not_due_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_not_converged_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_not_converged_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_not_converged_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_not_converged_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_market_expired_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_market_expired_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_market_expired_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_market_expired_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_reduce_only_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_reduce_only_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_reduce_only_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_reduce_only_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_isolated_only_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_isolated_only_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_isolated_only_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_isolated_only_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_locked_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_locked_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_locked_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_locked_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_loosen_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_loosen_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_loosen_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_loosen_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_seed_invalid_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_seed_invalid_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_seed_invalid_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_seed_invalid_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class PerpError_error_mark_crank_not_alone_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpError_error_mark_crank_not_alone_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpError_error_mark_crank_not_alone_Inner.__tnCreateView requires a Uint8Array");
+    return new PerpError_error_mark_crank_not_alone_Inner(new Uint8Array(buffer));
+  }
+
+}
+
 export class PerpError_error_insufficient_collateral_Inner {
   private view: DataView;
 
@@ -12206,6 +14022,29 @@ export class PerpError_error_Inner {
       if (__tnTagEquals(tag, 18446744073709551384n)) descriptor = { name: "fee_seat", tag: 18446744073709551384n, payloadSize: 0 };
       if (__tnTagEquals(tag, 18446744073709551383n)) descriptor = { name: "builder_invalid", tag: 18446744073709551383n, payloadSize: 0 };
       if (__tnTagEquals(tag, 18446744073709551382n)) descriptor = { name: "fee_claim_blocked", tag: 18446744073709551382n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551381n)) descriptor = { name: "platform_config_invalid", tag: 18446744073709551381n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551380n)) descriptor = { name: "platform_config_missing", tag: 18446744073709551380n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551379n)) descriptor = { name: "platform_unauthorized", tag: 18446744073709551379n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551378n)) descriptor = { name: "platform_param_invalid", tag: 18446744073709551378n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551377n)) descriptor = { name: "platform_not_due", tag: 18446744073709551377n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551376n)) descriptor = { name: "fee_out_of_bounds", tag: 18446744073709551376n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551375n)) descriptor = { name: "platform_claim_blocked", tag: 18446744073709551375n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551374n)) descriptor = { name: "market_not_convertible", tag: 18446744073709551374n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551373n)) descriptor = { name: "mark_source_invalid", tag: 18446744073709551373n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551372n)) descriptor = { name: "mark_param_invalid", tag: 18446744073709551372n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551371n)) descriptor = { name: "mark_account_invalid", tag: 18446744073709551371n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551370n)) descriptor = { name: "mark_market_not_fresh", tag: 18446744073709551370n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551369n)) descriptor = { name: "mark_phase", tag: 18446744073709551369n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551368n)) descriptor = { name: "mark_notice", tag: 18446744073709551368n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551367n)) descriptor = { name: "mark_not_due", tag: 18446744073709551367n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551366n)) descriptor = { name: "mark_not_converged", tag: 18446744073709551366n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551365n)) descriptor = { name: "market_expired", tag: 18446744073709551365n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551364n)) descriptor = { name: "reduce_only", tag: 18446744073709551364n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551363n)) descriptor = { name: "mark_isolated_only", tag: 18446744073709551363n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551362n)) descriptor = { name: "mark_locked", tag: 18446744073709551362n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551361n)) descriptor = { name: "mark_loosen", tag: 18446744073709551361n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551360n)) descriptor = { name: "seed_invalid", tag: 18446744073709551360n, payloadSize: 0 };
+      if (__tnTagEquals(tag, 18446744073709551359n)) descriptor = { name: "mark_crank_not_alone", tag: 18446744073709551359n, payloadSize: 0 };
       if (__tnTagEquals(tag, 18446744073709551213n)) descriptor = { name: "insufficient_collateral", tag: 18446744073709551213n, payloadSize: 0 };
     }
     return new PerpError_error_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
@@ -12707,6 +14546,121 @@ export class PerpError_error_Inner {
   asFeeClaimBlocked(): PerpError_error_fee_claim_blocked_Inner | null {
     if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551382n)) return null;
     return PerpError_error_fee_claim_blocked_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformConfigInvalid(): PerpError_error_platform_config_invalid_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551381n)) return null;
+    return PerpError_error_platform_config_invalid_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformConfigMissing(): PerpError_error_platform_config_missing_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551380n)) return null;
+    return PerpError_error_platform_config_missing_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformUnauthorized(): PerpError_error_platform_unauthorized_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551379n)) return null;
+    return PerpError_error_platform_unauthorized_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformParamInvalid(): PerpError_error_platform_param_invalid_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551378n)) return null;
+    return PerpError_error_platform_param_invalid_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformNotDue(): PerpError_error_platform_not_due_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551377n)) return null;
+    return PerpError_error_platform_not_due_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asFeeOutOfBounds(): PerpError_error_fee_out_of_bounds_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551376n)) return null;
+    return PerpError_error_fee_out_of_bounds_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformClaimBlocked(): PerpError_error_platform_claim_blocked_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551375n)) return null;
+    return PerpError_error_platform_claim_blocked_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketNotConvertible(): PerpError_error_market_not_convertible_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551374n)) return null;
+    return PerpError_error_market_not_convertible_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkSourceInvalid(): PerpError_error_mark_source_invalid_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551373n)) return null;
+    return PerpError_error_mark_source_invalid_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkParamInvalid(): PerpError_error_mark_param_invalid_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551372n)) return null;
+    return PerpError_error_mark_param_invalid_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkAccountInvalid(): PerpError_error_mark_account_invalid_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551371n)) return null;
+    return PerpError_error_mark_account_invalid_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkMarketNotFresh(): PerpError_error_mark_market_not_fresh_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551370n)) return null;
+    return PerpError_error_mark_market_not_fresh_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkPhase(): PerpError_error_mark_phase_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551369n)) return null;
+    return PerpError_error_mark_phase_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkNotice(): PerpError_error_mark_notice_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551368n)) return null;
+    return PerpError_error_mark_notice_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkNotDue(): PerpError_error_mark_not_due_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551367n)) return null;
+    return PerpError_error_mark_not_due_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkNotConverged(): PerpError_error_mark_not_converged_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551366n)) return null;
+    return PerpError_error_mark_not_converged_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketExpired(): PerpError_error_market_expired_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551365n)) return null;
+    return PerpError_error_market_expired_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asReduceOnly(): PerpError_error_reduce_only_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551364n)) return null;
+    return PerpError_error_reduce_only_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkIsolatedOnly(): PerpError_error_mark_isolated_only_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551363n)) return null;
+    return PerpError_error_mark_isolated_only_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkLocked(): PerpError_error_mark_locked_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551362n)) return null;
+    return PerpError_error_mark_locked_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkLoosen(): PerpError_error_mark_loosen_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551361n)) return null;
+    return PerpError_error_mark_loosen_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSeedInvalid(): PerpError_error_seed_invalid_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551360n)) return null;
+    return PerpError_error_seed_invalid_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkCrankNotAlone(): PerpError_error_mark_crank_not_alone_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18446744073709551359n)) return null;
+    return PerpError_error_mark_crank_not_alone_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
   }
 
   asInsufficientCollateral(): PerpError_error_insufficient_collateral_Inner | null {
@@ -13426,6 +15380,167 @@ export class PerpError {
       createPayloadBuilder: () => null,
     },
     {
+      name: "platform_config_invalid",
+      tag: 18446744073709551381n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::platform_config_invalid",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "platform_config_missing",
+      tag: 18446744073709551380n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::platform_config_missing",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "platform_unauthorized",
+      tag: 18446744073709551379n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::platform_unauthorized",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "platform_param_invalid",
+      tag: 18446744073709551378n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::platform_param_invalid",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "platform_not_due",
+      tag: 18446744073709551377n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::platform_not_due",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "fee_out_of_bounds",
+      tag: 18446744073709551376n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::fee_out_of_bounds",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "platform_claim_blocked",
+      tag: 18446744073709551375n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::platform_claim_blocked",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "market_not_convertible",
+      tag: 18446744073709551374n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::market_not_convertible",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_source_invalid",
+      tag: 18446744073709551373n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_source_invalid",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_param_invalid",
+      tag: 18446744073709551372n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_param_invalid",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_account_invalid",
+      tag: 18446744073709551371n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_account_invalid",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_market_not_fresh",
+      tag: 18446744073709551370n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_market_not_fresh",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_phase",
+      tag: 18446744073709551369n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_phase",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_notice",
+      tag: 18446744073709551368n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_notice",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_not_due",
+      tag: 18446744073709551367n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_not_due",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_not_converged",
+      tag: 18446744073709551366n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_not_converged",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "market_expired",
+      tag: 18446744073709551365n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::market_expired",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "reduce_only",
+      tag: 18446744073709551364n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::reduce_only",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_isolated_only",
+      tag: 18446744073709551363n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_isolated_only",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_locked",
+      tag: 18446744073709551362n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_locked",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_loosen",
+      tag: 18446744073709551361n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_loosen",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "seed_invalid",
+      tag: 18446744073709551360n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::seed_invalid",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_crank_not_alone",
+      tag: 18446744073709551359n,
+      payloadSize: 0,
+      payloadType: "PerpError::error::mark_crank_not_alone",
+      createPayloadBuilder: () => null,
+    },
+    {
       name: "insufficient_collateral",
       tag: 18446744073709551213n,
       payloadSize: 0,
@@ -13608,6 +15723,29 @@ switch ((x2) as bigint | null) {
   case 18446744073709551384n: t3 = 0; break;
   case 18446744073709551383n: t3 = 0; break;
   case 18446744073709551382n: t3 = 0; break;
+  case 18446744073709551381n: t3 = 0; break;
+  case 18446744073709551380n: t3 = 0; break;
+  case 18446744073709551379n: t3 = 0; break;
+  case 18446744073709551378n: t3 = 0; break;
+  case 18446744073709551377n: t3 = 0; break;
+  case 18446744073709551376n: t3 = 0; break;
+  case 18446744073709551375n: t3 = 0; break;
+  case 18446744073709551374n: t3 = 0; break;
+  case 18446744073709551373n: t3 = 0; break;
+  case 18446744073709551372n: t3 = 0; break;
+  case 18446744073709551371n: t3 = 0; break;
+  case 18446744073709551370n: t3 = 0; break;
+  case 18446744073709551369n: t3 = 0; break;
+  case 18446744073709551368n: t3 = 0; break;
+  case 18446744073709551367n: t3 = 0; break;
+  case 18446744073709551366n: t3 = 0; break;
+  case 18446744073709551365n: t3 = 0; break;
+  case 18446744073709551364n: t3 = 0; break;
+  case 18446744073709551363n: t3 = 0; break;
+  case 18446744073709551362n: t3 = 0; break;
+  case 18446744073709551361n: t3 = 0; break;
+  case 18446744073709551360n: t3 = 0; break;
+  case 18446744073709551359n: t3 = 0; break;
   case 18446744073709551213n: t3 = 0; break;
   default: return null;
 }
@@ -14420,6 +16558,190 @@ export class PerpErrorBuilder {
     return this;
   }
 
+  select_platform_config_invalid(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_platform_config_invalid expects 0 bytes");
+    this.tag = 18446744073709551381n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_platform_config_missing(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_platform_config_missing expects 0 bytes");
+    this.tag = 18446744073709551380n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_platform_unauthorized(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_platform_unauthorized expects 0 bytes");
+    this.tag = 18446744073709551379n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_platform_param_invalid(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_platform_param_invalid expects 0 bytes");
+    this.tag = 18446744073709551378n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_platform_not_due(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_platform_not_due expects 0 bytes");
+    this.tag = 18446744073709551377n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_fee_out_of_bounds(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_fee_out_of_bounds expects 0 bytes");
+    this.tag = 18446744073709551376n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_platform_claim_blocked(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_platform_claim_blocked expects 0 bytes");
+    this.tag = 18446744073709551375n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_market_not_convertible(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_market_not_convertible expects 0 bytes");
+    this.tag = 18446744073709551374n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_source_invalid(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_source_invalid expects 0 bytes");
+    this.tag = 18446744073709551373n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_param_invalid(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_param_invalid expects 0 bytes");
+    this.tag = 18446744073709551372n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_account_invalid(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_account_invalid expects 0 bytes");
+    this.tag = 18446744073709551371n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_market_not_fresh(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_market_not_fresh expects 0 bytes");
+    this.tag = 18446744073709551370n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_phase(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_phase expects 0 bytes");
+    this.tag = 18446744073709551369n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_notice(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_notice expects 0 bytes");
+    this.tag = 18446744073709551368n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_not_due(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_not_due expects 0 bytes");
+    this.tag = 18446744073709551367n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_not_converged(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_not_converged expects 0 bytes");
+    this.tag = 18446744073709551366n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_market_expired(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_market_expired expects 0 bytes");
+    this.tag = 18446744073709551365n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_reduce_only(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_reduce_only expects 0 bytes");
+    this.tag = 18446744073709551364n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_isolated_only(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_isolated_only expects 0 bytes");
+    this.tag = 18446744073709551363n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_locked(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_locked expects 0 bytes");
+    this.tag = 18446744073709551362n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_loosen(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_loosen expects 0 bytes");
+    this.tag = 18446744073709551361n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_seed_invalid(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_seed_invalid expects 0 bytes");
+    this.tag = 18446744073709551360n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_mark_crank_not_alone(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_mark_crank_not_alone expects 0 bytes");
+    this.tag = 18446744073709551359n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
   select_insufficient_collateral(payload: Uint8Array | { build(): Uint8Array }): this {
     const bytes = payload instanceof Uint8Array ? payload : payload.build();
     if (bytes.length !== 0) throw new Error("select_insufficient_collateral expects 0 bytes");
@@ -14454,6 +16776,1316 @@ export class PerpErrorBuilder {
 __tnRegisterFootprint("PerpError", (params) => PerpError.__tnInvokeFootprint(params));
 __tnRegisterValidate("PerpError", (buffer, params) => PerpError.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("PerpError", (buffer) => { const result = PerpError.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformAdminAcceptInstruction ----- */
+
+const __tn_ir_PlatformAdminAcceptInstruction = {
+  typeName: "PlatformAdminAcceptInstruction",
+  root: { op: "const", value: 7n }
+} as const;
+
+export class PlatformAdminAcceptInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformAdminAcceptInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformAdminAcceptInstruction.__tnCreateView requires a Uint8Array");
+    return new PlatformAdminAcceptInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): PlatformAdminAcceptInstructionBuilder {
+    return new PlatformAdminAcceptInstructionBuilder();
+  }
+
+  static fromBuilder(builder: PlatformAdminAcceptInstructionBuilder): PlatformAdminAcceptInstruction | null {
+    const buffer = builder.build();
+    return PlatformAdminAcceptInstruction.from_array(buffer);
+  }
+
+  get_reserved0(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_platform_config_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_platform_config_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get platform_config_account_idx(): number {
+    return this.get_platform_config_account_idx();
+  }
+
+  set platform_config_account_idx(value: number) {
+    this.set_platform_config_account_idx(value);
+  }
+
+  get_new_admin_account_idx(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_new_admin_account_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get new_admin_account_idx(): number {
+    return this.get_new_admin_account_idx();
+  }
+
+  set new_admin_account_idx(value: number) {
+    this.set_new_admin_account_idx(value);
+  }
+
+  get_reserved1(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved1(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved1(): number {
+    return this.get_reserved1();
+  }
+
+  set reserved1(value: number) {
+    this.set_reserved1(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformAdminAcceptInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformAdminAcceptInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformAdminAcceptInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformAdminAcceptInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 7) return { ok: false, code: "tn.buffer_too_small", consumed: 7 };
+    return { ok: true, consumed: 7 };
+  }
+
+  static new(reserved0: number, platform_config_account_idx: number, new_admin_account_idx: number, reserved1: number): PlatformAdminAcceptInstruction {
+    const buffer = new Uint8Array(7);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, reserved0); /* reserved0 */
+    view.setUint16(1, platform_config_account_idx, true); /* platform_config_account_idx (little-endian) */
+    view.setUint16(3, new_admin_account_idx, true); /* new_admin_account_idx (little-endian) */
+    view.setUint16(5, reserved1, true); /* reserved1 (little-endian) */
+
+    return new PlatformAdminAcceptInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): PlatformAdminAcceptInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformAdminAcceptInstruction(buffer);
+  }
+
+}
+
+export class PlatformAdminAcceptInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(7);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_platform_config_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_new_admin_account_idx(value: number): this {
+    this.view.setUint16(3, value, true);
+    return this;
+  }
+
+  set_reserved1(value: number): this {
+    this.view.setUint16(5, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformAdminAcceptInstruction", PlatformAdminAcceptInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformAdminAcceptInstruction", PlatformAdminAcceptInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformAdminAcceptInstruction {
+    const view = PlatformAdminAcceptInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformAdminAcceptInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformAdminAcceptInstruction", (params) => PlatformAdminAcceptInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformAdminAcceptInstruction", (buffer, params) => PlatformAdminAcceptInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformAdminAcceptInstruction", (buffer) => { const result = PlatformAdminAcceptInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformAdminProposeInstruction ----- */
+
+const __tn_ir_PlatformAdminProposeInstruction = {
+  typeName: "PlatformAdminProposeInstruction",
+  root: { op: "const", value: 7n }
+} as const;
+
+export class PlatformAdminProposeInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformAdminProposeInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformAdminProposeInstruction.__tnCreateView requires a Uint8Array");
+    return new PlatformAdminProposeInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): PlatformAdminProposeInstructionBuilder {
+    return new PlatformAdminProposeInstructionBuilder();
+  }
+
+  static fromBuilder(builder: PlatformAdminProposeInstructionBuilder): PlatformAdminProposeInstruction | null {
+    const buffer = builder.build();
+    return PlatformAdminProposeInstruction.from_array(buffer);
+  }
+
+  get_reserved0(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_platform_config_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_platform_config_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get platform_config_account_idx(): number {
+    return this.get_platform_config_account_idx();
+  }
+
+  set platform_config_account_idx(value: number) {
+    this.set_platform_config_account_idx(value);
+  }
+
+  get_admin_account_idx(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_admin_account_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get admin_account_idx(): number {
+    return this.get_admin_account_idx();
+  }
+
+  set admin_account_idx(value: number) {
+    this.set_admin_account_idx(value);
+  }
+
+  get_new_admin_account_idx(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_new_admin_account_idx(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get new_admin_account_idx(): number {
+    return this.get_new_admin_account_idx();
+  }
+
+  set new_admin_account_idx(value: number) {
+    this.set_new_admin_account_idx(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformAdminProposeInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformAdminProposeInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformAdminProposeInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformAdminProposeInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 7) return { ok: false, code: "tn.buffer_too_small", consumed: 7 };
+    return { ok: true, consumed: 7 };
+  }
+
+  static new(reserved0: number, platform_config_account_idx: number, admin_account_idx: number, new_admin_account_idx: number): PlatformAdminProposeInstruction {
+    const buffer = new Uint8Array(7);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, reserved0); /* reserved0 */
+    view.setUint16(1, platform_config_account_idx, true); /* platform_config_account_idx (little-endian) */
+    view.setUint16(3, admin_account_idx, true); /* admin_account_idx (little-endian) */
+    view.setUint16(5, new_admin_account_idx, true); /* new_admin_account_idx (little-endian) */
+
+    return new PlatformAdminProposeInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): PlatformAdminProposeInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformAdminProposeInstruction(buffer);
+  }
+
+}
+
+export class PlatformAdminProposeInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(7);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_platform_config_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_admin_account_idx(value: number): this {
+    this.view.setUint16(3, value, true);
+    return this;
+  }
+
+  set_new_admin_account_idx(value: number): this {
+    this.view.setUint16(5, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformAdminProposeInstruction", PlatformAdminProposeInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformAdminProposeInstruction", PlatformAdminProposeInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformAdminProposeInstruction {
+    const view = PlatformAdminProposeInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformAdminProposeInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformAdminProposeInstruction", (params) => PlatformAdminProposeInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformAdminProposeInstruction", (buffer, params) => PlatformAdminProposeInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformAdminProposeInstruction", (buffer) => { const result = PlatformAdminProposeInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformConfigActivateInstruction ----- */
+
+const __tn_ir_PlatformConfigActivateInstruction = {
+  typeName: "PlatformConfigActivateInstruction",
+  root: { op: "const", value: 7n }
+} as const;
+
+export class PlatformConfigActivateInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformConfigActivateInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformConfigActivateInstruction.__tnCreateView requires a Uint8Array");
+    return new PlatformConfigActivateInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): PlatformConfigActivateInstructionBuilder {
+    return new PlatformConfigActivateInstructionBuilder();
+  }
+
+  static fromBuilder(builder: PlatformConfigActivateInstructionBuilder): PlatformConfigActivateInstruction | null {
+    const buffer = builder.build();
+    return PlatformConfigActivateInstruction.from_array(buffer);
+  }
+
+  get_reserved0(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_platform_config_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_platform_config_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get platform_config_account_idx(): number {
+    return this.get_platform_config_account_idx();
+  }
+
+  set platform_config_account_idx(value: number) {
+    this.set_platform_config_account_idx(value);
+  }
+
+  get_reserved1(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved1(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved1(): number {
+    return this.get_reserved1();
+  }
+
+  set reserved1(value: number) {
+    this.set_reserved1(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformConfigActivateInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformConfigActivateInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformConfigActivateInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformConfigActivateInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 7) return { ok: false, code: "tn.buffer_too_small", consumed: 7 };
+    return { ok: true, consumed: 7 };
+  }
+
+  static new(reserved0: number, platform_config_account_idx: number, reserved1: number): PlatformConfigActivateInstruction {
+    const buffer = new Uint8Array(7);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, reserved0); /* reserved0 */
+    view.setUint16(1, platform_config_account_idx, true); /* platform_config_account_idx (little-endian) */
+    view.setUint32(3, reserved1, true); /* reserved1 (little-endian) */
+
+    return new PlatformConfigActivateInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): PlatformConfigActivateInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformConfigActivateInstruction(buffer);
+  }
+
+}
+
+export class PlatformConfigActivateInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(7);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_platform_config_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_reserved1(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformConfigActivateInstruction", PlatformConfigActivateInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformConfigActivateInstruction", PlatformConfigActivateInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformConfigActivateInstruction {
+    const view = PlatformConfigActivateInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformConfigActivateInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformConfigActivateInstruction", (params) => PlatformConfigActivateInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformConfigActivateInstruction", (buffer, params) => PlatformConfigActivateInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformConfigActivateInstruction", (buffer) => { const result = PlatformConfigActivateInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformFeeClaimInstruction ----- */
+
+const __tn_ir_PlatformFeeClaimInstruction = {
+  typeName: "PlatformFeeClaimInstruction",
+  root: { op: "const", value: 15n }
+} as const;
+
+export class PlatformFeeClaimInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformFeeClaimInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformFeeClaimInstruction.__tnCreateView requires a Uint8Array");
+    return new PlatformFeeClaimInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): PlatformFeeClaimInstructionBuilder {
+    return new PlatformFeeClaimInstructionBuilder();
+  }
+
+  static fromBuilder(builder: PlatformFeeClaimInstructionBuilder): PlatformFeeClaimInstruction | null {
+    const buffer = builder.build();
+    return PlatformFeeClaimInstruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_admin_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_admin_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get admin_account_idx(): number {
+    return this.get_admin_account_idx();
+  }
+
+  set admin_account_idx(value: number) {
+    this.set_admin_account_idx(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_amount(): bigint {
+    const offset = 7;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_amount(value: bigint): void {
+    const offset = 7;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get amount(): bigint {
+    return this.get_amount();
+  }
+
+  set amount(value: bigint) {
+    this.set_amount(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformFeeClaimInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformFeeClaimInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformFeeClaimInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformFeeClaimInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 15) return { ok: false, code: "tn.buffer_too_small", consumed: 15 };
+    return { ok: true, consumed: 15 };
+  }
+
+  static new(market_record_idx: number, admin_account_idx: number, reserved0: number, amount: bigint): PlatformFeeClaimInstruction {
+    const buffer = new Uint8Array(15);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, admin_account_idx, true); /* admin_account_idx (little-endian) */
+    view.setUint32(3, reserved0, true); /* reserved0 (little-endian) */
+    view.setBigUint64(7, amount, true); /* amount (little-endian) */
+
+    return new PlatformFeeClaimInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): PlatformFeeClaimInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformFeeClaimInstruction(buffer);
+  }
+
+}
+
+export class PlatformFeeClaimInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(15);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_admin_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  set_amount(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(7, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformFeeClaimInstruction", PlatformFeeClaimInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformFeeClaimInstruction", PlatformFeeClaimInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformFeeClaimInstruction {
+    const view = PlatformFeeClaimInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformFeeClaimInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformFeeClaimInstruction", (params) => PlatformFeeClaimInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformFeeClaimInstruction", (buffer, params) => PlatformFeeClaimInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformFeeClaimInstruction", (buffer) => { const result = PlatformFeeClaimInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformMarketBindInstruction ----- */
+
+const __tn_ir_PlatformMarketBindInstruction = {
+  typeName: "PlatformMarketBindInstruction",
+  root: { op: "const", value: 7n }
+} as const;
+
+export class PlatformMarketBindInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformMarketBindInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformMarketBindInstruction.__tnCreateView requires a Uint8Array");
+    return new PlatformMarketBindInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): PlatformMarketBindInstructionBuilder {
+    return new PlatformMarketBindInstructionBuilder();
+  }
+
+  static fromBuilder(builder: PlatformMarketBindInstructionBuilder): PlatformMarketBindInstruction | null {
+    const buffer = builder.build();
+    return PlatformMarketBindInstruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_admin_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_admin_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get admin_account_idx(): number {
+    return this.get_admin_account_idx();
+  }
+
+  set admin_account_idx(value: number) {
+    this.set_admin_account_idx(value);
+  }
+
+  get_admin_seat_idx(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_admin_seat_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get admin_seat_idx(): number {
+    return this.get_admin_seat_idx();
+  }
+
+  set admin_seat_idx(value: number) {
+    this.set_admin_seat_idx(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformMarketBindInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformMarketBindInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformMarketBindInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformMarketBindInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 7) return { ok: false, code: "tn.buffer_too_small", consumed: 7 };
+    return { ok: true, consumed: 7 };
+  }
+
+  static new(market_record_idx: number, admin_account_idx: number, admin_seat_idx: number): PlatformMarketBindInstruction {
+    const buffer = new Uint8Array(7);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, admin_account_idx, true); /* admin_account_idx (little-endian) */
+    view.setUint32(3, admin_seat_idx, true); /* admin_seat_idx (little-endian) */
+
+    return new PlatformMarketBindInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): PlatformMarketBindInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformMarketBindInstruction(buffer);
+  }
+
+}
+
+export class PlatformMarketBindInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(7);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_admin_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_admin_seat_idx(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformMarketBindInstruction", PlatformMarketBindInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformMarketBindInstruction", PlatformMarketBindInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformMarketBindInstruction {
+    const view = PlatformMarketBindInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformMarketBindInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformMarketBindInstruction", (params) => PlatformMarketBindInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformMarketBindInstruction", (buffer, params) => PlatformMarketBindInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformMarketBindInstruction", (buffer) => { const result = PlatformMarketBindInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformParams ----- */
+
+const __tn_ir_PlatformParams = {
+  typeName: "PlatformParams",
+  root: { op: "const", value: 32n }
+} as const;
+
+export class PlatformParams {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformParams {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformParams.__tnCreateView requires a Uint8Array");
+    return new PlatformParams(new Uint8Array(buffer));
+  }
+
+  static builder(): PlatformParamsBuilder {
+    return new PlatformParamsBuilder();
+  }
+
+  static fromBuilder(builder: PlatformParamsBuilder): PlatformParams | null {
+    const buffer = builder.build();
+    return PlatformParams.from_array(buffer);
+  }
+
+  get_taker_fee_ppm(): number {
+    const offset = 0;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_taker_fee_ppm(value: number): void {
+    const offset = 0;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get taker_fee_ppm(): number {
+    return this.get_taker_fee_ppm();
+  }
+
+  set taker_fee_ppm(value: number) {
+    this.set_taker_fee_ppm(value);
+  }
+
+  get_maker_fee_ppm(): number {
+    const offset = 4;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_maker_fee_ppm(value: number): void {
+    const offset = 4;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get maker_fee_ppm(): number {
+    return this.get_maker_fee_ppm();
+  }
+
+  set maker_fee_ppm(value: number) {
+    this.set_maker_fee_ppm(value);
+  }
+
+  get_max_market_taker_ppm(): number {
+    const offset = 8;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_max_market_taker_ppm(value: number): void {
+    const offset = 8;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get max_market_taker_ppm(): number {
+    return this.get_max_market_taker_ppm();
+  }
+
+  set max_market_taker_ppm(value: number) {
+    this.set_max_market_taker_ppm(value);
+  }
+
+  get_max_market_maker_ppm(): number {
+    const offset = 12;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_max_market_maker_ppm(value: number): void {
+    const offset = 12;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get max_market_maker_ppm(): number {
+    return this.get_max_market_maker_ppm();
+  }
+
+  set max_market_maker_ppm(value: number) {
+    this.set_max_market_maker_ppm(value);
+  }
+
+  get_min_market_maker_ppm(): number {
+    const offset = 16;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_min_market_maker_ppm(value: number): void {
+    const offset = 16;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get min_market_maker_ppm(): number {
+    return this.get_min_market_maker_ppm();
+  }
+
+  set min_market_maker_ppm(value: number) {
+    this.set_min_market_maker_ppm(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 20;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 20;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_timelock_ns(): bigint {
+    const offset = 24;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_timelock_ns(value: bigint): void {
+    const offset = 24;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get timelock_ns(): bigint {
+    return this.get_timelock_ns();
+  }
+
+  set timelock_ns(value: bigint) {
+    this.set_timelock_ns(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformParams.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformParams, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformParams');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformParams::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 32) return { ok: false, code: "tn.buffer_too_small", consumed: 32 };
+    return { ok: true, consumed: 32 };
+  }
+
+  static new(taker_fee_ppm: number, maker_fee_ppm: number, max_market_taker_ppm: number, max_market_maker_ppm: number, min_market_maker_ppm: number, reserved0: number, timelock_ns: bigint): PlatformParams {
+    const buffer = new Uint8Array(32);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint32(0, taker_fee_ppm, true); /* taker_fee_ppm (little-endian) */
+    view.setInt32(4, maker_fee_ppm, true); /* maker_fee_ppm (little-endian) */
+    view.setUint32(8, max_market_taker_ppm, true); /* max_market_taker_ppm (little-endian) */
+    view.setInt32(12, max_market_maker_ppm, true); /* max_market_maker_ppm (little-endian) */
+    view.setInt32(16, min_market_maker_ppm, true); /* min_market_maker_ppm (little-endian) */
+    view.setUint32(20, reserved0, true); /* reserved0 (little-endian) */
+    view.setBigUint64(24, timelock_ns, true); /* timelock_ns (little-endian) */
+
+    return new PlatformParams(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): PlatformParams | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformParams(buffer);
+  }
+
+}
+
+export class PlatformParamsBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(32);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_taker_fee_ppm(value: number): this {
+    this.view.setUint32(0, value, true);
+    return this;
+  }
+
+  set_maker_fee_ppm(value: number): this {
+    this.view.setInt32(4, value, true);
+    return this;
+  }
+
+  set_max_market_taker_ppm(value: number): this {
+    this.view.setUint32(8, value, true);
+    return this;
+  }
+
+  set_max_market_maker_ppm(value: number): this {
+    this.view.setInt32(12, value, true);
+    return this;
+  }
+
+  set_min_market_maker_ppm(value: number): this {
+    this.view.setInt32(16, value, true);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint32(20, value, true);
+    return this;
+  }
+
+  set_timelock_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(24, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformParams", PlatformParams.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformParams", PlatformParams.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformParams {
+    const view = PlatformParams.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformParams");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformParams", (params) => PlatformParams.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformParams", (buffer, params) => PlatformParams.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformParams", (buffer) => { const result = PlatformParams.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR ResolveBadDebtInstruction ----- */
 
@@ -16229,6 +19861,196 @@ export class SettleFundingInstructionBuilder {
 __tnRegisterFootprint("SettleFundingInstruction", (params) => SettleFundingInstruction.__tnInvokeFootprint(params));
 __tnRegisterValidate("SettleFundingInstruction", (buffer, params) => SettleFundingInstruction.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("SettleFundingInstruction", (buffer) => { const result = SettleFundingInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR SettleSeatInstruction ----- */
+
+const __tn_ir_SettleSeatInstruction = {
+  typeName: "SettleSeatInstruction",
+  root: { op: "const", value: 7n }
+} as const;
+
+export class SettleSeatInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): SettleSeatInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("SettleSeatInstruction.__tnCreateView requires a Uint8Array");
+    return new SettleSeatInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): SettleSeatInstructionBuilder {
+    return new SettleSeatInstructionBuilder();
+  }
+
+  static fromBuilder(builder: SettleSeatInstructionBuilder): SettleSeatInstruction | null {
+    const buffer = builder.build();
+    return SettleSeatInstruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_target_seat_idx(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_target_seat_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get target_seat_idx(): number {
+    return this.get_target_seat_idx();
+  }
+
+  set target_seat_idx(value: number) {
+    this.set_target_seat_idx(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_SettleSeatInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_SettleSeatInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for SettleSeatInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'SettleSeatInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 7) return { ok: false, code: "tn.buffer_too_small", consumed: 7 };
+    return { ok: true, consumed: 7 };
+  }
+
+  static new(market_record_idx: number, reserved0: number, target_seat_idx: number): SettleSeatInstruction {
+    const buffer = new Uint8Array(7);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint8(0, market_record_idx); /* market_record_idx */
+    view.setUint16(1, reserved0, true); /* reserved0 (little-endian) */
+    view.setUint32(3, target_seat_idx, true); /* target_seat_idx (little-endian) */
+
+    return new SettleSeatInstruction(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): SettleSeatInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new SettleSeatInstruction(buffer);
+  }
+
+}
+
+export class SettleSeatInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(7);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_target_seat_idx(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("SettleSeatInstruction", SettleSeatInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("SettleSeatInstruction", SettleSeatInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): SettleSeatInstruction {
+    const view = SettleSeatInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build SettleSeatInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("SettleSeatInstruction", (params) => SettleSeatInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("SettleSeatInstruction", (buffer, params) => SettleSeatInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("SettleSeatInstruction", (buffer) => { const result = SettleSeatInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR TokenBalanceEvent ----- */
 
@@ -18204,7 +22026,7 @@ __tnRegisterDynamicValidate("ExchangeStatusEvent", (buffer) => { const result = 
 
 const __tn_ir_FeeEvent = {
   typeName: "FeeEvent",
-  root: { op: "const", value: 176n }
+  root: { op: "const", value: 280n }
 } as const;
 
 export class FeeEvent {
@@ -18654,6 +22476,267 @@ export class FeeEvent {
     this.set_maker_fee_map(value);
   }
 
+  get_maker_fee_ppm(): number {
+    const offset = 176;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_maker_fee_ppm(value: number): void {
+    const offset = 176;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get maker_fee_ppm(): number {
+    return this.get_maker_fee_ppm();
+  }
+
+  set maker_fee_ppm(value: number) {
+    this.set_maker_fee_ppm(value);
+  }
+
+  get_platform_taker_fee_ppm(): number {
+    const offset = 180;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_platform_taker_fee_ppm(value: number): void {
+    const offset = 180;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get platform_taker_fee_ppm(): number {
+    return this.get_platform_taker_fee_ppm();
+  }
+
+  set platform_taker_fee_ppm(value: number) {
+    this.set_platform_taker_fee_ppm(value);
+  }
+
+  get_platform_maker_fee_ppm(): number {
+    const offset = 184;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_platform_maker_fee_ppm(value: number): void {
+    const offset = 184;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get platform_maker_fee_ppm(): number {
+    return this.get_platform_maker_fee_ppm();
+  }
+
+  set platform_maker_fee_ppm(value: number) {
+    this.set_platform_maker_fee_ppm(value);
+  }
+
+  get_reserved2(): number {
+    const offset = 188;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved2(value: number): void {
+    const offset = 188;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved2(): number {
+    return this.get_reserved2();
+  }
+
+  set reserved2(value: number) {
+    this.set_reserved2(value);
+  }
+
+  get_maker_fees(): bigint {
+    const offset = 192;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_maker_fees(value: bigint): void {
+    const offset = 192;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get maker_fees(): bigint {
+    return this.get_maker_fees();
+  }
+
+  set maker_fees(value: bigint) {
+    this.set_maker_fees(value);
+  }
+
+  get_maker_fees_waived(): bigint {
+    const offset = 200;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_maker_fees_waived(value: bigint): void {
+    const offset = 200;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get maker_fees_waived(): bigint {
+    return this.get_maker_fees_waived();
+  }
+
+  set maker_fees_waived(value: bigint) {
+    this.set_maker_fees_waived(value);
+  }
+
+  get_platform_taker_fee(): bigint {
+    const offset = 208;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_taker_fee(value: bigint): void {
+    const offset = 208;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_taker_fee(): bigint {
+    return this.get_platform_taker_fee();
+  }
+
+  set platform_taker_fee(value: bigint) {
+    this.set_platform_taker_fee(value);
+  }
+
+  get_platform_taker_fee_waived(): bigint {
+    const offset = 216;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_taker_fee_waived(value: bigint): void {
+    const offset = 216;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_taker_fee_waived(): bigint {
+    return this.get_platform_taker_fee_waived();
+  }
+
+  set platform_taker_fee_waived(value: bigint) {
+    this.set_platform_taker_fee_waived(value);
+  }
+
+  get_platform_maker_rebates(): bigint {
+    const offset = 224;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_maker_rebates(value: bigint): void {
+    const offset = 224;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_maker_rebates(): bigint {
+    return this.get_platform_maker_rebates();
+  }
+
+  set platform_maker_rebates(value: bigint) {
+    this.set_platform_maker_rebates(value);
+  }
+
+  get_platform_maker_fees(): bigint {
+    const offset = 232;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_maker_fees(value: bigint): void {
+    const offset = 232;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_maker_fees(): bigint {
+    return this.get_platform_maker_fees();
+  }
+
+  set platform_maker_fees(value: bigint) {
+    this.set_platform_maker_fees(value);
+  }
+
+  get_platform_maker_fees_waived(): bigint {
+    const offset = 240;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_maker_fees_waived(value: bigint): void {
+    const offset = 240;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_maker_fees_waived(): bigint {
+    return this.get_platform_maker_fees_waived();
+  }
+
+  set platform_maker_fees_waived(value: bigint) {
+    this.set_platform_maker_fees_waived(value);
+  }
+
+  get_platform_fee(): bigint {
+    const offset = 248;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_fee(value: bigint): void {
+    const offset = 248;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_fee(): bigint {
+    return this.get_platform_fee();
+  }
+
+  set platform_fee(value: bigint) {
+    this.set_platform_fee(value);
+  }
+
+  get_platform_fee_balance(): bigint {
+    const offset = 256;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_fee_balance(value: bigint): void {
+    const offset = 256;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_fee_balance(): bigint {
+    return this.get_platform_fee_balance();
+  }
+
+  set platform_fee_balance(value: bigint) {
+    this.set_platform_fee_balance(value);
+  }
+
+  get_maker_waived_map(): bigint[] {
+    const offset = 264;
+    const result: bigint[] = [];
+    for (let i = 0; i < 2; i++) {
+      result.push(this.view.getBigUint64((offset + i * 8), true));
+    }
+    return result;
+  }
+
+  set_maker_waived_map(value: bigint[]): void {
+    const offset = 264;
+    if (value.length !== 2) {
+      throw new Error('Array length must be 2');
+    }
+    for (let i = 0; i < 2; i++) {
+      this.view.setBigUint64((offset + i * 8), value[i], true);
+    }
+  }
+
+  get maker_waived_map(): bigint[] {
+    return this.get_maker_waived_map();
+  }
+
+  set maker_waived_map(value: bigint[]) {
+    this.set_maker_waived_map(value);
+  }
+
   private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
     return __tnEvalFootprint(__tn_ir_FeeEvent.root, { params: __tnParams });
   }
@@ -18684,8 +22767,8 @@ export class FeeEvent {
   }
 
   static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
-    if (buffer.length < 176) return { ok: false, code: "tn.buffer_too_small", consumed: 176 };
-    return { ok: true, consumed: 176 };
+    if (buffer.length < 280) return { ok: false, code: "tn.buffer_too_small", consumed: 280 };
+    return { ok: true, consumed: 280 };
   }
 
   static from_array(buffer: Uint8Array): FeeEvent | null {
@@ -18707,7 +22790,7 @@ export class FeeEventBuilder {
   private view: DataView;
 
   constructor() {
-    this.buffer = new Uint8Array(176);
+    this.buffer = new Uint8Array(280);
     this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
   }
 
@@ -18840,6 +22923,89 @@ export class FeeEventBuilder {
     if (values.length !== 2) throw new Error("maker_fee_map expects 2 elements");
     for (let i = 0; i < values.length; i++) {
       const byteOffset = 160 + i * 8;
+      this.view.setBigUint64(byteOffset, values[i], true);
+    }
+    return this;
+  }
+
+  set_maker_fee_ppm(value: number): this {
+    this.view.setInt32(176, value, true);
+    return this;
+  }
+
+  set_platform_taker_fee_ppm(value: number): this {
+    this.view.setUint32(180, value, true);
+    return this;
+  }
+
+  set_platform_maker_fee_ppm(value: number): this {
+    this.view.setInt32(184, value, true);
+    return this;
+  }
+
+  set_reserved2(value: number): this {
+    this.view.setUint32(188, value, true);
+    return this;
+  }
+
+  set_maker_fees(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(192, cast, true);
+    return this;
+  }
+
+  set_maker_fees_waived(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(200, cast, true);
+    return this;
+  }
+
+  set_platform_taker_fee(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(208, cast, true);
+    return this;
+  }
+
+  set_platform_taker_fee_waived(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(216, cast, true);
+    return this;
+  }
+
+  set_platform_maker_rebates(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(224, cast, true);
+    return this;
+  }
+
+  set_platform_maker_fees(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(232, cast, true);
+    return this;
+  }
+
+  set_platform_maker_fees_waived(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(240, cast, true);
+    return this;
+  }
+
+  set_platform_fee(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(248, cast, true);
+    return this;
+  }
+
+  set_platform_fee_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(256, cast, true);
+    return this;
+  }
+
+  set_maker_waived_map(values: bigint[]): this {
+    if (values.length !== 2) throw new Error("maker_waived_map expects 2 elements");
+    for (let i = 0; i < values.length; i++) {
+      const byteOffset = 264 + i * 8;
       this.view.setBigUint64(byteOffset, values[i], true);
     }
     return this;
@@ -20954,6 +25120,2793 @@ export class MarginLinkBuilder {
 __tnRegisterFootprint("MarginLink", (params) => MarginLink.__tnInvokeFootprint(params));
 __tnRegisterValidate("MarginLink", (buffer, params) => MarginLink.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("MarginLink", (buffer) => { const result = MarginLink.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MarkAccountPayload ----- */
+
+const __tn_ir_MarkAccountPayload = {
+  typeName: "MarkAccountPayload",
+  root: { op: "const", value: 447n }
+} as const;
+
+export class MarkAccountPayload {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarkAccountPayload {
+    if (!buffer || buffer.length === undefined) throw new Error("MarkAccountPayload.__tnCreateView requires a Uint8Array");
+    return new MarkAccountPayload(new Uint8Array(buffer));
+  }
+
+  static builder(): MarkAccountPayloadBuilder {
+    return new MarkAccountPayloadBuilder();
+  }
+
+  static fromBuilder(builder: MarkAccountPayloadBuilder): MarkAccountPayload | null {
+    const buffer = builder.build();
+    return MarkAccountPayload.from_array(buffer);
+  }
+
+  get_mark_source(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_mark_source(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get mark_source(): number {
+    return this.get_mark_source();
+  }
+
+  set mark_source(value: number) {
+    this.set_mark_source(value);
+  }
+
+  get_phase(): number {
+    const offset = 1;
+    return this.view.getUint8(offset);
+  }
+
+  set_phase(value: number): void {
+    const offset = 1;
+    this.view.setUint8(offset, value);
+  }
+
+  get phase(): number {
+    return this.get_phase();
+  }
+
+  set phase(value: number) {
+    this.set_phase(value);
+  }
+
+  get_flags(): number {
+    const offset = 2;
+    return this.view.getUint8(offset);
+  }
+
+  set_flags(value: number): void {
+    const offset = 2;
+    this.view.setUint8(offset, value);
+  }
+
+  get flags(): number {
+    return this.get_flags();
+  }
+
+  set flags(value: number) {
+    this.set_flags(value);
+  }
+
+  get_move_cap_bps(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_move_cap_bps(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get move_cap_bps(): number {
+    return this.get_move_cap_bps();
+  }
+
+  set move_cap_bps(value: number) {
+    this.set_move_cap_bps(value);
+  }
+
+  get_basis_cap_bps(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_basis_cap_bps(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get basis_cap_bps(): number {
+    return this.get_basis_cap_bps();
+  }
+
+  set basis_cap_bps(value: number) {
+    this.set_basis_cap_bps(value);
+  }
+
+  get_market(): Pubkey {
+    const offset = 7;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_market(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 7;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get market(): Pubkey {
+    return this.get_market();
+  }
+
+  set market(value: Pubkey) {
+    this.set_market(value);
+  }
+
+  get_creator(): Pubkey {
+    const offset = 39;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_creator(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 39;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get creator(): Pubkey {
+    return this.get_creator();
+  }
+
+  set creator(value: Pubkey) {
+    this.set_creator(value);
+  }
+
+  get_origin(): Pubkey {
+    const offset = 71;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_origin(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 71;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get origin(): Pubkey {
+    return this.get_origin();
+  }
+
+  set origin(value: Pubkey) {
+    this.set_origin(value);
+  }
+
+  get_feed(): Pubkey {
+    const offset = 103;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_feed(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 103;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get feed(): Pubkey {
+    return this.get_feed();
+  }
+
+  set feed(value: Pubkey) {
+    this.set_feed(value);
+  }
+
+  get_ema_window_ns(): bigint {
+    const offset = 135;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_ema_window_ns(value: bigint): void {
+    const offset = 135;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get ema_window_ns(): bigint {
+    return this.get_ema_window_ns();
+  }
+
+  set ema_window_ns(value: bigint) {
+    this.set_ema_window_ns(value);
+  }
+
+  get_impact_notional(): bigint {
+    const offset = 143;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_impact_notional(value: bigint): void {
+    const offset = 143;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get impact_notional(): bigint {
+    return this.get_impact_notional();
+  }
+
+  set impact_notional(value: bigint) {
+    this.set_impact_notional(value);
+  }
+
+  get_band_min(): bigint {
+    const offset = 151;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_band_min(value: bigint): void {
+    const offset = 151;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get band_min(): bigint {
+    return this.get_band_min();
+  }
+
+  set band_min(value: bigint) {
+    this.set_band_min(value);
+  }
+
+  get_band_max(): bigint {
+    const offset = 159;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_band_max(value: bigint): void {
+    const offset = 159;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get band_max(): bigint {
+    return this.get_band_max();
+  }
+
+  set band_max(value: bigint) {
+    this.set_band_max(value);
+  }
+
+  get_mark(): bigint {
+    const offset = 167;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_mark(value: bigint): void {
+    const offset = 167;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get mark(): bigint {
+    return this.get_mark();
+  }
+
+  set mark(value: bigint) {
+    this.set_mark(value);
+  }
+
+  get_ema(): bigint {
+    const offset = 175;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_ema(value: bigint): void {
+    const offset = 175;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get ema(): bigint {
+    return this.get_ema();
+  }
+
+  set ema(value: bigint) {
+    this.set_ema(value);
+  }
+
+  get_ema_frac(): number {
+    const offset = 183;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_ema_frac(value: number): void {
+    const offset = 183;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get ema_frac(): number {
+    return this.get_ema_frac();
+  }
+
+  set ema_frac(value: number) {
+    this.set_ema_frac(value);
+  }
+
+  get_stable_range_bps(): number {
+    const offset = 187;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_stable_range_bps(value: number): void {
+    const offset = 187;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get stable_range_bps(): number {
+    return this.get_stable_range_bps();
+  }
+
+  set stable_range_bps(value: number) {
+    this.set_stable_range_bps(value);
+  }
+
+  get_basis(): bigint {
+    const offset = 191;
+    return this.view.getBigInt64(offset, true); /* little-endian */
+  }
+
+  set_basis(value: bigint): void {
+    const offset = 191;
+    this.view.setBigInt64(offset, value, true); /* little-endian */
+  }
+
+  get basis(): bigint {
+    return this.get_basis();
+  }
+
+  set basis(value: bigint) {
+    this.set_basis(value);
+  }
+
+  get_basis_frac(): number {
+    const offset = 199;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_basis_frac(value: number): void {
+    const offset = 199;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get basis_frac(): number {
+    return this.get_basis_frac();
+  }
+
+  set basis_frac(value: number) {
+    this.set_basis_frac(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 203;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 203;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_last_update_ns(): bigint {
+    const offset = 207;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_last_update_ns(value: bigint): void {
+    const offset = 207;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get last_update_ns(): bigint {
+    return this.get_last_update_ns();
+  }
+
+  set last_update_ns(value: bigint) {
+    this.set_last_update_ns(value);
+  }
+
+  get_last_sample_ns(): bigint {
+    const offset = 215;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_last_sample_ns(value: bigint): void {
+    const offset = 215;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get last_sample_ns(): bigint {
+    return this.get_last_sample_ns();
+  }
+
+  set last_sample_ns(value: bigint) {
+    this.set_last_sample_ns(value);
+  }
+
+  get_index(): bigint {
+    const offset = 223;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_index(value: bigint): void {
+    const offset = 223;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get index(): bigint {
+    return this.get_index();
+  }
+
+  set index(value: bigint) {
+    this.set_index(value);
+  }
+
+  get_min_notice_ns(): bigint {
+    const offset = 231;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_min_notice_ns(value: bigint): void {
+    const offset = 231;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get min_notice_ns(): bigint {
+    return this.get_min_notice_ns();
+  }
+
+  set min_notice_ns(value: bigint) {
+    this.set_min_notice_ns(value);
+  }
+
+  get_blend_window_ns(): bigint {
+    const offset = 239;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_blend_window_ns(value: bigint): void {
+    const offset = 239;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get blend_window_ns(): bigint {
+    return this.get_blend_window_ns();
+  }
+
+  set blend_window_ns(value: bigint) {
+    this.set_blend_window_ns(value);
+  }
+
+  get_stable_ns(): bigint {
+    const offset = 247;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_stable_ns(value: bigint): void {
+    const offset = 247;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get stable_ns(): bigint {
+    return this.get_stable_ns();
+  }
+
+  set stable_ns(value: bigint) {
+    this.set_stable_ns(value);
+  }
+
+  get_guard_ns(): bigint {
+    const offset = 255;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_guard_ns(value: bigint): void {
+    const offset = 255;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get guard_ns(): bigint {
+    return this.get_guard_ns();
+  }
+
+  set guard_ns(value: bigint) {
+    this.set_guard_ns(value);
+  }
+
+  get_conversion_at_ns(): bigint {
+    const offset = 263;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_conversion_at_ns(value: bigint): void {
+    const offset = 263;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get conversion_at_ns(): bigint {
+    return this.get_conversion_at_ns();
+  }
+
+  set conversion_at_ns(value: bigint) {
+    this.set_conversion_at_ns(value);
+  }
+
+  get_feed_live_since_ns(): bigint {
+    const offset = 271;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_feed_live_since_ns(value: bigint): void {
+    const offset = 271;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get feed_live_since_ns(): bigint {
+    return this.get_feed_live_since_ns();
+  }
+
+  set feed_live_since_ns(value: bigint) {
+    this.set_feed_live_since_ns(value);
+  }
+
+  get_feed_seen_ns(): bigint {
+    const offset = 279;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_feed_seen_ns(value: bigint): void {
+    const offset = 279;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get feed_seen_ns(): bigint {
+    return this.get_feed_seen_ns();
+  }
+
+  set feed_seen_ns(value: bigint) {
+    this.set_feed_seen_ns(value);
+  }
+
+  get_feed_lo(): bigint {
+    const offset = 287;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_feed_lo(value: bigint): void {
+    const offset = 287;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get feed_lo(): bigint {
+    return this.get_feed_lo();
+  }
+
+  set feed_lo(value: bigint) {
+    this.set_feed_lo(value);
+  }
+
+  get_feed_hi(): bigint {
+    const offset = 295;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_feed_hi(value: bigint): void {
+    const offset = 295;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get feed_hi(): bigint {
+    return this.get_feed_hi();
+  }
+
+  set feed_hi(value: bigint) {
+    this.set_feed_hi(value);
+  }
+
+  get_blend_start_ns(): bigint {
+    const offset = 303;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_blend_start_ns(value: bigint): void {
+    const offset = 303;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get blend_start_ns(): bigint {
+    return this.get_blend_start_ns();
+  }
+
+  set blend_start_ns(value: bigint) {
+    this.set_blend_start_ns(value);
+  }
+
+  get_target_mark_num(): bigint {
+    const offset = 311;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_target_mark_num(value: bigint): void {
+    const offset = 311;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get target_mark_num(): bigint {
+    return this.get_target_mark_num();
+  }
+
+  set target_mark_num(value: bigint) {
+    this.set_target_mark_num(value);
+  }
+
+  get_target_mark_den(): bigint {
+    const offset = 319;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_target_mark_den(value: bigint): void {
+    const offset = 319;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get target_mark_den(): bigint {
+    return this.get_target_mark_den();
+  }
+
+  set target_mark_den(value: bigint) {
+    this.set_target_mark_den(value);
+  }
+
+  get_target_exponent(): number {
+    const offset = 327;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_target_exponent(value: number): void {
+    const offset = 327;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get target_exponent(): number {
+    return this.get_target_exponent();
+  }
+
+  set target_exponent(value: number) {
+    this.set_target_exponent(value);
+  }
+
+  get_reserved1(): number {
+    const offset = 331;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved1(value: number): void {
+    const offset = 331;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved1(): number {
+    return this.get_reserved1();
+  }
+
+  set reserved1(value: number) {
+    this.set_reserved1(value);
+  }
+
+  get_settle_at_ns(): bigint {
+    const offset = 335;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_settle_at_ns(value: bigint): void {
+    const offset = 335;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get settle_at_ns(): bigint {
+    return this.get_settle_at_ns();
+  }
+
+  set settle_at_ns(value: bigint) {
+    this.set_settle_at_ns(value);
+  }
+
+  get_settle_window_ns(): bigint {
+    const offset = 343;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_settle_window_ns(value: bigint): void {
+    const offset = 343;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get settle_window_ns(): bigint {
+    return this.get_settle_window_ns();
+  }
+
+  set settle_window_ns(value: bigint) {
+    this.set_settle_window_ns(value);
+  }
+
+  get_reduce_only_ns(): bigint {
+    const offset = 351;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_reduce_only_ns(value: bigint): void {
+    const offset = 351;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get reduce_only_ns(): bigint {
+    return this.get_reduce_only_ns();
+  }
+
+  set reduce_only_ns(value: bigint) {
+    this.set_reduce_only_ns(value);
+  }
+
+  get_twap_sum_lo(): bigint {
+    const offset = 359;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_twap_sum_lo(value: bigint): void {
+    const offset = 359;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get twap_sum_lo(): bigint {
+    return this.get_twap_sum_lo();
+  }
+
+  set twap_sum_lo(value: bigint) {
+    this.set_twap_sum_lo(value);
+  }
+
+  get_twap_sum_hi(): bigint {
+    const offset = 367;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_twap_sum_hi(value: bigint): void {
+    const offset = 367;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get twap_sum_hi(): bigint {
+    return this.get_twap_sum_hi();
+  }
+
+  set twap_sum_hi(value: bigint) {
+    this.set_twap_sum_hi(value);
+  }
+
+  get_twap_dt_ns(): bigint {
+    const offset = 375;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_twap_dt_ns(value: bigint): void {
+    const offset = 375;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get twap_dt_ns(): bigint {
+    return this.get_twap_dt_ns();
+  }
+
+  set twap_dt_ns(value: bigint) {
+    this.set_twap_dt_ns(value);
+  }
+
+  get_twap_last_ns(): bigint {
+    const offset = 383;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_twap_last_ns(value: bigint): void {
+    const offset = 383;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get twap_last_ns(): bigint {
+    return this.get_twap_last_ns();
+  }
+
+  set twap_last_ns(value: bigint) {
+    this.set_twap_last_ns(value);
+  }
+
+  get_twap_last_px(): bigint {
+    const offset = 391;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_twap_last_px(value: bigint): void {
+    const offset = 391;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get twap_last_px(): bigint {
+    return this.get_twap_last_px();
+  }
+
+  set twap_last_px(value: bigint) {
+    this.set_twap_last_px(value);
+  }
+
+  get_settle_price(): bigint {
+    const offset = 399;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_settle_price(value: bigint): void {
+    const offset = 399;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get settle_price(): bigint {
+    return this.get_settle_price();
+  }
+
+  set settle_price(value: bigint) {
+    this.set_settle_price(value);
+  }
+
+  get_settled_seats(): bigint {
+    const offset = 407;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_settled_seats(value: bigint): void {
+    const offset = 407;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get settled_seats(): bigint {
+    return this.get_settled_seats();
+  }
+
+  set settled_seats(value: bigint) {
+    this.set_settled_seats(value);
+  }
+
+  get_settle_short_lots(): bigint {
+    const offset = 415;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_settle_short_lots(value: bigint): void {
+    const offset = 415;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get settle_short_lots(): bigint {
+    return this.get_settle_short_lots();
+  }
+
+  set settle_short_lots(value: bigint) {
+    this.set_settle_short_lots(value);
+  }
+
+  get_reserved2(): bigint[] {
+    const offset = 423;
+    const result: bigint[] = [];
+    for (let i = 0; i < 3; i++) {
+      result.push(this.view.getBigUint64((offset + i * 8), true));
+    }
+    return result;
+  }
+
+  set_reserved2(value: bigint[]): void {
+    const offset = 423;
+    if (value.length !== 3) {
+      throw new Error('Array length must be 3');
+    }
+    for (let i = 0; i < 3; i++) {
+      this.view.setBigUint64((offset + i * 8), value[i], true);
+    }
+  }
+
+  get reserved2(): bigint[] {
+    return this.get_reserved2();
+  }
+
+  set reserved2(value: bigint[]) {
+    this.set_reserved2(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarkAccountPayload.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarkAccountPayload, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarkAccountPayload');
+    }
+    return __tnBigIntToNumber(irResult, 'MarkAccountPayload::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 447) return { ok: false, code: "tn.buffer_too_small", consumed: 447 };
+    return { ok: true, consumed: 447 };
+  }
+
+  static from_array(buffer: Uint8Array): MarkAccountPayload | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarkAccountPayload(buffer);
+  }
+
+}
+
+export class MarkAccountPayloadBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(447);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_mark_source(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_phase(value: number): this {
+    this.view.setUint8(1, value);
+    return this;
+  }
+
+  set_flags(value: number): this {
+    this.view.setUint8(2, value);
+    return this;
+  }
+
+  set_move_cap_bps(value: number): this {
+    this.view.setUint16(3, value, true);
+    return this;
+  }
+
+  set_basis_cap_bps(value: number): this {
+    this.view.setUint16(5, value, true);
+    return this;
+  }
+
+  set_market(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("market expects 32 bytes");
+    this.buffer.set(value, 7);
+    return this;
+  }
+
+  set_creator(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("creator expects 32 bytes");
+    this.buffer.set(value, 39);
+    return this;
+  }
+
+  set_origin(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("origin expects 32 bytes");
+    this.buffer.set(value, 71);
+    return this;
+  }
+
+  set_feed(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("feed expects 32 bytes");
+    this.buffer.set(value, 103);
+    return this;
+  }
+
+  set_ema_window_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(135, cast, true);
+    return this;
+  }
+
+  set_impact_notional(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(143, cast, true);
+    return this;
+  }
+
+  set_band_min(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(151, cast, true);
+    return this;
+  }
+
+  set_band_max(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(159, cast, true);
+    return this;
+  }
+
+  set_mark(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(167, cast, true);
+    return this;
+  }
+
+  set_ema(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(175, cast, true);
+    return this;
+  }
+
+  set_ema_frac(value: number): this {
+    this.view.setUint32(183, value, true);
+    return this;
+  }
+
+  set_stable_range_bps(value: number): this {
+    this.view.setUint32(187, value, true);
+    return this;
+  }
+
+  set_basis(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigInt64(191, cast, true);
+    return this;
+  }
+
+  set_basis_frac(value: number): this {
+    this.view.setUint32(199, value, true);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint32(203, value, true);
+    return this;
+  }
+
+  set_last_update_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(207, cast, true);
+    return this;
+  }
+
+  set_last_sample_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(215, cast, true);
+    return this;
+  }
+
+  set_index(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(223, cast, true);
+    return this;
+  }
+
+  set_min_notice_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(231, cast, true);
+    return this;
+  }
+
+  set_blend_window_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(239, cast, true);
+    return this;
+  }
+
+  set_stable_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(247, cast, true);
+    return this;
+  }
+
+  set_guard_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(255, cast, true);
+    return this;
+  }
+
+  set_conversion_at_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(263, cast, true);
+    return this;
+  }
+
+  set_feed_live_since_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(271, cast, true);
+    return this;
+  }
+
+  set_feed_seen_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(279, cast, true);
+    return this;
+  }
+
+  set_feed_lo(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(287, cast, true);
+    return this;
+  }
+
+  set_feed_hi(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(295, cast, true);
+    return this;
+  }
+
+  set_blend_start_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(303, cast, true);
+    return this;
+  }
+
+  set_target_mark_num(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(311, cast, true);
+    return this;
+  }
+
+  set_target_mark_den(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(319, cast, true);
+    return this;
+  }
+
+  set_target_exponent(value: number): this {
+    this.view.setInt32(327, value, true);
+    return this;
+  }
+
+  set_reserved1(value: number): this {
+    this.view.setUint32(331, value, true);
+    return this;
+  }
+
+  set_settle_at_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(335, cast, true);
+    return this;
+  }
+
+  set_settle_window_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(343, cast, true);
+    return this;
+  }
+
+  set_reduce_only_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(351, cast, true);
+    return this;
+  }
+
+  set_twap_sum_lo(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(359, cast, true);
+    return this;
+  }
+
+  set_twap_sum_hi(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(367, cast, true);
+    return this;
+  }
+
+  set_twap_dt_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(375, cast, true);
+    return this;
+  }
+
+  set_twap_last_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(383, cast, true);
+    return this;
+  }
+
+  set_twap_last_px(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(391, cast, true);
+    return this;
+  }
+
+  set_settle_price(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(399, cast, true);
+    return this;
+  }
+
+  set_settled_seats(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(407, cast, true);
+    return this;
+  }
+
+  set_settle_short_lots(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(415, cast, true);
+    return this;
+  }
+
+  set_reserved2(values: bigint[]): this {
+    if (values.length !== 3) throw new Error("reserved2 expects 3 elements");
+    for (let i = 0; i < values.length; i++) {
+      const byteOffset = 423 + i * 8;
+      this.view.setBigUint64(byteOffset, values[i], true);
+    }
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarkAccountPayload", MarkAccountPayload.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarkAccountPayload", MarkAccountPayload.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarkAccountPayload {
+    const view = MarkAccountPayload.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarkAccountPayload");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarkAccountPayload", (params) => MarkAccountPayload.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarkAccountPayload", (buffer, params) => MarkAccountPayload.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarkAccountPayload", (buffer) => { const result = MarkAccountPayload.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MarkEvent ----- */
+
+const __tn_ir_MarkEvent = {
+  typeName: "MarkEvent",
+  root: { op: "const", value: 200n }
+} as const;
+
+export class MarkEvent {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarkEvent {
+    if (!buffer || buffer.length === undefined) throw new Error("MarkEvent.__tnCreateView requires a Uint8Array");
+    return new MarkEvent(new Uint8Array(buffer));
+  }
+
+  static builder(): MarkEventBuilder {
+    return new MarkEventBuilder();
+  }
+
+  static fromBuilder(builder: MarkEventBuilder): MarkEvent | null {
+    const buffer = builder.build();
+    return MarkEvent.from_array(buffer);
+  }
+
+  get_kind(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_kind(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get kind(): number {
+    return this.get_kind();
+  }
+
+  set kind(value: number) {
+    this.set_kind(value);
+  }
+
+  get_mark_source(): number {
+    const offset = 1;
+    return this.view.getUint8(offset);
+  }
+
+  set_mark_source(value: number): void {
+    const offset = 1;
+    this.view.setUint8(offset, value);
+  }
+
+  get mark_source(): number {
+    return this.get_mark_source();
+  }
+
+  set mark_source(value: number) {
+    this.set_mark_source(value);
+  }
+
+  get_phase(): number {
+    const offset = 2;
+    return this.view.getUint8(offset);
+  }
+
+  set_phase(value: number): void {
+    const offset = 2;
+    this.view.setUint8(offset, value);
+  }
+
+  get phase(): number {
+    return this.get_phase();
+  }
+
+  set phase(value: number) {
+    this.set_phase(value);
+  }
+
+  get_side(): number {
+    const offset = 3;
+    return this.view.getUint8(offset);
+  }
+
+  set_side(value: number): void {
+    const offset = 3;
+    this.view.setUint8(offset, value);
+  }
+
+  get side(): number {
+    return this.get_side();
+  }
+
+  set side(value: number) {
+    this.set_side(value);
+  }
+
+  get_seat_idx(): number {
+    const offset = 4;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_seat_idx(value: number): void {
+    const offset = 4;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get seat_idx(): number {
+    return this.get_seat_idx();
+  }
+
+  set seat_idx(value: number) {
+    this.set_seat_idx(value);
+  }
+
+  get_market(): Pubkey {
+    const offset = 8;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_market(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 8;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get market(): Pubkey {
+    return this.get_market();
+  }
+
+  set market(value: Pubkey) {
+    this.set_market(value);
+  }
+
+  get_actor(): Pubkey {
+    const offset = 40;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_actor(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 40;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get actor(): Pubkey {
+    return this.get_actor();
+  }
+
+  set actor(value: Pubkey) {
+    this.set_actor(value);
+  }
+
+  get_feed(): Pubkey {
+    const offset = 72;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_feed(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 72;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get feed(): Pubkey {
+    return this.get_feed();
+  }
+
+  set feed(value: Pubkey) {
+    this.set_feed(value);
+  }
+
+  get_origin(): Pubkey {
+    const offset = 104;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_origin(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 104;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get origin(): Pubkey {
+    return this.get_origin();
+  }
+
+  set origin(value: Pubkey) {
+    this.set_origin(value);
+  }
+
+  get_mark(): bigint {
+    const offset = 136;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_mark(value: bigint): void {
+    const offset = 136;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get mark(): bigint {
+    return this.get_mark();
+  }
+
+  set mark(value: bigint) {
+    this.set_mark(value);
+  }
+
+  get_ema(): bigint {
+    const offset = 144;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_ema(value: bigint): void {
+    const offset = 144;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get ema(): bigint {
+    return this.get_ema();
+  }
+
+  set ema(value: bigint) {
+    this.set_ema(value);
+  }
+
+  get_index(): bigint {
+    const offset = 152;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_index(value: bigint): void {
+    const offset = 152;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get index(): bigint {
+    return this.get_index();
+  }
+
+  set index(value: bigint) {
+    this.set_index(value);
+  }
+
+  get_time_ns(): bigint {
+    const offset = 160;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_time_ns(value: bigint): void {
+    const offset = 160;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get time_ns(): bigint {
+    return this.get_time_ns();
+  }
+
+  set time_ns(value: bigint) {
+    this.set_time_ns(value);
+  }
+
+  get_amount(): bigint {
+    const offset = 168;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_amount(value: bigint): void {
+    const offset = 168;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get amount(): bigint {
+    return this.get_amount();
+  }
+
+  set amount(value: bigint) {
+    this.set_amount(value);
+  }
+
+  get_amount2(): bigint {
+    const offset = 176;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_amount2(value: bigint): void {
+    const offset = 176;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get amount2(): bigint {
+    return this.get_amount2();
+  }
+
+  set amount2(value: bigint) {
+    this.set_amount2(value);
+  }
+
+  get_pnl(): bigint {
+    const offset = 184;
+    return this.view.getBigInt64(offset, true); /* little-endian */
+  }
+
+  set_pnl(value: bigint): void {
+    const offset = 184;
+    this.view.setBigInt64(offset, value, true); /* little-endian */
+  }
+
+  get pnl(): bigint {
+    return this.get_pnl();
+  }
+
+  set pnl(value: bigint) {
+    this.set_pnl(value);
+  }
+
+  get_bad_debt(): bigint {
+    const offset = 192;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_bad_debt(value: bigint): void {
+    const offset = 192;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get bad_debt(): bigint {
+    return this.get_bad_debt();
+  }
+
+  set bad_debt(value: bigint) {
+    this.set_bad_debt(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarkEvent.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarkEvent, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarkEvent');
+    }
+    return __tnBigIntToNumber(irResult, 'MarkEvent::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 200) return { ok: false, code: "tn.buffer_too_small", consumed: 200 };
+    return { ok: true, consumed: 200 };
+  }
+
+  static from_array(buffer: Uint8Array): MarkEvent | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarkEvent(buffer);
+  }
+
+}
+
+export class MarkEventBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(200);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_kind(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_mark_source(value: number): this {
+    this.view.setUint8(1, value);
+    return this;
+  }
+
+  set_phase(value: number): this {
+    this.view.setUint8(2, value);
+    return this;
+  }
+
+  set_side(value: number): this {
+    this.view.setUint8(3, value);
+    return this;
+  }
+
+  set_seat_idx(value: number): this {
+    this.view.setUint32(4, value, true);
+    return this;
+  }
+
+  set_market(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("market expects 32 bytes");
+    this.buffer.set(value, 8);
+    return this;
+  }
+
+  set_actor(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("actor expects 32 bytes");
+    this.buffer.set(value, 40);
+    return this;
+  }
+
+  set_feed(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("feed expects 32 bytes");
+    this.buffer.set(value, 72);
+    return this;
+  }
+
+  set_origin(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("origin expects 32 bytes");
+    this.buffer.set(value, 104);
+    return this;
+  }
+
+  set_mark(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(136, cast, true);
+    return this;
+  }
+
+  set_ema(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(144, cast, true);
+    return this;
+  }
+
+  set_index(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(152, cast, true);
+    return this;
+  }
+
+  set_time_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(160, cast, true);
+    return this;
+  }
+
+  set_amount(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(168, cast, true);
+    return this;
+  }
+
+  set_amount2(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(176, cast, true);
+    return this;
+  }
+
+  set_pnl(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigInt64(184, cast, true);
+    return this;
+  }
+
+  set_bad_debt(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(192, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarkEvent", MarkEvent.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarkEvent", MarkEvent.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarkEvent {
+    const view = MarkEvent.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarkEvent");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarkEvent", (params) => MarkEvent.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarkEvent", (buffer, params) => MarkEvent.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarkEvent", (buffer) => { const result = MarkEvent.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MarkInitInstruction ----- */
+
+const __tn_ir_MarkInitInstruction = {
+  typeName: "MarkInitInstruction",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 1n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 1n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 32n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "field", param: "proof.proof_sz" }, right: { op: "const", value: 1n } } } } }
+} as const;
+
+export class MarkInitInstruction {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private __tnParams: MarkInitInstruction.Params;
+
+  private constructor(private buffer: Uint8Array, params?: MarkInitInstruction.Params, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = MarkInitInstruction.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("MarkInitInstruction: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: MarkInitInstruction.Params, fieldContext?: Record<string, number | bigint> }): MarkInitInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("MarkInitInstruction.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = MarkInitInstruction.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("MarkInitInstruction.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new MarkInitInstruction(new Uint8Array(buffer), params, opts?.fieldContext);
+    return instance;
+  }
+
+  dynamicParams(): MarkInitInstruction.Params {
+    return this.__tnParams;
+  }
+
+  withFieldContext(context: Record<string, number | bigint>): this {
+    this.__tnFieldContext = context;
+    return this;
+  }
+
+  private __tnResolveFieldRefRaw(path: string): number | bigint {
+    const getterName = `get_${path.replace(/[.]/g, '_')}`;
+    const getter = (this as any)[getterName];
+    if (typeof getter === "function") {
+      const value = getter.call(this);
+      return value;
+    }
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) {
+      const contextValue = this.__tnFieldContext[path];
+      return contextValue;
+    }
+    throw new Error("MarkInitInstruction: field reference '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private __tnResolveFieldRef(path: string): number {
+    const value = this.__tnResolveFieldRefRaw(path);
+    return typeof value === "bigint" ? __tnBigIntToNumber(value, "MarkInitInstruction::__tnResolveFieldRef") : value;
+  }
+
+  private __tnResolveFieldRefU64(path: string): bigint {
+    return __tnU64(__tnToBigInt(this.__tnResolveFieldRefRaw(path)));
+  }
+
+  private __tnResolveContextU64(path: string): bigint {
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) return __tnU64(__tnToBigInt(this.__tnFieldContext[path]));
+    throw new Error("MarkInitInstruction: enclosing field '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  static builder(): MarkInitInstructionBuilder {
+    return new MarkInitInstructionBuilder();
+  }
+
+  static fromBuilder(builder: MarkInitInstructionBuilder): MarkInitInstruction | null {
+    const buffer = builder.build();
+    const params = builder.dynamicParams();
+    return MarkInitInstruction.from_array(buffer, { params });
+  }
+
+  static readonly flexibleArrayWriters = Object.freeze([
+    { field: "proof", method: "proof", sizeField: "proof_sz", paramKey: "proof_sz", elementSize: 1 },
+  ] as const);
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: MarkInitInstruction.Params; derived: Record<string, bigint> | null } | null {
+    if (buffer.length < 15) {
+      return null;
+    }
+    const __tnParam_proof_proof_sz = __tnToBigInt(view.getUint32(11, true));
+    const __tnExtractedParams = MarkInitInstruction.Params.fromValues({
+      proof_proof_sz: __tnParam_proof_proof_sz,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_mark_source(): number {
+    const offset = 1;
+    return this.view.getUint8(offset);
+  }
+
+  set_mark_source(value: number): void {
+    const offset = 1;
+    this.view.setUint8(offset, value);
+  }
+
+  get mark_source(): number {
+    return this.get_mark_source();
+  }
+
+  set mark_source(value: number) {
+    this.set_mark_source(value);
+  }
+
+  get_flags(): number {
+    const offset = 2;
+    return this.view.getUint8(offset);
+  }
+
+  set_flags(value: number): void {
+    const offset = 2;
+    this.view.setUint8(offset, value);
+  }
+
+  get flags(): number {
+    return this.get_flags();
+  }
+
+  set flags(value: number) {
+    this.set_flags(value);
+  }
+
+  get_mark_account_idx(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_mark_account_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get mark_account_idx(): number {
+    return this.get_mark_account_idx();
+  }
+
+  set mark_account_idx(value: number) {
+    this.set_mark_account_idx(value);
+  }
+
+  get_move_cap_bps(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_move_cap_bps(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get move_cap_bps(): number {
+    return this.get_move_cap_bps();
+  }
+
+  set move_cap_bps(value: number) {
+    this.set_move_cap_bps(value);
+  }
+
+  get_basis_cap_bps(): number {
+    const offset = 7;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_basis_cap_bps(value: number): void {
+    const offset = 7;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get basis_cap_bps(): number {
+    return this.get_basis_cap_bps();
+  }
+
+  set basis_cap_bps(value: number) {
+    this.set_basis_cap_bps(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 9;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 9;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_proof_sz(): number {
+    const offset = 11;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_proof_sz(value: number): void {
+    const offset = 11;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get proof_sz(): number {
+    return this.get_proof_sz();
+  }
+
+  set proof_sz(value: number) {
+    this.set_proof_sz(value);
+  }
+
+  get_max_mark_age_ns(): bigint {
+    const offset = 15;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_max_mark_age_ns(value: bigint): void {
+    const offset = 15;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get max_mark_age_ns(): bigint {
+    return this.get_max_mark_age_ns();
+  }
+
+  set max_mark_age_ns(value: bigint) {
+    this.set_max_mark_age_ns(value);
+  }
+
+  get_ema_window_ns(): bigint {
+    const offset = 23;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_ema_window_ns(value: bigint): void {
+    const offset = 23;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get ema_window_ns(): bigint {
+    return this.get_ema_window_ns();
+  }
+
+  set ema_window_ns(value: bigint) {
+    this.set_ema_window_ns(value);
+  }
+
+  get_impact_notional(): bigint {
+    const offset = 31;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_impact_notional(value: bigint): void {
+    const offset = 31;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get impact_notional(): bigint {
+    return this.get_impact_notional();
+  }
+
+  set impact_notional(value: bigint) {
+    this.set_impact_notional(value);
+  }
+
+  get_band_min(): bigint {
+    const offset = 39;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_band_min(value: bigint): void {
+    const offset = 39;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get band_min(): bigint {
+    return this.get_band_min();
+  }
+
+  set band_min(value: bigint) {
+    this.set_band_min(value);
+  }
+
+  get_band_max(): bigint {
+    const offset = 47;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_band_max(value: bigint): void {
+    const offset = 47;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get band_max(): bigint {
+    return this.get_band_max();
+  }
+
+  set band_max(value: bigint) {
+    this.set_band_max(value);
+  }
+
+  get_initial_mark(): bigint {
+    const offset = 55;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_initial_mark(value: bigint): void {
+    const offset = 55;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get initial_mark(): bigint {
+    return this.get_initial_mark();
+  }
+
+  set initial_mark(value: bigint) {
+    this.set_initial_mark(value);
+  }
+
+  get_min_notice_ns(): bigint {
+    const offset = 63;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_min_notice_ns(value: bigint): void {
+    const offset = 63;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get min_notice_ns(): bigint {
+    return this.get_min_notice_ns();
+  }
+
+  set min_notice_ns(value: bigint) {
+    this.set_min_notice_ns(value);
+  }
+
+  get_blend_window_ns(): bigint {
+    const offset = 71;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_blend_window_ns(value: bigint): void {
+    const offset = 71;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get blend_window_ns(): bigint {
+    return this.get_blend_window_ns();
+  }
+
+  set blend_window_ns(value: bigint) {
+    this.set_blend_window_ns(value);
+  }
+
+  get_stable_ns(): bigint {
+    const offset = 79;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_stable_ns(value: bigint): void {
+    const offset = 79;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get stable_ns(): bigint {
+    return this.get_stable_ns();
+  }
+
+  set stable_ns(value: bigint) {
+    this.set_stable_ns(value);
+  }
+
+  get_guard_ns(): bigint {
+    const offset = 87;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_guard_ns(value: bigint): void {
+    const offset = 87;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get guard_ns(): bigint {
+    return this.get_guard_ns();
+  }
+
+  set guard_ns(value: bigint) {
+    this.set_guard_ns(value);
+  }
+
+  get_settle_at_ns(): bigint {
+    const offset = 95;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_settle_at_ns(value: bigint): void {
+    const offset = 95;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get settle_at_ns(): bigint {
+    return this.get_settle_at_ns();
+  }
+
+  set settle_at_ns(value: bigint) {
+    this.set_settle_at_ns(value);
+  }
+
+  get_settle_window_ns(): bigint {
+    const offset = 103;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_settle_window_ns(value: bigint): void {
+    const offset = 103;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get settle_window_ns(): bigint {
+    return this.get_settle_window_ns();
+  }
+
+  set settle_window_ns(value: bigint) {
+    this.set_settle_window_ns(value);
+  }
+
+  get_reduce_only_ns(): bigint {
+    const offset = 111;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_reduce_only_ns(value: bigint): void {
+    const offset = 111;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get reduce_only_ns(): bigint {
+    return this.get_reduce_only_ns();
+  }
+
+  set reduce_only_ns(value: bigint) {
+    this.set_reduce_only_ns(value);
+  }
+
+  get_stable_range_bps(): number {
+    const offset = 119;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_stable_range_bps(value: number): void {
+    const offset = 119;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get stable_range_bps(): number {
+    return this.get_stable_range_bps();
+  }
+
+  set stable_range_bps(value: number) {
+    this.set_stable_range_bps(value);
+  }
+
+  get_reserved1(): number {
+    const offset = 123;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved1(value: number): void {
+    const offset = 123;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved1(): number {
+    return this.get_reserved1();
+  }
+
+  set reserved1(value: number) {
+    this.set_reserved1(value);
+  }
+
+  get_origin(): Pubkey {
+    const offset = 127;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_origin(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 127;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get origin(): Pubkey {
+    return this.get_origin();
+  }
+
+  set origin(value: Pubkey) {
+    this.set_origin(value);
+  }
+
+  get_proof_length(): number {
+    return __tnCountNumber(this.__tnResolveFieldRefU64("proof_sz"));
+  }
+
+  get_proof_at(index: number): number {
+    const offset = 159;
+    return this.view.getUint8(offset + index * 1);
+  }
+
+  get_proof(): number[] {
+    const len = this.get_proof_length();
+    const result: number[] = [];
+    for (let i = 0; i < len; i++) {
+      result.push(this.get_proof_at(i));
+    }
+    return result;
+  }
+
+  set_proof_at(index: number, value: number): void {
+    const offset = 159;
+    this.view.setUint8((offset + index * 1), value);
+  }
+
+  set_proof(value: number[]): void {
+    const len = Math.min(this.get_proof_length(), value.length);
+    for (let i = 0; i < len; i++) {
+      this.set_proof_at(i, value[i]);
+    }
+  }
+
+  get proof(): number[] {
+    return this.get_proof();
+  }
+
+  set proof(value: number[]) {
+    this.set_proof(value);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarkInitInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarkInitInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(proof_proof_sz: number | bigint): bigint {
+    const params = MarkInitInstruction.Params.fromValues({
+      proof_proof_sz: proof_proof_sz,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: MarkInitInstruction.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["proof.proof_sz"] = params.proof_proof_sz;
+    return record;
+  }
+
+  static footprintIrFromParams(params: MarkInitInstruction.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: MarkInitInstruction.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarkInitInstruction');
+    return __tnBigIntToNumber(irResult, 'MarkInitInstruction::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { proof_proof_sz: number | bigint }): number {
+    const params = MarkInitInstruction.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: MarkInitInstruction.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: MarkInitInstruction.Params }): { ok: boolean; code?: string; consumed?: number; params?: MarkInitInstruction.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'MarkInitInstruction::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'MarkInitInstruction::validate') : undefined;
+    return { ok: true, consumed, params };
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: MarkInitInstruction.Params }): MarkInitInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new MarkInitInstruction(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace MarkInitInstruction {
+  export type Params = {
+    /** ABI path: proof.proof_sz */
+    readonly proof_proof_sz: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    proof_proof_sz: "proof.proof_sz",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { proof_proof_sz: number | bigint }): Params {
+      return {
+        proof_proof_sz: __tnToBigInt(input.proof_proof_sz),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { proof_proof_sz: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+export class MarkInitInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+  private __tnCachedParams: MarkInitInstruction.Params | null = null;
+  private __tnLastBuffer: Uint8Array | null = null;
+  private __tnLastParams: MarkInitInstruction.Params | null = null;
+  private __tnFam_proof: Uint8Array | null = null;
+  private __tnFam_proofCount: number | null = null;
+  private __tnFamWriter_proof?: __TnFamWriterResult<MarkInitInstructionBuilder>;
+
+  constructor() {
+    this.buffer = new Uint8Array(159);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  private __tnInvalidate(): void {
+    this.__tnCachedParams = null;
+    this.__tnLastBuffer = null;
+    this.__tnLastParams = null;
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_mark_source(value: number): this {
+    this.view.setUint8(1, value);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_flags(value: number): this {
+    this.view.setUint8(2, value);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_mark_account_idx(value: number): this {
+    this.view.setUint16(3, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_move_cap_bps(value: number): this {
+    this.view.setUint16(5, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_basis_cap_bps(value: number): this {
+    this.view.setUint16(7, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint16(9, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_proof_sz(value: number): this {
+    this.view.setUint32(11, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_max_mark_age_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(15, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_ema_window_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(23, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_impact_notional(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(31, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_band_min(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(39, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_band_max(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(47, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_initial_mark(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(55, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_min_notice_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(63, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_blend_window_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(71, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_stable_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(79, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_guard_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(87, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_settle_at_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(95, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_settle_window_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(103, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_reduce_only_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(111, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_stable_range_bps(value: number): this {
+    this.view.setUint32(119, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_reserved1(value: number): this {
+    this.view.setUint32(123, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_origin(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("origin expects 32 bytes");
+    this.buffer.set(value, 127);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  proof(): __TnFamWriterResult<MarkInitInstructionBuilder> {
+    if (!this.__tnFamWriter_proof) {
+      this.__tnFamWriter_proof = __tnCreateFamWriter(this, "proof", (payload) => {
+        const bytes = new Uint8Array(payload);
+        const elementCount = bytes.length;
+        if (elementCount > 4294967295) throw new Error("MarkInitInstructionBuilder: proof has more than 4294967295 elements");
+        this.__tnFam_proof = bytes;
+        this.__tnFam_proofCount = elementCount;
+        this.set_proof_sz(elementCount);
+        this.__tnInvalidate();
+      });
+    }
+    return this.__tnFamWriter_proof!;
+  }
+
+  private __tnSyncLengths(): void {
+    if (this.__tnFam_proofCount !== null) this.set_proof_sz(this.__tnFam_proofCount);
+  }
+
+  build(): Uint8Array {
+    this.__tnSyncLengths();
+    const params = this.__tnComputeParams();
+    const size = MarkInitInstruction.footprintFromParams(params);
+    const buffer = new Uint8Array(size);
+    this.__tnWriteInto(buffer);
+    this.__tnValidateOrThrow(buffer, params);
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    this.__tnSyncLengths();
+    const params = this.__tnComputeParams();
+    const size = MarkInitInstruction.footprintFromParams(params);
+    if (target.length - offset < size) throw new Error("MarkInitInstructionBuilder: target buffer too small");
+    const slice = target.subarray(offset, offset + size);
+    this.__tnWriteInto(slice);
+    this.__tnValidateOrThrow(slice, params);
+    return target;
+  }
+
+  finish(): MarkInitInstruction {
+    const buffer = this.build();
+    const params = this.__tnLastParams ?? this.__tnComputeParams();
+    const view = MarkInitInstruction.from_array(buffer, { params });
+    if (!view) throw new Error("MarkInitInstructionBuilder: failed to finalize view");
+    return view;
+  }
+
+  finishView(): MarkInitInstruction {
+    return this.finish();
+  }
+
+  dynamicParams(): MarkInitInstruction.Params {
+    return this.__tnComputeParams();
+  }
+
+  private __tnComputeParams(): MarkInitInstruction.Params {
+    if (this.__tnCachedParams) return this.__tnCachedParams;
+    const params = MarkInitInstruction.Params.fromValues({
+      proof_proof_sz: (() => { if (this.__tnFam_proofCount === null) throw new Error("MarkInitInstructionBuilder: field 'proof' must be written before computing params"); return __tnToBigInt(this.__tnFam_proofCount); })(),
+    });
+    this.__tnCachedParams = params;
+    return params;
+  }
+
+  private __tnWriteInto(target: Uint8Array): void {
+    target.set(this.buffer, 0);
+    let cursor = this.buffer.length;
+    const __tnLocal_proof_bytes = this.__tnFam_proof;
+    if (!__tnLocal_proof_bytes) throw new Error("MarkInitInstructionBuilder: field 'proof' must be written before build");
+    target.set(__tnLocal_proof_bytes, cursor);
+    cursor += __tnLocal_proof_bytes.length;
+  }
+
+  private __tnValidateOrThrow(buffer: Uint8Array, params: MarkInitInstruction.Params): void {
+    const result = MarkInitInstruction.validate(buffer, { params });
+    if (!result.ok) {
+      throw new Error(`${ MarkInitInstruction }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
+    }
+    this.__tnLastParams = result.params ?? params;
+    this.__tnLastBuffer = buffer;
+  }
+}
+
+__tnRegisterFootprint("MarkInitInstruction", (params) => MarkInitInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarkInitInstruction", (buffer, params) => MarkInitInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarkInitInstruction", (buffer) => { const result = MarkInitInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR MarketAccountPayload ----- */
 
@@ -23136,6 +30089,259 @@ __tnRegisterFootprint("MarketExchangeStatusEvent", (params) => MarketExchangeSta
 __tnRegisterValidate("MarketExchangeStatusEvent", (buffer, params) => MarketExchangeStatusEvent.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("MarketExchangeStatusEvent", (buffer) => { const result = MarketExchangeStatusEvent.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
+/* ----- TYPE DEFINITION FOR MarketSeedInstruction ----- */
+
+const __tn_ir_MarketSeedInstruction = {
+  typeName: "MarketSeedInstruction",
+  root: { op: "const", value: 55n }
+} as const;
+
+export class MarketSeedInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketSeedInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketSeedInstruction.__tnCreateView requires a Uint8Array");
+    return new MarketSeedInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): MarketSeedInstructionBuilder {
+    return new MarketSeedInstructionBuilder();
+  }
+
+  static fromBuilder(builder: MarketSeedInstructionBuilder): MarketSeedInstruction | null {
+    const buffer = builder.build();
+    return MarketSeedInstruction.from_array(buffer);
+  }
+
+  get_market_record_idx(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_market_record_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get market_record_idx(): number {
+    return this.get_market_record_idx();
+  }
+
+  set market_record_idx(value: number) {
+    this.set_market_record_idx(value);
+  }
+
+  get_from_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_from_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get from_account_idx(): number {
+    return this.get_from_account_idx();
+  }
+
+  set from_account_idx(value: number) {
+    this.set_from_account_idx(value);
+  }
+
+  get_reserved0(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_insurance_amount(): bigint {
+    const offset = 7;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_insurance_amount(value: bigint): void {
+    const offset = 7;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get insurance_amount(): bigint {
+    return this.get_insurance_amount();
+  }
+
+  set insurance_amount(value: bigint) {
+    this.set_insurance_amount(value);
+  }
+
+  get_budget_amount(): bigint {
+    const offset = 15;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_budget_amount(value: bigint): void {
+    const offset = 15;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get budget_amount(): bigint {
+    return this.get_budget_amount();
+  }
+
+  set budget_amount(value: bigint) {
+    this.set_budget_amount(value);
+  }
+
+  get_origin(): Pubkey {
+    const offset = 23;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_origin(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 23;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get origin(): Pubkey {
+    return this.get_origin();
+  }
+
+  set origin(value: Pubkey) {
+    this.set_origin(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarketSeedInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarketSeedInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarketSeedInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'MarketSeedInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 55) return { ok: false, code: "tn.buffer_too_small", consumed: 55 };
+    return { ok: true, consumed: 55 };
+  }
+
+  static from_array(buffer: Uint8Array): MarketSeedInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarketSeedInstruction(buffer);
+  }
+
+}
+
+export class MarketSeedInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(55);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_market_record_idx(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_from_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  set_insurance_amount(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(7, cast, true);
+    return this;
+  }
+
+  set_budget_amount(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(15, cast, true);
+    return this;
+  }
+
+  set_origin(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("origin expects 32 bytes");
+    this.buffer.set(value, 23);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarketSeedInstruction", MarketSeedInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarketSeedInstruction", MarketSeedInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarketSeedInstruction {
+    const view = MarketSeedInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarketSeedInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarketSeedInstruction", (params) => MarketSeedInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarketSeedInstruction", (buffer, params) => MarketSeedInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarketSeedInstruction", (buffer) => { const result = MarketSeedInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
 /* ----- TYPE DEFINITION FOR MarketStatusEvent ----- */
 
 const __tn_ir_MarketStatusEvent = {
@@ -23357,6 +30563,3228 @@ export class MarketStatusEventBuilder {
 __tnRegisterFootprint("MarketStatusEvent", (params) => MarketStatusEvent.__tnInvokeFootprint(params));
 __tnRegisterValidate("MarketStatusEvent", (buffer, params) => MarketStatusEvent.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("MarketStatusEvent", (buffer) => { const result = MarketStatusEvent.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MarketV2AccountPayload ----- */
+
+const __tn_ir_MarketV2AccountPayload = {
+  typeName: "MarketV2AccountPayload",
+  root: { op: "const", value: 511n }
+} as const;
+
+export class MarketV2AccountPayload {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketV2AccountPayload {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketV2AccountPayload.__tnCreateView requires a Uint8Array");
+    return new MarketV2AccountPayload(new Uint8Array(buffer));
+  }
+
+  static builder(): MarketV2AccountPayloadBuilder {
+    return new MarketV2AccountPayloadBuilder();
+  }
+
+  static fromBuilder(builder: MarketV2AccountPayloadBuilder): MarketV2AccountPayload | null {
+    const buffer = builder.build();
+    return MarketV2AccountPayload.from_array(buffer);
+  }
+
+  get_status_flags(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_status_flags(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get status_flags(): number {
+    return this.get_status_flags();
+  }
+
+  set status_flags(value: number) {
+    this.set_status_flags(value);
+  }
+
+  get_exchange_status_flags(): number {
+    const offset = 1;
+    return this.view.getUint8(offset);
+  }
+
+  set_exchange_status_flags(value: number): void {
+    const offset = 1;
+    this.view.setUint8(offset, value);
+  }
+
+  get exchange_status_flags(): number {
+    return this.get_exchange_status_flags();
+  }
+
+  set exchange_status_flags(value: number) {
+    this.set_exchange_status_flags(value);
+  }
+
+  get_risk_flags(): number {
+    const offset = 2;
+    return this.view.getUint8(offset);
+  }
+
+  set_risk_flags(value: number): void {
+    const offset = 2;
+    this.view.setUint8(offset, value);
+  }
+
+  get risk_flags(): number {
+    return this.get_risk_flags();
+  }
+
+  set risk_flags(value: number) {
+    this.set_risk_flags(value);
+  }
+
+  get_socialize_cap_bps(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_socialize_cap_bps(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get socialize_cap_bps(): number {
+    return this.get_socialize_cap_bps();
+  }
+
+  set socialize_cap_bps(value: number) {
+    this.set_socialize_cap_bps(value);
+  }
+
+  get_if_epoch_budget_bps(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_if_epoch_budget_bps(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get if_epoch_budget_bps(): number {
+    return this.get_if_epoch_budget_bps();
+  }
+
+  set if_epoch_budget_bps(value: number) {
+    this.set_if_epoch_budget_bps(value);
+  }
+
+  get_lot_size(): bigint {
+    const offset = 7;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_lot_size(value: bigint): void {
+    const offset = 7;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get lot_size(): bigint {
+    return this.get_lot_size();
+  }
+
+  set lot_size(value: bigint) {
+    this.set_lot_size(value);
+  }
+
+  get_tick_size(): bigint {
+    const offset = 15;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_tick_size(value: bigint): void {
+    const offset = 15;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get tick_size(): bigint {
+    return this.get_tick_size();
+  }
+
+  set tick_size(value: bigint) {
+    this.set_tick_size(value);
+  }
+
+  get_next_order_id(): bigint {
+    const offset = 23;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_next_order_id(value: bigint): void {
+    const offset = 23;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get next_order_id(): bigint {
+    return this.get_next_order_id();
+  }
+
+  set next_order_id(value: bigint) {
+    this.set_next_order_id(value);
+  }
+
+  get_price_cap(): bigint {
+    const offset = 31;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_price_cap(value: bigint): void {
+    const offset = 31;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get price_cap(): bigint {
+    return this.get_price_cap();
+  }
+
+  set price_cap(value: bigint) {
+    this.set_price_cap(value);
+  }
+
+  get_max_position_lots(): bigint {
+    const offset = 39;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_max_position_lots(value: bigint): void {
+    const offset = 39;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get max_position_lots(): bigint {
+    return this.get_max_position_lots();
+  }
+
+  set max_position_lots(value: bigint) {
+    this.set_max_position_lots(value);
+  }
+
+  get_open_interest_lots(): bigint {
+    const offset = 47;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_open_interest_lots(value: bigint): void {
+    const offset = 47;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get open_interest_lots(): bigint {
+    return this.get_open_interest_lots();
+  }
+
+  set open_interest_lots(value: bigint) {
+    this.set_open_interest_lots(value);
+  }
+
+  get_bad_debt(): bigint {
+    const offset = 55;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_bad_debt(value: bigint): void {
+    const offset = 55;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get bad_debt(): bigint {
+    return this.get_bad_debt();
+  }
+
+  set bad_debt(value: bigint) {
+    this.set_bad_debt(value);
+  }
+
+  get_order_entry_pubkey(): Pubkey {
+    const offset = 63;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_order_entry_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 63;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get order_entry_pubkey(): Pubkey {
+    return this.get_order_entry_pubkey();
+  }
+
+  set order_entry_pubkey(value: Pubkey) {
+    this.set_order_entry_pubkey(value);
+  }
+
+  get_bids_cbook_pubkey(): Pubkey {
+    const offset = 95;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_bids_cbook_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 95;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get bids_cbook_pubkey(): Pubkey {
+    return this.get_bids_cbook_pubkey();
+  }
+
+  set bids_cbook_pubkey(value: Pubkey) {
+    this.set_bids_cbook_pubkey(value);
+  }
+
+  get_asks_cbook_pubkey(): Pubkey {
+    const offset = 127;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_asks_cbook_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 127;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get asks_cbook_pubkey(): Pubkey {
+    return this.get_asks_cbook_pubkey();
+  }
+
+  set asks_cbook_pubkey(value: Pubkey) {
+    this.set_asks_cbook_pubkey(value);
+  }
+
+  get_quote_vault_pubkey(): Pubkey {
+    const offset = 159;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_quote_vault_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 159;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get quote_vault_pubkey(): Pubkey {
+    return this.get_quote_vault_pubkey();
+  }
+
+  set quote_vault_pubkey(value: Pubkey) {
+    this.set_quote_vault_pubkey(value);
+  }
+
+  get_market_authority_pubkey(): Pubkey {
+    const offset = 191;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_market_authority_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 191;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get market_authority_pubkey(): Pubkey {
+    return this.get_market_authority_pubkey();
+  }
+
+  set market_authority_pubkey(value: Pubkey) {
+    this.set_market_authority_pubkey(value);
+  }
+
+  get_oracle_feed_pubkey(): Pubkey {
+    const offset = 223;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_oracle_feed_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 223;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get oracle_feed_pubkey(): Pubkey {
+    return this.get_oracle_feed_pubkey();
+  }
+
+  set oracle_feed_pubkey(value: Pubkey) {
+    this.set_oracle_feed_pubkey(value);
+  }
+
+  get_mark_num(): bigint {
+    const offset = 255;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_mark_num(value: bigint): void {
+    const offset = 255;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get mark_num(): bigint {
+    return this.get_mark_num();
+  }
+
+  set mark_num(value: bigint) {
+    this.set_mark_num(value);
+  }
+
+  get_mark_den(): bigint {
+    const offset = 263;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_mark_den(value: bigint): void {
+    const offset = 263;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get mark_den(): bigint {
+    return this.get_mark_den();
+  }
+
+  set mark_den(value: bigint) {
+    this.set_mark_den(value);
+  }
+
+  get_initial_margin_bps(): number {
+    const offset = 271;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_initial_margin_bps(value: number): void {
+    const offset = 271;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get initial_margin_bps(): number {
+    return this.get_initial_margin_bps();
+  }
+
+  set initial_margin_bps(value: number) {
+    this.set_initial_margin_bps(value);
+  }
+
+  get_maintenance_margin_bps(): number {
+    const offset = 275;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_maintenance_margin_bps(value: number): void {
+    const offset = 275;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get maintenance_margin_bps(): number {
+    return this.get_maintenance_margin_bps();
+  }
+
+  set maintenance_margin_bps(value: number) {
+    this.set_maintenance_margin_bps(value);
+  }
+
+  get_liquidation_fee_bps(): number {
+    const offset = 279;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_liquidation_fee_bps(value: number): void {
+    const offset = 279;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get liquidation_fee_bps(): number {
+    return this.get_liquidation_fee_bps();
+  }
+
+  set liquidation_fee_bps(value: number) {
+    this.set_liquidation_fee_bps(value);
+  }
+
+  get_oracle_exponent(): number {
+    const offset = 283;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_oracle_exponent(value: number): void {
+    const offset = 283;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get oracle_exponent(): number {
+    return this.get_oracle_exponent();
+  }
+
+  set oracle_exponent(value: number) {
+    this.set_oracle_exponent(value);
+  }
+
+  get_max_mark_age_ns(): bigint {
+    const offset = 287;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_max_mark_age_ns(value: bigint): void {
+    const offset = 287;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get max_mark_age_ns(): bigint {
+    return this.get_max_mark_age_ns();
+  }
+
+  set max_mark_age_ns(value: bigint) {
+    this.set_max_mark_age_ns(value);
+  }
+
+  get_taker_fee_ppm(): number {
+    const offset = 295;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_taker_fee_ppm(value: number): void {
+    const offset = 295;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get taker_fee_ppm(): number {
+    return this.get_taker_fee_ppm();
+  }
+
+  set taker_fee_ppm(value: number) {
+    this.set_taker_fee_ppm(value);
+  }
+
+  get_maker_fee_ppm(): number {
+    const offset = 299;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_maker_fee_ppm(value: number): void {
+    const offset = 299;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get maker_fee_ppm(): number {
+    return this.get_maker_fee_ppm();
+  }
+
+  set maker_fee_ppm(value: number) {
+    this.set_maker_fee_ppm(value);
+  }
+
+  get_builder_fee_cap_ppm(): number {
+    const offset = 303;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_builder_fee_cap_ppm(value: number): void {
+    const offset = 303;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get builder_fee_cap_ppm(): number {
+    return this.get_builder_fee_cap_ppm();
+  }
+
+  set builder_fee_cap_ppm(value: number) {
+    this.set_builder_fee_cap_ppm(value);
+  }
+
+  get_fee_insurance_share_ppm(): number {
+    const offset = 307;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_fee_insurance_share_ppm(value: number): void {
+    const offset = 307;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get fee_insurance_share_ppm(): number {
+    return this.get_fee_insurance_share_ppm();
+  }
+
+  set fee_insurance_share_ppm(value: number) {
+    this.set_fee_insurance_share_ppm(value);
+  }
+
+  get_liq_insurance_share_ppm(): number {
+    const offset = 311;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_liq_insurance_share_ppm(value: number): void {
+    const offset = 311;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get liq_insurance_share_ppm(): number {
+    return this.get_liq_insurance_share_ppm();
+  }
+
+  set liq_insurance_share_ppm(value: number) {
+    this.set_liq_insurance_share_ppm(value);
+  }
+
+  get_bankrupt_liq_reward_bps(): number {
+    const offset = 315;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_bankrupt_liq_reward_bps(value: number): void {
+    const offset = 315;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get bankrupt_liq_reward_bps(): number {
+    return this.get_bankrupt_liq_reward_bps();
+  }
+
+  set bankrupt_liq_reward_bps(value: number) {
+    this.set_bankrupt_liq_reward_bps(value);
+  }
+
+  get_fee_flags(): number {
+    const offset = 317;
+    return this.view.getUint8(offset);
+  }
+
+  set_fee_flags(value: number): void {
+    const offset = 317;
+    this.view.setUint8(offset, value);
+  }
+
+  get fee_flags(): number {
+    return this.get_fee_flags();
+  }
+
+  set fee_flags(value: number) {
+    this.set_fee_flags(value);
+  }
+
+  get_reserved3(): number {
+    const offset = 318;
+    return this.view.getUint8(offset);
+  }
+
+  set_reserved3(value: number): void {
+    const offset = 318;
+    this.view.setUint8(offset, value);
+  }
+
+  get reserved3(): number {
+    return this.get_reserved3();
+  }
+
+  set reserved3(value: number) {
+    this.set_reserved3(value);
+  }
+
+  get_funding_index_lo(): bigint {
+    const offset = 319;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_index_lo(value: bigint): void {
+    const offset = 319;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_index_lo(): bigint {
+    return this.get_funding_index_lo();
+  }
+
+  set funding_index_lo(value: bigint) {
+    this.set_funding_index_lo(value);
+  }
+
+  get_funding_index_hi(): bigint {
+    const offset = 327;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_index_hi(value: bigint): void {
+    const offset = 327;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_index_hi(): bigint {
+    return this.get_funding_index_hi();
+  }
+
+  set funding_index_hi(value: bigint) {
+    this.set_funding_index_hi(value);
+  }
+
+  get_funding_balance(): bigint {
+    const offset = 335;
+    return this.view.getBigInt64(offset, true); /* little-endian */
+  }
+
+  set_funding_balance(value: bigint): void {
+    const offset = 335;
+    this.view.setBigInt64(offset, value, true); /* little-endian */
+  }
+
+  get funding_balance(): bigint {
+    return this.get_funding_balance();
+  }
+
+  set funding_balance(value: bigint) {
+    this.set_funding_balance(value);
+  }
+
+  get_funding_last_round_ns(): bigint {
+    const offset = 343;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_last_round_ns(value: bigint): void {
+    const offset = 343;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_last_round_ns(): bigint {
+    return this.get_funding_last_round_ns();
+  }
+
+  set funding_last_round_ns(value: bigint) {
+    this.set_funding_last_round_ns(value);
+  }
+
+  get_funding_last_sample_ns(): bigint {
+    const offset = 351;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_last_sample_ns(value: bigint): void {
+    const offset = 351;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_last_sample_ns(): bigint {
+    return this.get_funding_last_sample_ns();
+  }
+
+  set funding_last_sample_ns(value: bigint) {
+    this.set_funding_last_sample_ns(value);
+  }
+
+  get_funding_premium_sum(): bigint {
+    const offset = 359;
+    return this.view.getBigInt64(offset, true); /* little-endian */
+  }
+
+  set_funding_premium_sum(value: bigint): void {
+    const offset = 359;
+    this.view.setBigInt64(offset, value, true); /* little-endian */
+  }
+
+  get funding_premium_sum(): bigint {
+    return this.get_funding_premium_sum();
+  }
+
+  set funding_premium_sum(value: bigint) {
+    this.set_funding_premium_sum(value);
+  }
+
+  get_funding_impact_notional(): bigint {
+    const offset = 367;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_impact_notional(value: bigint): void {
+    const offset = 367;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_impact_notional(): bigint {
+    return this.get_funding_impact_notional();
+  }
+
+  set funding_impact_notional(value: bigint) {
+    this.set_funding_impact_notional(value);
+  }
+
+  get_funding_rate(): bigint {
+    const offset = 375;
+    return this.view.getBigInt64(offset, true); /* little-endian */
+  }
+
+  set_funding_rate(value: bigint): void {
+    const offset = 375;
+    this.view.setBigInt64(offset, value, true); /* little-endian */
+  }
+
+  get funding_rate(): bigint {
+    return this.get_funding_rate();
+  }
+
+  set funding_rate(value: bigint) {
+    this.set_funding_rate(value);
+  }
+
+  get_funding_interest_rate(): number {
+    const offset = 383;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_interest_rate(value: number): void {
+    const offset = 383;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_interest_rate(): number {
+    return this.get_funding_interest_rate();
+  }
+
+  set funding_interest_rate(value: number) {
+    this.set_funding_interest_rate(value);
+  }
+
+  get_funding_clamp_small(): number {
+    const offset = 387;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_clamp_small(value: number): void {
+    const offset = 387;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_clamp_small(): number {
+    return this.get_funding_clamp_small();
+  }
+
+  set funding_clamp_small(value: number) {
+    this.set_funding_clamp_small(value);
+  }
+
+  get_funding_clamp_big(): number {
+    const offset = 391;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_clamp_big(value: number): void {
+    const offset = 391;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_clamp_big(): number {
+    return this.get_funding_clamp_big();
+  }
+
+  set funding_clamp_big(value: number) {
+    this.set_funding_clamp_big(value);
+  }
+
+  get_funding_premium_multiplier(): number {
+    const offset = 395;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_premium_multiplier(value: number): void {
+    const offset = 395;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_premium_multiplier(): number {
+    return this.get_funding_premium_multiplier();
+  }
+
+  set funding_premium_multiplier(value: number) {
+    this.set_funding_premium_multiplier(value);
+  }
+
+  get_funding_sample_cnt(): number {
+    const offset = 399;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_sample_cnt(value: number): void {
+    const offset = 399;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_sample_cnt(): number {
+    return this.get_funding_sample_cnt();
+  }
+
+  set funding_sample_cnt(value: number) {
+    this.set_funding_sample_cnt(value);
+  }
+
+  get_cross_upnl_haircut_bps(): number {
+    const offset = 403;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_cross_upnl_haircut_bps(value: number): void {
+    const offset = 403;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get cross_upnl_haircut_bps(): number {
+    return this.get_cross_upnl_haircut_bps();
+  }
+
+  set cross_upnl_haircut_bps(value: number) {
+    this.set_cross_upnl_haircut_bps(value);
+  }
+
+  get_fee_balance(): bigint {
+    const offset = 407;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_fee_balance(value: bigint): void {
+    const offset = 407;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get fee_balance(): bigint {
+    return this.get_fee_balance();
+  }
+
+  set fee_balance(value: bigint) {
+    this.set_fee_balance(value);
+  }
+
+  get_insurance_balance(): bigint {
+    const offset = 415;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_insurance_balance(value: bigint): void {
+    const offset = 415;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get insurance_balance(): bigint {
+    return this.get_insurance_balance();
+  }
+
+  set insurance_balance(value: bigint) {
+    this.set_insurance_balance(value);
+  }
+
+  get_epoch_if_drawn(): bigint {
+    const offset = 423;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_epoch_if_drawn(value: bigint): void {
+    const offset = 423;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get epoch_if_drawn(): bigint {
+    return this.get_epoch_if_drawn();
+  }
+
+  set epoch_if_drawn(value: bigint) {
+    this.set_epoch_if_drawn(value);
+  }
+
+  get_epoch_soc_ticks(): bigint {
+    const offset = 431;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_epoch_soc_ticks(value: bigint): void {
+    const offset = 431;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get epoch_soc_ticks(): bigint {
+    return this.get_epoch_soc_ticks();
+  }
+
+  set epoch_soc_ticks(value: bigint) {
+    this.set_epoch_soc_ticks(value);
+  }
+
+  get_bad_debt_both(): bigint {
+    const offset = 439;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_bad_debt_both(value: bigint): void {
+    const offset = 439;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get bad_debt_both(): bigint {
+    return this.get_bad_debt_both();
+  }
+
+  set bad_debt_both(value: bigint) {
+    this.set_bad_debt_both(value);
+  }
+
+  get_loss_offset_long_lo(): bigint {
+    const offset = 447;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_loss_offset_long_lo(value: bigint): void {
+    const offset = 447;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get loss_offset_long_lo(): bigint {
+    return this.get_loss_offset_long_lo();
+  }
+
+  set loss_offset_long_lo(value: bigint) {
+    this.set_loss_offset_long_lo(value);
+  }
+
+  get_loss_offset_long_hi(): bigint {
+    const offset = 455;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_loss_offset_long_hi(value: bigint): void {
+    const offset = 455;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get loss_offset_long_hi(): bigint {
+    return this.get_loss_offset_long_hi();
+  }
+
+  set loss_offset_long_hi(value: bigint) {
+    this.set_loss_offset_long_hi(value);
+  }
+
+  get_loss_offset_short_lo(): bigint {
+    const offset = 463;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_loss_offset_short_lo(value: bigint): void {
+    const offset = 463;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get loss_offset_short_lo(): bigint {
+    return this.get_loss_offset_short_lo();
+  }
+
+  set loss_offset_short_lo(value: bigint) {
+    this.set_loss_offset_short_lo(value);
+  }
+
+  get_loss_offset_short_hi(): bigint {
+    const offset = 471;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_loss_offset_short_hi(value: bigint): void {
+    const offset = 471;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get loss_offset_short_hi(): bigint {
+    return this.get_loss_offset_short_hi();
+  }
+
+  set loss_offset_short_hi(value: bigint) {
+    this.set_loss_offset_short_hi(value);
+  }
+
+  get_epoch_id(): number {
+    const offset = 479;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_epoch_id(value: number): void {
+    const offset = 479;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get epoch_id(): number {
+    return this.get_epoch_id();
+  }
+
+  set epoch_id(value: number) {
+    this.set_epoch_id(value);
+  }
+
+  get_pending_maker_fee_ppm(): number {
+    const offset = 483;
+    return this.view.getInt16(offset, true); /* little-endian */
+  }
+
+  set_pending_maker_fee_ppm(value: number): void {
+    const offset = 483;
+    this.view.setInt16(offset, value, true); /* little-endian */
+  }
+
+  get pending_maker_fee_ppm(): number {
+    return this.get_pending_maker_fee_ppm();
+  }
+
+  set pending_maker_fee_ppm(value: number) {
+    this.set_pending_maker_fee_ppm(value);
+  }
+
+  get_reserved5(): number {
+    const offset = 485;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved5(value: number): void {
+    const offset = 485;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved5(): number {
+    return this.get_reserved5();
+  }
+
+  set reserved5(value: number) {
+    this.set_reserved5(value);
+  }
+
+  get_pending_taker_fee_ppm(): number {
+    const offset = 487;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_pending_taker_fee_ppm(value: number): void {
+    const offset = 487;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get pending_taker_fee_ppm(): number {
+    return this.get_pending_taker_fee_ppm();
+  }
+
+  set pending_taker_fee_ppm(value: number) {
+    this.set_pending_taker_fee_ppm(value);
+  }
+
+  get_pending_builder_fee_cap_ppm(): number {
+    const offset = 491;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_pending_builder_fee_cap_ppm(value: number): void {
+    const offset = 491;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get pending_builder_fee_cap_ppm(): number {
+    return this.get_pending_builder_fee_cap_ppm();
+  }
+
+  set pending_builder_fee_cap_ppm(value: number) {
+    this.set_pending_builder_fee_cap_ppm(value);
+  }
+
+  get_pending_activation_ns(): bigint {
+    const offset = 495;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_pending_activation_ns(value: bigint): void {
+    const offset = 495;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get pending_activation_ns(): bigint {
+    return this.get_pending_activation_ns();
+  }
+
+  set pending_activation_ns(value: bigint) {
+    this.set_pending_activation_ns(value);
+  }
+
+  get_platform_fee_balance(): bigint {
+    const offset = 503;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_fee_balance(value: bigint): void {
+    const offset = 503;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_fee_balance(): bigint {
+    return this.get_platform_fee_balance();
+  }
+
+  set platform_fee_balance(value: bigint) {
+    this.set_platform_fee_balance(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarketV2AccountPayload.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarketV2AccountPayload, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarketV2AccountPayload');
+    }
+    return __tnBigIntToNumber(irResult, 'MarketV2AccountPayload::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 511) return { ok: false, code: "tn.buffer_too_small", consumed: 511 };
+    return { ok: true, consumed: 511 };
+  }
+
+  static from_array(buffer: Uint8Array): MarketV2AccountPayload | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarketV2AccountPayload(buffer);
+  }
+
+}
+
+export class MarketV2AccountPayloadBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(511);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_status_flags(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_exchange_status_flags(value: number): this {
+    this.view.setUint8(1, value);
+    return this;
+  }
+
+  set_risk_flags(value: number): this {
+    this.view.setUint8(2, value);
+    return this;
+  }
+
+  set_socialize_cap_bps(value: number): this {
+    this.view.setUint16(3, value, true);
+    return this;
+  }
+
+  set_if_epoch_budget_bps(value: number): this {
+    this.view.setUint16(5, value, true);
+    return this;
+  }
+
+  set_lot_size(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(7, cast, true);
+    return this;
+  }
+
+  set_tick_size(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(15, cast, true);
+    return this;
+  }
+
+  set_next_order_id(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(23, cast, true);
+    return this;
+  }
+
+  set_price_cap(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(31, cast, true);
+    return this;
+  }
+
+  set_max_position_lots(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(39, cast, true);
+    return this;
+  }
+
+  set_open_interest_lots(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(47, cast, true);
+    return this;
+  }
+
+  set_bad_debt(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(55, cast, true);
+    return this;
+  }
+
+  set_order_entry_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("order_entry_pubkey expects 32 bytes");
+    this.buffer.set(value, 63);
+    return this;
+  }
+
+  set_bids_cbook_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("bids_cbook_pubkey expects 32 bytes");
+    this.buffer.set(value, 95);
+    return this;
+  }
+
+  set_asks_cbook_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("asks_cbook_pubkey expects 32 bytes");
+    this.buffer.set(value, 127);
+    return this;
+  }
+
+  set_quote_vault_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("quote_vault_pubkey expects 32 bytes");
+    this.buffer.set(value, 159);
+    return this;
+  }
+
+  set_market_authority_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("market_authority_pubkey expects 32 bytes");
+    this.buffer.set(value, 191);
+    return this;
+  }
+
+  set_oracle_feed_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("oracle_feed_pubkey expects 32 bytes");
+    this.buffer.set(value, 223);
+    return this;
+  }
+
+  set_mark_num(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(255, cast, true);
+    return this;
+  }
+
+  set_mark_den(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(263, cast, true);
+    return this;
+  }
+
+  set_initial_margin_bps(value: number): this {
+    this.view.setUint32(271, value, true);
+    return this;
+  }
+
+  set_maintenance_margin_bps(value: number): this {
+    this.view.setUint32(275, value, true);
+    return this;
+  }
+
+  set_liquidation_fee_bps(value: number): this {
+    this.view.setUint32(279, value, true);
+    return this;
+  }
+
+  set_oracle_exponent(value: number): this {
+    this.view.setInt32(283, value, true);
+    return this;
+  }
+
+  set_max_mark_age_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(287, cast, true);
+    return this;
+  }
+
+  set_taker_fee_ppm(value: number): this {
+    this.view.setUint32(295, value, true);
+    return this;
+  }
+
+  set_maker_fee_ppm(value: number): this {
+    this.view.setInt32(299, value, true);
+    return this;
+  }
+
+  set_builder_fee_cap_ppm(value: number): this {
+    this.view.setUint32(303, value, true);
+    return this;
+  }
+
+  set_fee_insurance_share_ppm(value: number): this {
+    this.view.setUint32(307, value, true);
+    return this;
+  }
+
+  set_liq_insurance_share_ppm(value: number): this {
+    this.view.setUint32(311, value, true);
+    return this;
+  }
+
+  set_bankrupt_liq_reward_bps(value: number): this {
+    this.view.setUint16(315, value, true);
+    return this;
+  }
+
+  set_fee_flags(value: number): this {
+    this.view.setUint8(317, value);
+    return this;
+  }
+
+  set_reserved3(value: number): this {
+    this.view.setUint8(318, value);
+    return this;
+  }
+
+  set_funding_index_lo(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(319, cast, true);
+    return this;
+  }
+
+  set_funding_index_hi(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(327, cast, true);
+    return this;
+  }
+
+  set_funding_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigInt64(335, cast, true);
+    return this;
+  }
+
+  set_funding_last_round_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(343, cast, true);
+    return this;
+  }
+
+  set_funding_last_sample_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(351, cast, true);
+    return this;
+  }
+
+  set_funding_premium_sum(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigInt64(359, cast, true);
+    return this;
+  }
+
+  set_funding_impact_notional(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(367, cast, true);
+    return this;
+  }
+
+  set_funding_rate(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigInt64(375, cast, true);
+    return this;
+  }
+
+  set_funding_interest_rate(value: number): this {
+    this.view.setUint32(383, value, true);
+    return this;
+  }
+
+  set_funding_clamp_small(value: number): this {
+    this.view.setUint32(387, value, true);
+    return this;
+  }
+
+  set_funding_clamp_big(value: number): this {
+    this.view.setUint32(391, value, true);
+    return this;
+  }
+
+  set_funding_premium_multiplier(value: number): this {
+    this.view.setUint32(395, value, true);
+    return this;
+  }
+
+  set_funding_sample_cnt(value: number): this {
+    this.view.setUint32(399, value, true);
+    return this;
+  }
+
+  set_cross_upnl_haircut_bps(value: number): this {
+    this.view.setUint32(403, value, true);
+    return this;
+  }
+
+  set_fee_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(407, cast, true);
+    return this;
+  }
+
+  set_insurance_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(415, cast, true);
+    return this;
+  }
+
+  set_epoch_if_drawn(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(423, cast, true);
+    return this;
+  }
+
+  set_epoch_soc_ticks(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(431, cast, true);
+    return this;
+  }
+
+  set_bad_debt_both(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(439, cast, true);
+    return this;
+  }
+
+  set_loss_offset_long_lo(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(447, cast, true);
+    return this;
+  }
+
+  set_loss_offset_long_hi(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(455, cast, true);
+    return this;
+  }
+
+  set_loss_offset_short_lo(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(463, cast, true);
+    return this;
+  }
+
+  set_loss_offset_short_hi(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(471, cast, true);
+    return this;
+  }
+
+  set_epoch_id(value: number): this {
+    this.view.setUint32(479, value, true);
+    return this;
+  }
+
+  set_pending_maker_fee_ppm(value: number): this {
+    this.view.setInt16(483, value, true);
+    return this;
+  }
+
+  set_reserved5(value: number): this {
+    this.view.setUint16(485, value, true);
+    return this;
+  }
+
+  set_pending_taker_fee_ppm(value: number): this {
+    this.view.setUint32(487, value, true);
+    return this;
+  }
+
+  set_pending_builder_fee_cap_ppm(value: number): this {
+    this.view.setUint32(491, value, true);
+    return this;
+  }
+
+  set_pending_activation_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(495, cast, true);
+    return this;
+  }
+
+  set_platform_fee_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(503, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarketV2AccountPayload", MarketV2AccountPayload.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarketV2AccountPayload", MarketV2AccountPayload.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarketV2AccountPayload {
+    const view = MarketV2AccountPayload.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarketV2AccountPayload");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarketV2AccountPayload", (params) => MarketV2AccountPayload.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarketV2AccountPayload", (buffer, params) => MarketV2AccountPayload.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarketV2AccountPayload", (buffer) => { const result = MarketV2AccountPayload.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MarketV3AccountPayload ----- */
+
+const __tn_ir_MarketV3AccountPayload = {
+  typeName: "MarketV3AccountPayload",
+  root: { op: "const", value: 511n }
+} as const;
+
+export class MarketV3AccountPayload {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketV3AccountPayload {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketV3AccountPayload.__tnCreateView requires a Uint8Array");
+    return new MarketV3AccountPayload(new Uint8Array(buffer));
+  }
+
+  static builder(): MarketV3AccountPayloadBuilder {
+    return new MarketV3AccountPayloadBuilder();
+  }
+
+  static fromBuilder(builder: MarketV3AccountPayloadBuilder): MarketV3AccountPayload | null {
+    const buffer = builder.build();
+    return MarketV3AccountPayload.from_array(buffer);
+  }
+
+  get_status_flags(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_status_flags(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get status_flags(): number {
+    return this.get_status_flags();
+  }
+
+  set status_flags(value: number) {
+    this.set_status_flags(value);
+  }
+
+  get_exchange_status_flags(): number {
+    const offset = 1;
+    return this.view.getUint8(offset);
+  }
+
+  set_exchange_status_flags(value: number): void {
+    const offset = 1;
+    this.view.setUint8(offset, value);
+  }
+
+  get exchange_status_flags(): number {
+    return this.get_exchange_status_flags();
+  }
+
+  set exchange_status_flags(value: number) {
+    this.set_exchange_status_flags(value);
+  }
+
+  get_risk_flags(): number {
+    const offset = 2;
+    return this.view.getUint8(offset);
+  }
+
+  set_risk_flags(value: number): void {
+    const offset = 2;
+    this.view.setUint8(offset, value);
+  }
+
+  get risk_flags(): number {
+    return this.get_risk_flags();
+  }
+
+  set risk_flags(value: number) {
+    this.set_risk_flags(value);
+  }
+
+  get_socialize_cap_bps(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_socialize_cap_bps(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get socialize_cap_bps(): number {
+    return this.get_socialize_cap_bps();
+  }
+
+  set socialize_cap_bps(value: number) {
+    this.set_socialize_cap_bps(value);
+  }
+
+  get_if_epoch_budget_bps(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_if_epoch_budget_bps(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get if_epoch_budget_bps(): number {
+    return this.get_if_epoch_budget_bps();
+  }
+
+  set if_epoch_budget_bps(value: number) {
+    this.set_if_epoch_budget_bps(value);
+  }
+
+  get_lot_size(): bigint {
+    const offset = 7;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_lot_size(value: bigint): void {
+    const offset = 7;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get lot_size(): bigint {
+    return this.get_lot_size();
+  }
+
+  set lot_size(value: bigint) {
+    this.set_lot_size(value);
+  }
+
+  get_tick_size(): bigint {
+    const offset = 15;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_tick_size(value: bigint): void {
+    const offset = 15;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get tick_size(): bigint {
+    return this.get_tick_size();
+  }
+
+  set tick_size(value: bigint) {
+    this.set_tick_size(value);
+  }
+
+  get_next_order_id(): bigint {
+    const offset = 23;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_next_order_id(value: bigint): void {
+    const offset = 23;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get next_order_id(): bigint {
+    return this.get_next_order_id();
+  }
+
+  set next_order_id(value: bigint) {
+    this.set_next_order_id(value);
+  }
+
+  get_price_cap(): bigint {
+    const offset = 31;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_price_cap(value: bigint): void {
+    const offset = 31;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get price_cap(): bigint {
+    return this.get_price_cap();
+  }
+
+  set price_cap(value: bigint) {
+    this.set_price_cap(value);
+  }
+
+  get_max_position_lots(): bigint {
+    const offset = 39;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_max_position_lots(value: bigint): void {
+    const offset = 39;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get max_position_lots(): bigint {
+    return this.get_max_position_lots();
+  }
+
+  set max_position_lots(value: bigint) {
+    this.set_max_position_lots(value);
+  }
+
+  get_open_interest_lots(): bigint {
+    const offset = 47;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_open_interest_lots(value: bigint): void {
+    const offset = 47;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get open_interest_lots(): bigint {
+    return this.get_open_interest_lots();
+  }
+
+  set open_interest_lots(value: bigint) {
+    this.set_open_interest_lots(value);
+  }
+
+  get_bad_debt(): bigint {
+    const offset = 55;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_bad_debt(value: bigint): void {
+    const offset = 55;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get bad_debt(): bigint {
+    return this.get_bad_debt();
+  }
+
+  set bad_debt(value: bigint) {
+    this.set_bad_debt(value);
+  }
+
+  get_order_entry_pubkey(): Pubkey {
+    const offset = 63;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_order_entry_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 63;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get order_entry_pubkey(): Pubkey {
+    return this.get_order_entry_pubkey();
+  }
+
+  set order_entry_pubkey(value: Pubkey) {
+    this.set_order_entry_pubkey(value);
+  }
+
+  get_bids_cbook_pubkey(): Pubkey {
+    const offset = 95;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_bids_cbook_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 95;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get bids_cbook_pubkey(): Pubkey {
+    return this.get_bids_cbook_pubkey();
+  }
+
+  set bids_cbook_pubkey(value: Pubkey) {
+    this.set_bids_cbook_pubkey(value);
+  }
+
+  get_asks_cbook_pubkey(): Pubkey {
+    const offset = 127;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_asks_cbook_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 127;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get asks_cbook_pubkey(): Pubkey {
+    return this.get_asks_cbook_pubkey();
+  }
+
+  set asks_cbook_pubkey(value: Pubkey) {
+    this.set_asks_cbook_pubkey(value);
+  }
+
+  get_quote_vault_pubkey(): Pubkey {
+    const offset = 159;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_quote_vault_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 159;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get quote_vault_pubkey(): Pubkey {
+    return this.get_quote_vault_pubkey();
+  }
+
+  set quote_vault_pubkey(value: Pubkey) {
+    this.set_quote_vault_pubkey(value);
+  }
+
+  get_market_authority_pubkey(): Pubkey {
+    const offset = 191;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_market_authority_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 191;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get market_authority_pubkey(): Pubkey {
+    return this.get_market_authority_pubkey();
+  }
+
+  set market_authority_pubkey(value: Pubkey) {
+    this.set_market_authority_pubkey(value);
+  }
+
+  get_oracle_feed_pubkey(): Pubkey {
+    const offset = 223;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_oracle_feed_pubkey(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 223;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get oracle_feed_pubkey(): Pubkey {
+    return this.get_oracle_feed_pubkey();
+  }
+
+  set oracle_feed_pubkey(value: Pubkey) {
+    this.set_oracle_feed_pubkey(value);
+  }
+
+  get_mark_num(): bigint {
+    const offset = 255;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_mark_num(value: bigint): void {
+    const offset = 255;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get mark_num(): bigint {
+    return this.get_mark_num();
+  }
+
+  set mark_num(value: bigint) {
+    this.set_mark_num(value);
+  }
+
+  get_mark_den(): bigint {
+    const offset = 263;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_mark_den(value: bigint): void {
+    const offset = 263;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get mark_den(): bigint {
+    return this.get_mark_den();
+  }
+
+  set mark_den(value: bigint) {
+    this.set_mark_den(value);
+  }
+
+  get_initial_margin_bps(): number {
+    const offset = 271;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_initial_margin_bps(value: number): void {
+    const offset = 271;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get initial_margin_bps(): number {
+    return this.get_initial_margin_bps();
+  }
+
+  set initial_margin_bps(value: number) {
+    this.set_initial_margin_bps(value);
+  }
+
+  get_maintenance_margin_bps(): number {
+    const offset = 275;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_maintenance_margin_bps(value: number): void {
+    const offset = 275;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get maintenance_margin_bps(): number {
+    return this.get_maintenance_margin_bps();
+  }
+
+  set maintenance_margin_bps(value: number) {
+    this.set_maintenance_margin_bps(value);
+  }
+
+  get_liquidation_fee_bps(): number {
+    const offset = 279;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_liquidation_fee_bps(value: number): void {
+    const offset = 279;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get liquidation_fee_bps(): number {
+    return this.get_liquidation_fee_bps();
+  }
+
+  set liquidation_fee_bps(value: number) {
+    this.set_liquidation_fee_bps(value);
+  }
+
+  get_oracle_exponent(): number {
+    const offset = 283;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_oracle_exponent(value: number): void {
+    const offset = 283;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get oracle_exponent(): number {
+    return this.get_oracle_exponent();
+  }
+
+  set oracle_exponent(value: number) {
+    this.set_oracle_exponent(value);
+  }
+
+  get_max_mark_age_ns(): bigint {
+    const offset = 287;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_max_mark_age_ns(value: bigint): void {
+    const offset = 287;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get max_mark_age_ns(): bigint {
+    return this.get_max_mark_age_ns();
+  }
+
+  set max_mark_age_ns(value: bigint) {
+    this.set_max_mark_age_ns(value);
+  }
+
+  get_taker_fee_ppm(): number {
+    const offset = 295;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_taker_fee_ppm(value: number): void {
+    const offset = 295;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get taker_fee_ppm(): number {
+    return this.get_taker_fee_ppm();
+  }
+
+  set taker_fee_ppm(value: number) {
+    this.set_taker_fee_ppm(value);
+  }
+
+  get_maker_fee_ppm(): number {
+    const offset = 299;
+    return this.view.getInt32(offset, true); /* little-endian */
+  }
+
+  set_maker_fee_ppm(value: number): void {
+    const offset = 299;
+    this.view.setInt32(offset, value, true); /* little-endian */
+  }
+
+  get maker_fee_ppm(): number {
+    return this.get_maker_fee_ppm();
+  }
+
+  set maker_fee_ppm(value: number) {
+    this.set_maker_fee_ppm(value);
+  }
+
+  get_builder_fee_cap_ppm(): number {
+    const offset = 303;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_builder_fee_cap_ppm(value: number): void {
+    const offset = 303;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get builder_fee_cap_ppm(): number {
+    return this.get_builder_fee_cap_ppm();
+  }
+
+  set builder_fee_cap_ppm(value: number) {
+    this.set_builder_fee_cap_ppm(value);
+  }
+
+  get_fee_insurance_share_ppm(): number {
+    const offset = 307;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_fee_insurance_share_ppm(value: number): void {
+    const offset = 307;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get fee_insurance_share_ppm(): number {
+    return this.get_fee_insurance_share_ppm();
+  }
+
+  set fee_insurance_share_ppm(value: number) {
+    this.set_fee_insurance_share_ppm(value);
+  }
+
+  get_liq_insurance_share_ppm(): number {
+    const offset = 311;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_liq_insurance_share_ppm(value: number): void {
+    const offset = 311;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get liq_insurance_share_ppm(): number {
+    return this.get_liq_insurance_share_ppm();
+  }
+
+  set liq_insurance_share_ppm(value: number) {
+    this.set_liq_insurance_share_ppm(value);
+  }
+
+  get_bankrupt_liq_reward_bps(): number {
+    const offset = 315;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_bankrupt_liq_reward_bps(value: number): void {
+    const offset = 315;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get bankrupt_liq_reward_bps(): number {
+    return this.get_bankrupt_liq_reward_bps();
+  }
+
+  set bankrupt_liq_reward_bps(value: number) {
+    this.set_bankrupt_liq_reward_bps(value);
+  }
+
+  get_fee_flags(): number {
+    const offset = 317;
+    return this.view.getUint8(offset);
+  }
+
+  set_fee_flags(value: number): void {
+    const offset = 317;
+    this.view.setUint8(offset, value);
+  }
+
+  get fee_flags(): number {
+    return this.get_fee_flags();
+  }
+
+  set fee_flags(value: number) {
+    this.set_fee_flags(value);
+  }
+
+  get_mark_source(): number {
+    const offset = 318;
+    return this.view.getUint8(offset);
+  }
+
+  set_mark_source(value: number): void {
+    const offset = 318;
+    this.view.setUint8(offset, value);
+  }
+
+  get mark_source(): number {
+    return this.get_mark_source();
+  }
+
+  set mark_source(value: number) {
+    this.set_mark_source(value);
+  }
+
+  get_funding_index_lo(): bigint {
+    const offset = 319;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_index_lo(value: bigint): void {
+    const offset = 319;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_index_lo(): bigint {
+    return this.get_funding_index_lo();
+  }
+
+  set funding_index_lo(value: bigint) {
+    this.set_funding_index_lo(value);
+  }
+
+  get_funding_index_hi(): bigint {
+    const offset = 327;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_index_hi(value: bigint): void {
+    const offset = 327;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_index_hi(): bigint {
+    return this.get_funding_index_hi();
+  }
+
+  set funding_index_hi(value: bigint) {
+    this.set_funding_index_hi(value);
+  }
+
+  get_funding_balance(): bigint {
+    const offset = 335;
+    return this.view.getBigInt64(offset, true); /* little-endian */
+  }
+
+  set_funding_balance(value: bigint): void {
+    const offset = 335;
+    this.view.setBigInt64(offset, value, true); /* little-endian */
+  }
+
+  get funding_balance(): bigint {
+    return this.get_funding_balance();
+  }
+
+  set funding_balance(value: bigint) {
+    this.set_funding_balance(value);
+  }
+
+  get_funding_last_round_ns(): bigint {
+    const offset = 343;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_last_round_ns(value: bigint): void {
+    const offset = 343;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_last_round_ns(): bigint {
+    return this.get_funding_last_round_ns();
+  }
+
+  set funding_last_round_ns(value: bigint) {
+    this.set_funding_last_round_ns(value);
+  }
+
+  get_funding_last_sample_ns(): bigint {
+    const offset = 351;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_last_sample_ns(value: bigint): void {
+    const offset = 351;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_last_sample_ns(): bigint {
+    return this.get_funding_last_sample_ns();
+  }
+
+  set funding_last_sample_ns(value: bigint) {
+    this.set_funding_last_sample_ns(value);
+  }
+
+  get_funding_premium_sum(): bigint {
+    const offset = 359;
+    return this.view.getBigInt64(offset, true); /* little-endian */
+  }
+
+  set_funding_premium_sum(value: bigint): void {
+    const offset = 359;
+    this.view.setBigInt64(offset, value, true); /* little-endian */
+  }
+
+  get funding_premium_sum(): bigint {
+    return this.get_funding_premium_sum();
+  }
+
+  set funding_premium_sum(value: bigint) {
+    this.set_funding_premium_sum(value);
+  }
+
+  get_funding_impact_notional(): bigint {
+    const offset = 367;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_funding_impact_notional(value: bigint): void {
+    const offset = 367;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get funding_impact_notional(): bigint {
+    return this.get_funding_impact_notional();
+  }
+
+  set funding_impact_notional(value: bigint) {
+    this.set_funding_impact_notional(value);
+  }
+
+  get_funding_rate(): bigint {
+    const offset = 375;
+    return this.view.getBigInt64(offset, true); /* little-endian */
+  }
+
+  set_funding_rate(value: bigint): void {
+    const offset = 375;
+    this.view.setBigInt64(offset, value, true); /* little-endian */
+  }
+
+  get funding_rate(): bigint {
+    return this.get_funding_rate();
+  }
+
+  set funding_rate(value: bigint) {
+    this.set_funding_rate(value);
+  }
+
+  get_funding_interest_rate(): number {
+    const offset = 383;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_interest_rate(value: number): void {
+    const offset = 383;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_interest_rate(): number {
+    return this.get_funding_interest_rate();
+  }
+
+  set funding_interest_rate(value: number) {
+    this.set_funding_interest_rate(value);
+  }
+
+  get_funding_clamp_small(): number {
+    const offset = 387;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_clamp_small(value: number): void {
+    const offset = 387;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_clamp_small(): number {
+    return this.get_funding_clamp_small();
+  }
+
+  set funding_clamp_small(value: number) {
+    this.set_funding_clamp_small(value);
+  }
+
+  get_funding_clamp_big(): number {
+    const offset = 391;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_clamp_big(value: number): void {
+    const offset = 391;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_clamp_big(): number {
+    return this.get_funding_clamp_big();
+  }
+
+  set funding_clamp_big(value: number) {
+    this.set_funding_clamp_big(value);
+  }
+
+  get_funding_premium_multiplier(): number {
+    const offset = 395;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_premium_multiplier(value: number): void {
+    const offset = 395;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_premium_multiplier(): number {
+    return this.get_funding_premium_multiplier();
+  }
+
+  set funding_premium_multiplier(value: number) {
+    this.set_funding_premium_multiplier(value);
+  }
+
+  get_funding_sample_cnt(): number {
+    const offset = 399;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_funding_sample_cnt(value: number): void {
+    const offset = 399;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get funding_sample_cnt(): number {
+    return this.get_funding_sample_cnt();
+  }
+
+  set funding_sample_cnt(value: number) {
+    this.set_funding_sample_cnt(value);
+  }
+
+  get_cross_upnl_haircut_bps(): number {
+    const offset = 403;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_cross_upnl_haircut_bps(value: number): void {
+    const offset = 403;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get cross_upnl_haircut_bps(): number {
+    return this.get_cross_upnl_haircut_bps();
+  }
+
+  set cross_upnl_haircut_bps(value: number) {
+    this.set_cross_upnl_haircut_bps(value);
+  }
+
+  get_fee_balance(): bigint {
+    const offset = 407;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_fee_balance(value: bigint): void {
+    const offset = 407;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get fee_balance(): bigint {
+    return this.get_fee_balance();
+  }
+
+  set fee_balance(value: bigint) {
+    this.set_fee_balance(value);
+  }
+
+  get_insurance_balance(): bigint {
+    const offset = 415;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_insurance_balance(value: bigint): void {
+    const offset = 415;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get insurance_balance(): bigint {
+    return this.get_insurance_balance();
+  }
+
+  set insurance_balance(value: bigint) {
+    this.set_insurance_balance(value);
+  }
+
+  get_epoch_if_drawn(): bigint {
+    const offset = 423;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_epoch_if_drawn(value: bigint): void {
+    const offset = 423;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get epoch_if_drawn(): bigint {
+    return this.get_epoch_if_drawn();
+  }
+
+  set epoch_if_drawn(value: bigint) {
+    this.set_epoch_if_drawn(value);
+  }
+
+  get_epoch_soc_ticks(): bigint {
+    const offset = 431;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_epoch_soc_ticks(value: bigint): void {
+    const offset = 431;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get epoch_soc_ticks(): bigint {
+    return this.get_epoch_soc_ticks();
+  }
+
+  set epoch_soc_ticks(value: bigint) {
+    this.set_epoch_soc_ticks(value);
+  }
+
+  get_bad_debt_both(): bigint {
+    const offset = 439;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_bad_debt_both(value: bigint): void {
+    const offset = 439;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get bad_debt_both(): bigint {
+    return this.get_bad_debt_both();
+  }
+
+  set bad_debt_both(value: bigint) {
+    this.set_bad_debt_both(value);
+  }
+
+  get_loss_offset_long_lo(): bigint {
+    const offset = 447;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_loss_offset_long_lo(value: bigint): void {
+    const offset = 447;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get loss_offset_long_lo(): bigint {
+    return this.get_loss_offset_long_lo();
+  }
+
+  set loss_offset_long_lo(value: bigint) {
+    this.set_loss_offset_long_lo(value);
+  }
+
+  get_loss_offset_long_hi(): bigint {
+    const offset = 455;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_loss_offset_long_hi(value: bigint): void {
+    const offset = 455;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get loss_offset_long_hi(): bigint {
+    return this.get_loss_offset_long_hi();
+  }
+
+  set loss_offset_long_hi(value: bigint) {
+    this.set_loss_offset_long_hi(value);
+  }
+
+  get_loss_offset_short_lo(): bigint {
+    const offset = 463;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_loss_offset_short_lo(value: bigint): void {
+    const offset = 463;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get loss_offset_short_lo(): bigint {
+    return this.get_loss_offset_short_lo();
+  }
+
+  set loss_offset_short_lo(value: bigint) {
+    this.set_loss_offset_short_lo(value);
+  }
+
+  get_loss_offset_short_hi(): bigint {
+    const offset = 471;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_loss_offset_short_hi(value: bigint): void {
+    const offset = 471;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get loss_offset_short_hi(): bigint {
+    return this.get_loss_offset_short_hi();
+  }
+
+  set loss_offset_short_hi(value: bigint) {
+    this.set_loss_offset_short_hi(value);
+  }
+
+  get_epoch_id(): number {
+    const offset = 479;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_epoch_id(value: number): void {
+    const offset = 479;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get epoch_id(): number {
+    return this.get_epoch_id();
+  }
+
+  set epoch_id(value: number) {
+    this.set_epoch_id(value);
+  }
+
+  get_pending_maker_fee_ppm(): number {
+    const offset = 483;
+    return this.view.getInt16(offset, true); /* little-endian */
+  }
+
+  set_pending_maker_fee_ppm(value: number): void {
+    const offset = 483;
+    this.view.setInt16(offset, value, true); /* little-endian */
+  }
+
+  get pending_maker_fee_ppm(): number {
+    return this.get_pending_maker_fee_ppm();
+  }
+
+  set pending_maker_fee_ppm(value: number) {
+    this.set_pending_maker_fee_ppm(value);
+  }
+
+  get_reserved5(): number {
+    const offset = 485;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved5(value: number): void {
+    const offset = 485;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved5(): number {
+    return this.get_reserved5();
+  }
+
+  set reserved5(value: number) {
+    this.set_reserved5(value);
+  }
+
+  get_pending_taker_fee_ppm(): number {
+    const offset = 487;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_pending_taker_fee_ppm(value: number): void {
+    const offset = 487;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get pending_taker_fee_ppm(): number {
+    return this.get_pending_taker_fee_ppm();
+  }
+
+  set pending_taker_fee_ppm(value: number) {
+    this.set_pending_taker_fee_ppm(value);
+  }
+
+  get_pending_builder_fee_cap_ppm(): number {
+    const offset = 491;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_pending_builder_fee_cap_ppm(value: number): void {
+    const offset = 491;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get pending_builder_fee_cap_ppm(): number {
+    return this.get_pending_builder_fee_cap_ppm();
+  }
+
+  set pending_builder_fee_cap_ppm(value: number) {
+    this.set_pending_builder_fee_cap_ppm(value);
+  }
+
+  get_pending_activation_ns(): bigint {
+    const offset = 495;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_pending_activation_ns(value: bigint): void {
+    const offset = 495;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get pending_activation_ns(): bigint {
+    return this.get_pending_activation_ns();
+  }
+
+  set pending_activation_ns(value: bigint) {
+    this.set_pending_activation_ns(value);
+  }
+
+  get_platform_fee_balance(): bigint {
+    const offset = 503;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_platform_fee_balance(value: bigint): void {
+    const offset = 503;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get platform_fee_balance(): bigint {
+    return this.get_platform_fee_balance();
+  }
+
+  set platform_fee_balance(value: bigint) {
+    this.set_platform_fee_balance(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MarketV3AccountPayload.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MarketV3AccountPayload, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MarketV3AccountPayload');
+    }
+    return __tnBigIntToNumber(irResult, 'MarketV3AccountPayload::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 511) return { ok: false, code: "tn.buffer_too_small", consumed: 511 };
+    return { ok: true, consumed: 511 };
+  }
+
+  static from_array(buffer: Uint8Array): MarketV3AccountPayload | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MarketV3AccountPayload(buffer);
+  }
+
+}
+
+export class MarketV3AccountPayloadBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(511);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_status_flags(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_exchange_status_flags(value: number): this {
+    this.view.setUint8(1, value);
+    return this;
+  }
+
+  set_risk_flags(value: number): this {
+    this.view.setUint8(2, value);
+    return this;
+  }
+
+  set_socialize_cap_bps(value: number): this {
+    this.view.setUint16(3, value, true);
+    return this;
+  }
+
+  set_if_epoch_budget_bps(value: number): this {
+    this.view.setUint16(5, value, true);
+    return this;
+  }
+
+  set_lot_size(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(7, cast, true);
+    return this;
+  }
+
+  set_tick_size(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(15, cast, true);
+    return this;
+  }
+
+  set_next_order_id(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(23, cast, true);
+    return this;
+  }
+
+  set_price_cap(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(31, cast, true);
+    return this;
+  }
+
+  set_max_position_lots(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(39, cast, true);
+    return this;
+  }
+
+  set_open_interest_lots(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(47, cast, true);
+    return this;
+  }
+
+  set_bad_debt(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(55, cast, true);
+    return this;
+  }
+
+  set_order_entry_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("order_entry_pubkey expects 32 bytes");
+    this.buffer.set(value, 63);
+    return this;
+  }
+
+  set_bids_cbook_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("bids_cbook_pubkey expects 32 bytes");
+    this.buffer.set(value, 95);
+    return this;
+  }
+
+  set_asks_cbook_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("asks_cbook_pubkey expects 32 bytes");
+    this.buffer.set(value, 127);
+    return this;
+  }
+
+  set_quote_vault_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("quote_vault_pubkey expects 32 bytes");
+    this.buffer.set(value, 159);
+    return this;
+  }
+
+  set_market_authority_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("market_authority_pubkey expects 32 bytes");
+    this.buffer.set(value, 191);
+    return this;
+  }
+
+  set_oracle_feed_pubkey(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("oracle_feed_pubkey expects 32 bytes");
+    this.buffer.set(value, 223);
+    return this;
+  }
+
+  set_mark_num(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(255, cast, true);
+    return this;
+  }
+
+  set_mark_den(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(263, cast, true);
+    return this;
+  }
+
+  set_initial_margin_bps(value: number): this {
+    this.view.setUint32(271, value, true);
+    return this;
+  }
+
+  set_maintenance_margin_bps(value: number): this {
+    this.view.setUint32(275, value, true);
+    return this;
+  }
+
+  set_liquidation_fee_bps(value: number): this {
+    this.view.setUint32(279, value, true);
+    return this;
+  }
+
+  set_oracle_exponent(value: number): this {
+    this.view.setInt32(283, value, true);
+    return this;
+  }
+
+  set_max_mark_age_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(287, cast, true);
+    return this;
+  }
+
+  set_taker_fee_ppm(value: number): this {
+    this.view.setUint32(295, value, true);
+    return this;
+  }
+
+  set_maker_fee_ppm(value: number): this {
+    this.view.setInt32(299, value, true);
+    return this;
+  }
+
+  set_builder_fee_cap_ppm(value: number): this {
+    this.view.setUint32(303, value, true);
+    return this;
+  }
+
+  set_fee_insurance_share_ppm(value: number): this {
+    this.view.setUint32(307, value, true);
+    return this;
+  }
+
+  set_liq_insurance_share_ppm(value: number): this {
+    this.view.setUint32(311, value, true);
+    return this;
+  }
+
+  set_bankrupt_liq_reward_bps(value: number): this {
+    this.view.setUint16(315, value, true);
+    return this;
+  }
+
+  set_fee_flags(value: number): this {
+    this.view.setUint8(317, value);
+    return this;
+  }
+
+  set_mark_source(value: number): this {
+    this.view.setUint8(318, value);
+    return this;
+  }
+
+  set_funding_index_lo(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(319, cast, true);
+    return this;
+  }
+
+  set_funding_index_hi(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(327, cast, true);
+    return this;
+  }
+
+  set_funding_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigInt64(335, cast, true);
+    return this;
+  }
+
+  set_funding_last_round_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(343, cast, true);
+    return this;
+  }
+
+  set_funding_last_sample_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(351, cast, true);
+    return this;
+  }
+
+  set_funding_premium_sum(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigInt64(359, cast, true);
+    return this;
+  }
+
+  set_funding_impact_notional(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(367, cast, true);
+    return this;
+  }
+
+  set_funding_rate(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigInt64(375, cast, true);
+    return this;
+  }
+
+  set_funding_interest_rate(value: number): this {
+    this.view.setUint32(383, value, true);
+    return this;
+  }
+
+  set_funding_clamp_small(value: number): this {
+    this.view.setUint32(387, value, true);
+    return this;
+  }
+
+  set_funding_clamp_big(value: number): this {
+    this.view.setUint32(391, value, true);
+    return this;
+  }
+
+  set_funding_premium_multiplier(value: number): this {
+    this.view.setUint32(395, value, true);
+    return this;
+  }
+
+  set_funding_sample_cnt(value: number): this {
+    this.view.setUint32(399, value, true);
+    return this;
+  }
+
+  set_cross_upnl_haircut_bps(value: number): this {
+    this.view.setUint32(403, value, true);
+    return this;
+  }
+
+  set_fee_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(407, cast, true);
+    return this;
+  }
+
+  set_insurance_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(415, cast, true);
+    return this;
+  }
+
+  set_epoch_if_drawn(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(423, cast, true);
+    return this;
+  }
+
+  set_epoch_soc_ticks(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(431, cast, true);
+    return this;
+  }
+
+  set_bad_debt_both(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(439, cast, true);
+    return this;
+  }
+
+  set_loss_offset_long_lo(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(447, cast, true);
+    return this;
+  }
+
+  set_loss_offset_long_hi(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(455, cast, true);
+    return this;
+  }
+
+  set_loss_offset_short_lo(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(463, cast, true);
+    return this;
+  }
+
+  set_loss_offset_short_hi(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(471, cast, true);
+    return this;
+  }
+
+  set_epoch_id(value: number): this {
+    this.view.setUint32(479, value, true);
+    return this;
+  }
+
+  set_pending_maker_fee_ppm(value: number): this {
+    this.view.setInt16(483, value, true);
+    return this;
+  }
+
+  set_reserved5(value: number): this {
+    this.view.setUint16(485, value, true);
+    return this;
+  }
+
+  set_pending_taker_fee_ppm(value: number): this {
+    this.view.setUint32(487, value, true);
+    return this;
+  }
+
+  set_pending_builder_fee_cap_ppm(value: number): this {
+    this.view.setUint32(491, value, true);
+    return this;
+  }
+
+  set_pending_activation_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(495, cast, true);
+    return this;
+  }
+
+  set_platform_fee_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(503, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MarketV3AccountPayload", MarketV3AccountPayload.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MarketV3AccountPayload", MarketV3AccountPayload.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MarketV3AccountPayload {
+    const view = MarketV3AccountPayload.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MarketV3AccountPayload");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MarketV3AccountPayload", (params) => MarketV3AccountPayload.__tnInvokeFootprint(params));
+__tnRegisterValidate("MarketV3AccountPayload", (buffer, params) => MarketV3AccountPayload.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MarketV3AccountPayload", (buffer) => { const result = MarketV3AccountPayload.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR OrderArenaAccount ----- */
 
@@ -25593,1288 +36021,259 @@ __tnRegisterFootprint("OrderPostedEvent", (params) => OrderPostedEvent.__tnInvok
 __tnRegisterValidate("OrderPostedEvent", (buffer, params) => OrderPostedEvent.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("OrderPostedEvent", (buffer) => { const result = OrderPostedEvent.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
-/* ----- TYPE DEFINITION FOR PerpEvent ----- */
+/* ----- TYPE DEFINITION FOR PlatformConfigAccountPayload ----- */
 
-const __tn_ir_PerpEvent = {
-  typeName: "PerpEvent",
-  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 8n } }, right: { op: "align", alignment: 1, node: { op: "switch", tag: "PerpEvent::payload.event_type", cases: [{ value: 1, node: { op: "align", alignment: 1, node: { op: "const", value: 68n } } }, { value: 2, node: { op: "align", alignment: 1, node: { op: "const", value: 104n } } }, { value: 3, node: { op: "align", alignment: 1, node: { op: "const", value: 256n } } }, { value: 4, node: { op: "align", alignment: 1, node: { op: "const", value: 180n } } }, { value: 5, node: { op: "align", alignment: 1, node: { op: "const", value: 112n } } }, { value: 6, node: { op: "align", alignment: 1, node: { op: "const", value: 112n } } }, { value: 7, node: { op: "align", alignment: 1, node: { op: "const", value: 120n } } }, { value: 8, node: { op: "align", alignment: 1, node: { op: "const", value: 168n } } }, { value: 9, node: { op: "align", alignment: 1, node: { op: "const", value: 168n } } }, { value: 10, node: { op: "align", alignment: 1, node: { op: "const", value: 72n } } }, { value: 11, node: { op: "align", alignment: 1, node: { op: "const", value: 104n } } }, { value: 12, node: { op: "align", alignment: 1, node: { op: "const", value: 72n } } }, { value: 13, node: { op: "align", alignment: 1, node: { op: "const", value: 136n } } }, { value: 14, node: { op: "align", alignment: 1, node: { op: "const", value: 72n } } }, { value: 15, node: { op: "align", alignment: 1, node: { op: "const", value: 160n } } }, { value: 16, node: { op: "align", alignment: 1, node: { op: "const", value: 88n } } }, { value: 17, node: { op: "align", alignment: 1, node: { op: "const", value: 152n } } }, { value: 18, node: { op: "align", alignment: 1, node: { op: "const", value: 176n } } }, { value: 19, node: { op: "align", alignment: 1, node: { op: "const", value: 120n } } }, { value: 20, node: { op: "align", alignment: 1, node: { op: "const", value: 56n } } }] } } } }
+const __tn_ir_PlatformConfigAccountPayload = {
+  typeName: "PlatformConfigAccountPayload",
+  root: { op: "const", value: 199n }
 } as const;
 
-export class PerpEvent_payload_Inner {
+export class PlatformConfigAccountPayload {
   private view: DataView;
-  private __tnFieldContext: Record<string, number | bigint> | null = null;
-  private constructor(private buffer: Uint8Array, private descriptor: __TnVariantDescriptor | null, fieldContext?: Record<string, number | bigint>) {
+
+  private constructor(private buffer: Uint8Array) {
     this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    this.__tnFieldContext = fieldContext ?? null;
   }
 
-  static __tnCreate(payload: Uint8Array, descriptor: __TnVariantDescriptor | null, fieldContext?: Record<string, number | bigint>): PerpEvent_payload_Inner {
-    return new PerpEvent_payload_Inner(new Uint8Array(payload), descriptor, fieldContext);
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformConfigAccountPayload {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformConfigAccountPayload.__tnCreateView requires a Uint8Array");
+    return new PlatformConfigAccountPayload(new Uint8Array(buffer));
   }
 
-  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpEvent_payload_Inner {
-    let descriptor: __TnVariantDescriptor | null = null;
-    const tag = opts?.fieldContext?.["event_type"];
-    if (tag !== undefined) {
-      if (__tnTagEquals(tag, 1)) descriptor = { name: "seat_assigned", tag: 1, payloadSize: 68 };
-      if (__tnTagEquals(tag, 2)) descriptor = { name: "order_cancelled", tag: 2, payloadSize: 104 };
-      if (__tnTagEquals(tag, 3)) descriptor = { name: "market_created", tag: 3, payloadSize: 256 };
-      if (__tnTagEquals(tag, 4)) descriptor = { name: "order_filled", tag: 4, payloadSize: 180 };
-      if (__tnTagEquals(tag, 5)) descriptor = { name: "order_posted", tag: 5, payloadSize: 112 };
-      if (__tnTagEquals(tag, 6)) descriptor = { name: "order_entry_removed", tag: 6, payloadSize: 112 };
-      if (__tnTagEquals(tag, 7)) descriptor = { name: "order_modified", tag: 7, payloadSize: 120 };
-      if (__tnTagEquals(tag, 8)) descriptor = { name: "token_deposit", tag: 8, payloadSize: 168 };
-      if (__tnTagEquals(tag, 9)) descriptor = { name: "token_withdraw", tag: 9, payloadSize: 168 };
-      if (__tnTagEquals(tag, 10)) descriptor = { name: "market_status", tag: 10, payloadSize: 72 };
-      if (__tnTagEquals(tag, 11)) descriptor = { name: "exchange_initialized", tag: 11, payloadSize: 104 };
-      if (__tnTagEquals(tag, 12)) descriptor = { name: "exchange_status", tag: 12, payloadSize: 72 };
-      if (__tnTagEquals(tag, 13)) descriptor = { name: "exchange_admin", tag: 13, payloadSize: 136 };
-      if (__tnTagEquals(tag, 14)) descriptor = { name: "market_exchange_status", tag: 14, payloadSize: 72 };
-      if (__tnTagEquals(tag, 15)) descriptor = { name: "liquidation", tag: 15, payloadSize: 160 };
-      if (__tnTagEquals(tag, 16)) descriptor = { name: "funding_round", tag: 16, payloadSize: 88 };
-      if (__tnTagEquals(tag, 17)) descriptor = { name: "margin", tag: 17, payloadSize: 152 };
-      if (__tnTagEquals(tag, 18)) descriptor = { name: "fee", tag: 18, payloadSize: 176 };
-      if (__tnTagEquals(tag, 19)) descriptor = { name: "loss", tag: 19, payloadSize: 120 };
-      if (__tnTagEquals(tag, 20)) descriptor = { name: "insurance", tag: 20, payloadSize: 56 };
-    }
-    return new PerpEvent_payload_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
+  static builder(): PlatformConfigAccountPayloadBuilder {
+    return new PlatformConfigAccountPayloadBuilder();
   }
 
-  bytes(): Uint8Array {
-    return new Uint8Array(this.buffer);
-  }
-
-  variant(): __TnVariantDescriptor | null {
-    return this.descriptor;
-  }
-
-  asSeatAssigned(): SeatAssignedEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 1)) return null;
-    return SeatAssignedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asOrderCancelled(): OrderCancelledEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 2)) return null;
-    return OrderCancelledEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketCreated(): MarketCreatedEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 3)) return null;
-    return MarketCreatedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asOrderFilled(): OrderFilledEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 4)) return null;
-    return OrderFilledEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asOrderPosted(): OrderPostedEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 5)) return null;
-    return OrderPostedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asOrderEntryRemoved(): OrderEntryRemovedEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 6)) return null;
-    return OrderEntryRemovedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asOrderModified(): OrderModifiedEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 7)) return null;
-    return OrderModifiedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asTokenDeposit(): TokenBalanceEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 8)) return null;
-    return TokenBalanceEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asTokenWithdraw(): TokenBalanceEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 9)) return null;
-    return TokenBalanceEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketStatus(): MarketStatusEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 10)) return null;
-    return MarketStatusEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asExchangeInitialized(): ExchangeInitializedEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 11)) return null;
-    return ExchangeInitializedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asExchangeStatus(): ExchangeStatusEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 12)) return null;
-    return ExchangeStatusEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asExchangeAdmin(): ExchangeAdminEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 13)) return null;
-    return ExchangeAdminEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketExchangeStatus(): MarketExchangeStatusEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 14)) return null;
-    return MarketExchangeStatusEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asLiquidation(): LiquidationEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 15)) return null;
-    return LiquidationEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asFundingRound(): FundingRoundEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 16)) return null;
-    return FundingRoundEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMargin(): MarginEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 17)) return null;
-    return MarginEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asFee(): FeeEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18)) return null;
-    return FeeEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asLoss(): LossEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 19)) return null;
-    return LossEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asInsurance(): InsuranceEvent | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 20)) return null;
-    return InsuranceEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-}
-
-export class PerpEvent {
-  private view: DataView;
-  private static readonly __tnFieldOffset_payload = 8;
-  private __tnParams: PerpEvent.Params;
-
-  private constructor(private buffer: Uint8Array, params?: PerpEvent.Params) {
-    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    if (params) {
-      this.__tnParams = params;
-    } else {
-      const derived = PerpEvent.__tnExtractParams(this.view, buffer);
-      if (!derived) {
-        throw new Error("PerpEvent: failed to derive dynamic parameters");
-      }
-      this.__tnParams = derived.params;
-    }
-  }
-
-  static __tnCreateView(buffer: Uint8Array, opts?: { params?: PerpEvent.Params, fieldContext?: Record<string, number | bigint> }): PerpEvent {
-    if (!buffer || buffer.length === undefined) throw new Error("PerpEvent.__tnCreateView requires a Uint8Array");
-    let params = opts?.params ?? null;
-    if (!params) {
-      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-      const derived = PerpEvent.__tnExtractParams(view, buffer);
-      if (!derived) throw new Error("PerpEvent.__tnCreateView: failed to derive params");
-      params = derived.params;
-    }
-    const instance = new PerpEvent(new Uint8Array(buffer), params);
-    return instance;
-  }
-
-  dynamicParams(): PerpEvent.Params {
-    return this.__tnParams;
-  }
-
-  static builder(): PerpEventBuilder {
-    return new PerpEventBuilder();
-  }
-
-  static fromBuilder(builder: PerpEventBuilder): PerpEvent | null {
+  static fromBuilder(builder: PlatformConfigAccountPayloadBuilder): PlatformConfigAccountPayload | null {
     const buffer = builder.build();
-    const params = builder.dynamicParams();
-    return PerpEvent.from_array(buffer, { params });
+    return PlatformConfigAccountPayload.from_array(buffer);
   }
 
-  static readonly payloadVariantDescriptors = Object.freeze([
-    {
-      name: "seat_assigned",
-      tag: 1,
-      payloadSize: 68,
-      payloadType: "PerpEvent::payload::seat_assigned",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(SeatAssignedEvent),
-    },
-    {
-      name: "order_cancelled",
-      tag: 2,
-      payloadSize: 104,
-      payloadType: "PerpEvent::payload::order_cancelled",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderCancelledEvent),
-    },
-    {
-      name: "market_created",
-      tag: 3,
-      payloadSize: 256,
-      payloadType: "PerpEvent::payload::market_created",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketCreatedEvent),
-    },
-    {
-      name: "order_filled",
-      tag: 4,
-      payloadSize: 180,
-      payloadType: "PerpEvent::payload::order_filled",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderFilledEvent),
-    },
-    {
-      name: "order_posted",
-      tag: 5,
-      payloadSize: 112,
-      payloadType: "PerpEvent::payload::order_posted",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderPostedEvent),
-    },
-    {
-      name: "order_entry_removed",
-      tag: 6,
-      payloadSize: 112,
-      payloadType: "PerpEvent::payload::order_entry_removed",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderEntryRemovedEvent),
-    },
-    {
-      name: "order_modified",
-      tag: 7,
-      payloadSize: 120,
-      payloadType: "PerpEvent::payload::order_modified",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderModifiedEvent),
-    },
-    {
-      name: "token_deposit",
-      tag: 8,
-      payloadSize: 168,
-      payloadType: "PerpEvent::payload::token_deposit",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(TokenBalanceEvent),
-    },
-    {
-      name: "token_withdraw",
-      tag: 9,
-      payloadSize: 168,
-      payloadType: "PerpEvent::payload::token_withdraw",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(TokenBalanceEvent),
-    },
-    {
-      name: "market_status",
-      tag: 10,
-      payloadSize: 72,
-      payloadType: "PerpEvent::payload::market_status",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketStatusEvent),
-    },
-    {
-      name: "exchange_initialized",
-      tag: 11,
-      payloadSize: 104,
-      payloadType: "PerpEvent::payload::exchange_initialized",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeInitializedEvent),
-    },
-    {
-      name: "exchange_status",
-      tag: 12,
-      payloadSize: 72,
-      payloadType: "PerpEvent::payload::exchange_status",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeStatusEvent),
-    },
-    {
-      name: "exchange_admin",
-      tag: 13,
-      payloadSize: 136,
-      payloadType: "PerpEvent::payload::exchange_admin",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeAdminEvent),
-    },
-    {
-      name: "market_exchange_status",
-      tag: 14,
-      payloadSize: 72,
-      payloadType: "PerpEvent::payload::market_exchange_status",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketExchangeStatusEvent),
-    },
-    {
-      name: "liquidation",
-      tag: 15,
-      payloadSize: 160,
-      payloadType: "PerpEvent::payload::liquidation",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(LiquidationEvent),
-    },
-    {
-      name: "funding_round",
-      tag: 16,
-      payloadSize: 88,
-      payloadType: "PerpEvent::payload::funding_round",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(FundingRoundEvent),
-    },
-    {
-      name: "margin",
-      tag: 17,
-      payloadSize: 152,
-      payloadType: "PerpEvent::payload::margin",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginEvent),
-    },
-    {
-      name: "fee",
-      tag: 18,
-      payloadSize: 176,
-      payloadType: "PerpEvent::payload::fee",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(FeeEvent),
-    },
-    {
-      name: "loss",
-      tag: 19,
-      payloadSize: 120,
-      payloadType: "PerpEvent::payload::loss",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(LossEvent),
-    },
-    {
-      name: "insurance",
-      tag: 20,
-      payloadSize: 56,
-      payloadType: "PerpEvent::payload::insurance",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(InsuranceEvent),
-    },
-  ] as const);
-
-  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: PerpEvent.Params; derived: Record<string, bigint> | null } | null {
-    if (buffer.length < 8) {
-      return null;
-    }
-    const __tnParam_payload_event_type = __tnToBigInt(view.getBigUint64(0, true));
-    const __tnExtractedParams = PerpEvent.Params.fromValues({
-      payload_event_type: __tnParam_payload_event_type,
-    });
-    return { params: __tnExtractedParams, derived: null };
-  }
-
-  get_event_type(): bigint {
-    const offset = 0;
-    return this.view.getBigUint64(offset, true); /* little-endian */
-  }
-
-  set_event_type(value: bigint): void {
-    const offset = 0;
-    this.view.setBigUint64(offset, value, true); /* little-endian */
-  }
-
-  get event_type(): bigint {
-    return this.get_event_type();
-  }
-
-  set event_type(value: bigint) {
-    this.set_event_type(value);
-  }
-
-  payloadVariant(): typeof PerpEvent.payloadVariantDescriptors[number] | null {
-    const tag: number | bigint | null = this.get_event_type();
-    return PerpEvent.payloadVariantDescriptors.find((variant) => __tnTagEquals(tag, variant.tag)) ?? null;
-  }
-
-  payload(): PerpEvent_payload_Inner {
-    const descriptor = this.payloadVariant();
-    if (!descriptor) throw new Error("PerpEvent: unknown payload variant");
-    const offset = PerpEvent.__tnFieldOffset_payload;
-    const remaining = this.buffer.length - offset;
-    const payloadLength = descriptor.payloadSize ?? remaining;
-    if (payloadLength < 0 || offset + payloadLength > this.buffer.length) throw new Error("PerpEvent: payload exceeds buffer bounds");
-    const slice = this.buffer.subarray(offset, offset + payloadLength);
-    return PerpEvent_payload_Inner.__tnCreate(slice, descriptor, undefined);
-  }
-  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
-    return __tnEvalFootprint(__tn_ir_PerpEvent.root, { params: __tnParams });
-  }
-
-  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
-    return __tnValidateIrTree(__tn_ir_PerpEvent, buffer, __tnParams);
-  }
-
-  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
-    return this.__tnFootprintInternal(__tnParams);
-  }
-
-  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
-    return this.__tnValidateInternal(buffer, __tnParams);
-  }
-
-  static footprintIr(payload_event_type: number | bigint): bigint {
-    const params = PerpEvent.Params.fromValues({
-      payload_event_type: payload_event_type,
-    });
-    return this.footprintIrFromParams(params);
-  }
-
-  private static __tnPackParams(params: PerpEvent.Params): Record<string, bigint> {
-    const record: Record<string, bigint> = Object.create(null);
-    record["payload.event_type"] = params.payload_event_type;
-    record["PerpEvent::payload.event_type"] = params.payload_event_type;
-    return record;
-  }
-
-  static footprintIrFromParams(params: PerpEvent.Params): bigint {
-    const __tnParams = this.__tnPackParams(params);
-    return this.__tnFootprintInternal(__tnParams);
-  }
-
-  static footprintFromParams(params: PerpEvent.Params): number {
-    const irResult = this.footprintIrFromParams(params);
-    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
-    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PerpEvent');
-    return __tnBigIntToNumber(irResult, 'PerpEvent::footprintFromParams');
-  }
-
-  static footprintFromValues(input: { payload_event_type: number | bigint }): number {
-    const params = PerpEvent.params(input);
-    return this.footprintFromParams(params);
-  }
-
-  static footprint(params: PerpEvent.Params): number {
-    return this.footprintFromParams(params);
-  }
-
-  static validate(buffer: Uint8Array, opts?: { params?: PerpEvent.Params }): { ok: boolean; code?: string; consumed?: number; params?: PerpEvent.Params } {
-    if (!buffer || buffer.length === undefined) {
-      return { ok: false, code: "tn.invalid_buffer" };
-    }
-    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    let params = opts?.params ?? null;
-    if (!params) {
-      const extracted = this.__tnExtractParams(view, buffer);
-      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
-      params = extracted.params;
-    }
-    const __tnParamsRec = this.__tnPackParams(params);
-    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
-    if (!irResult.ok) {
-      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PerpEvent::validate') : undefined, params };
-    }
-    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PerpEvent::validate') : undefined;
-    if (this.__tnWalkTags(buffer) === null) return { ok: false, code: "tn.invalid_tag" };
-    return { ok: true, consumed, params };
-  }
-
-  /** Walks the value's bytes, checking every enum tag; its size, or null. */
-  private static __tnWalkTags(buffer: Uint8Array, ctx: Record<string, number | bigint> = {}): number | null {
-    void ctx;
-    return ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s1 = c;
-if (c + 8 > b.length) return null; const x2 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-let t3: number | null = null;
-switch ((x2) as bigint | null) {
-  case 1n: t3 = 68; break;
-  case 2n: t3 = 104; break;
-  case 3n: t3 = 256; break;
-  case 4n: t3 = 180; break;
-  case 5n: t3 = 112; break;
-  case 6n: t3 = 112; break;
-  case 7n: t3 = 120; break;
-  case 8n: t3 = 168; break;
-  case 9n: t3 = 168; break;
-  case 10n: t3 = 72; break;
-  case 11n: t3 = 104; break;
-  case 12n: t3 = 72; break;
-  case 13n: t3 = 136; break;
-  case 14n: t3 = 72; break;
-  case 15n: t3 = 160; break;
-  case 16n: t3 = 88; break;
-  case 17n: t3 = 152; break;
-  case 18n: t3 = 176; break;
-  case 19n: t3 = 120; break;
-  case 20n: t3 = 56; break;
-  default: return null;
-}
-if (t3 === null || c + t3 > b.length) return null; c += t3;
-void s1;
-return c; })(buffer);
-  }
-
-  static from_array(buffer: Uint8Array, opts?: { params?: PerpEvent.Params }): PerpEvent | null {
-    if (!buffer || buffer.length === undefined) {
-      return null;
-    }
-    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    let params = opts?.params ?? null;
-    if (!params) {
-      const derived = this.__tnExtractParams(view, buffer);
-      if (!derived) return null;
-      params = derived.params;
-    }
-    const validation = this.validate(buffer, { params });
-    if (!validation.ok) {
-      return null;
-    }
-    const cached = validation.params ?? params;
-    const state = new PerpEvent(buffer, cached);
-    return state;
-  }
-
-
-}
-
-export namespace PerpEvent {
-  export type Params = {
-    /** ABI path: payload.event_type */
-    readonly payload_event_type: bigint;
-  };
-
-  export const ParamKeys = Object.freeze({
-    payload_event_type: "payload.event_type",
-  } as const);
-
-  export const Params = {
-    fromValues(input: { payload_event_type: number | bigint }): Params {
-      return {
-        payload_event_type: __tnToBigInt(input.payload_event_type),
-      };
-    },
-    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
-      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
-        return (source as { dynamicParams(): Params }).dynamicParams();
-      }
-      if ((source as { params?: Params }).params) {
-        return (source as { params: Params }).params;
-      }
-      return source as Params;
-    }
-  };
-
-  export function params(input: { payload_event_type: number | bigint }): Params {
-    return Params.fromValues(input);
-  }
-}
-
-export class PerpEventBuilder {
-  private __tnPrefixBuffer: Uint8Array;
-  private __tnPrefixView: DataView;
-  private __tnField_event_type: bigint | null = null;
-  private __tnPayload_payload: { descriptor: typeof PerpEvent.payloadVariantDescriptors[number]; bytes: Uint8Array } | null = null;
-  private __tnCachedParams: PerpEvent.Params | null = null;
-  private __tnLastBuffer: Uint8Array | null = null;
-  private __tnLastParams: PerpEvent.Params | null = null;
-  private __tnVariantSelector_payload?: __TnVariantSelectorResult<PerpEventBuilder>;
-
-  constructor() {
-    this.__tnPrefixBuffer = new Uint8Array(8);
-    this.__tnPrefixView = new DataView(this.__tnPrefixBuffer.buffer, this.__tnPrefixBuffer.byteOffset, this.__tnPrefixBuffer.byteLength);
-  }
-
-  private __tnInvalidate(): void {
-    this.__tnCachedParams = null;
-    this.__tnLastBuffer = null;
-    this.__tnLastParams = null;
-  }
-
-  private __tnAssign_event_type(value: number | bigint): void {
-    this.__tnField_event_type = __tnToBigInt(value);
-    this.__tnInvalidate();
-  }
-
-  set_event_type(value: number | bigint): this {
-    this.__tnAssign_event_type(value);
-    return this;
-  }
-
-  payload(): __TnVariantSelectorResult<PerpEventBuilder> {
-    if (!this.__tnVariantSelector_payload) {
-      this.__tnVariantSelector_payload = __tnCreateVariantSelector(this, PerpEvent.payloadVariantDescriptors, (descriptor, payload) => {
-        this.__tnPayload_payload = { descriptor, bytes: new Uint8Array(payload) };
-        this.__tnAssign_event_type(descriptor.tag);
-      });
-    }
-    return this.__tnVariantSelector_payload!;
-  }
-
-  build(): Uint8Array {
-    const params = this.__tnComputeParams();
-    if (this.__tnField_event_type === null) throw new Error("PerpEventBuilder: field 'event_type' must be set before build");
-    if (!this.__tnPayload_payload) throw new Error("PerpEventBuilder: payload variant not selected");
-    const payloadLength = this.__tnPayload_payload.bytes.length;
-    const requiredSize = 8 + payloadLength;
-    const footprintSize = PerpEvent.footprintFromParams(params);
-    const size = Math.max(requiredSize, footprintSize);
-    const buffer = new Uint8Array(size);
-    this.__tnWriteInto(buffer);
-    this.__tnValidateOrThrow(buffer, params);
-    return buffer;
-  }
-
-  buildInto(target: Uint8Array, offset = 0): Uint8Array {
-    const params = this.__tnComputeParams();
-    if (this.__tnField_event_type === null) throw new Error("PerpEventBuilder: field 'event_type' must be set before build");
-    if (!this.__tnPayload_payload) throw new Error("PerpEventBuilder: payload variant not selected");
-    const payloadLength = this.__tnPayload_payload.bytes.length;
-    const requiredSize = 8 + payloadLength;
-    const footprintSize = PerpEvent.footprintFromParams(params);
-    const size = Math.max(requiredSize, footprintSize);
-    if (target.length - offset < size) throw new Error("PerpEventBuilder: target buffer too small");
-    const slice = target.subarray(offset, offset + size);
-    this.__tnWriteInto(slice);
-    this.__tnValidateOrThrow(slice, params);
-    return target;
-  }
-
-  finish(): PerpEvent {
-    const buffer = this.build();
-    const params = this.__tnLastParams ?? this.__tnComputeParams();
-    const view = PerpEvent.from_array(buffer, { params });
-    if (!view) throw new Error("PerpEventBuilder: failed to finalize view");
-    return view;
-  }
-
-  finishView(): PerpEvent {
-    return this.finish();
-  }
-
-  dynamicParams(): PerpEvent.Params {
-    return this.__tnComputeParams();
-  }
-
-  private __tnComputeParams(): PerpEvent.Params {
-    if (this.__tnCachedParams) return this.__tnCachedParams;
-    const params = PerpEvent.Params.fromValues({
-      payload_event_type: (() => { if (this.__tnField_event_type === null) throw new Error("PerpEventBuilder: missing enum tag"); return __tnToBigInt(this.__tnField_event_type); })(),
-    });
-    this.__tnCachedParams = params;
-    return params;
-  }
-
-  private __tnWriteInto(target: Uint8Array): void {
-    if (this.__tnField_event_type === null) throw new Error("PerpEventBuilder: field 'event_type' must be set before build");
-    if (!this.__tnPayload_payload) throw new Error("PerpEventBuilder: payload variant not selected");
-    const view = new DataView(target.buffer, target.byteOffset, target.byteLength);
-    target.set(this.__tnPrefixBuffer, 0);
-    view.setBigUint64(0, __tnToBigInt(this.__tnField_event_type), true);
-    target.set(this.__tnPayload_payload.bytes, 8);
-  }
-
-  private __tnValidateOrThrow(buffer: Uint8Array, params: PerpEvent.Params): void {
-    const result = PerpEvent.validate(buffer, { params });
-    if (!result.ok) {
-      throw new Error(`${ PerpEvent }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
-    }
-    this.__tnLastParams = result.params ?? params;
-    this.__tnLastBuffer = buffer;
-  }
-}
-
-__tnRegisterFootprint("PerpEvent", (params) => PerpEvent.__tnInvokeFootprint(params));
-__tnRegisterValidate("PerpEvent", (buffer, params) => PerpEvent.__tnInvokeValidate(buffer, params));
-__tnRegisterDynamicValidate("PerpEvent", (buffer) => { const result = PerpEvent.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
-
-/* ----- TYPE DEFINITION FOR PerpInstruction ----- */
-
-const __tn_ir_PerpInstruction = {
-  typeName: "PerpInstruction",
-  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "field", param: "payload.payload_size" } } } }
-} as const;
-
-export class PerpInstruction_payload_Inner {
-  private view: DataView;
-  private __tnFieldContext: Record<string, number | bigint> | null = null;
-  private constructor(private buffer: Uint8Array, private descriptor: __TnVariantDescriptor | null, fieldContext?: Record<string, number | bigint>) {
-    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    this.__tnFieldContext = fieldContext ?? null;
-  }
-
-  static __tnCreate(payload: Uint8Array, descriptor: __TnVariantDescriptor | null, fieldContext?: Record<string, number | bigint>): PerpInstruction_payload_Inner {
-    return new PerpInstruction_payload_Inner(new Uint8Array(payload), descriptor, fieldContext);
-  }
-
-  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpInstruction_payload_Inner {
-    let descriptor: __TnVariantDescriptor | null = null;
-    const tag = opts?.fieldContext?.["discriminant"];
-    if (tag !== undefined) {
-      if (__tnTagEquals(tag, 0)) descriptor = { name: "market_record", tag: 0, payloadSize: 31 };
-      if (__tnTagEquals(tag, 1)) descriptor = { name: "seat_create", tag: 1, payloadSize: 7 };
-      if (__tnTagEquals(tag, 2)) descriptor = { name: "token_deposit", tag: 2, payloadSize: 23 };
-      if (__tnTagEquals(tag, 3)) descriptor = { name: "token_withdraw", tag: 3, payloadSize: 23 };
-      if (__tnTagEquals(tag, 4)) descriptor = { name: "create_order_entry", tag: 4, payloadSize: null };
-      if (__tnTagEquals(tag, 5)) descriptor = { name: "modify_order_entry", tag: 5, payloadSize: null };
-      if (__tnTagEquals(tag, 8)) descriptor = { name: "market_set_status", tag: 8, payloadSize: 7 };
-      if (__tnTagEquals(tag, 9)) descriptor = { name: "market_create", tag: 9, payloadSize: null };
-      if (__tnTagEquals(tag, 11)) descriptor = { name: "exchange_initialize", tag: 11, payloadSize: null };
-      if (__tnTagEquals(tag, 12)) descriptor = { name: "exchange_set_status", tag: 12, payloadSize: 7 };
-      if (__tnTagEquals(tag, 13)) descriptor = { name: "exchange_set_admin", tag: 13, payloadSize: 7 };
-      if (__tnTagEquals(tag, 14)) descriptor = { name: "exchange_recover_admin", tag: 14, payloadSize: 15 };
-      if (__tnTagEquals(tag, 15)) descriptor = { name: "market_set_exchange_status", tag: 15, payloadSize: 7 };
-      if (__tnTagEquals(tag, 16)) descriptor = { name: "liquidate", tag: 16, payloadSize: 7 };
-      if (__tnTagEquals(tag, 17)) descriptor = { name: "market_set_oracle", tag: 17, payloadSize: 39 };
-      if (__tnTagEquals(tag, 18)) descriptor = { name: "funding_update", tag: 18, payloadSize: 7 };
-      if (__tnTagEquals(tag, 19)) descriptor = { name: "market_set_funding", tag: 19, payloadSize: 31 };
-      if (__tnTagEquals(tag, 20)) descriptor = { name: "settle_funding", tag: 20, payloadSize: 7 };
-      if (__tnTagEquals(tag, 21)) descriptor = { name: "margin_account_create", tag: 21, payloadSize: null };
-      if (__tnTagEquals(tag, 22)) descriptor = { name: "margin_record", tag: 22, payloadSize: null };
-      if (__tnTagEquals(tag, 23)) descriptor = { name: "margin_link", tag: 23, payloadSize: 7 };
-      if (__tnTagEquals(tag, 24)) descriptor = { name: "margin_unlink", tag: 24, payloadSize: 7 };
-      if (__tnTagEquals(tag, 25)) descriptor = { name: "margin_transfer", tag: 25, payloadSize: 15 };
-      if (__tnTagEquals(tag, 26)) descriptor = { name: "market_set_vault", tag: 26, payloadSize: 7 };
-      if (__tnTagEquals(tag, 27)) descriptor = { name: "market_set_cross", tag: 27, payloadSize: 7 };
-      if (__tnTagEquals(tag, 28)) descriptor = { name: "market_set_fees", tag: 28, payloadSize: 23 };
-      if (__tnTagEquals(tag, 29)) descriptor = { name: "fee_claim", tag: 29, payloadSize: 15 };
-      if (__tnTagEquals(tag, 30)) descriptor = { name: "insurance_deposit", tag: 30, payloadSize: 15 };
-      if (__tnTagEquals(tag, 31)) descriptor = { name: "seat_set_fee_receiver", tag: 31, payloadSize: 7 };
-      if (__tnTagEquals(tag, 32)) descriptor = { name: "seat_set_builder_approval", tag: 32, payloadSize: 7 };
-      if (__tnTagEquals(tag, 33)) descriptor = { name: "resolve_bad_debt", tag: 33, payloadSize: 7 };
-      if (__tnTagEquals(tag, 34)) descriptor = { name: "market_set_risk_params", tag: 34, payloadSize: 7 };
-    }
-    return new PerpInstruction_payload_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
-  }
-
-  bytes(): Uint8Array {
-    return new Uint8Array(this.buffer);
-  }
-
-  variant(): __TnVariantDescriptor | null {
-    return this.descriptor;
-  }
-
-  asMarketRecord(): MarketRecordInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 0)) return null;
-    return MarketRecordInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asSeatCreate(): SeatCreateInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 1)) return null;
-    return SeatCreateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asTokenDeposit(): TokenTransferInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 2)) return null;
-    return TokenTransferInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asTokenWithdraw(): TokenTransferInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 3)) return null;
-    return TokenTransferInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asCreateOrderEntry(): CreateOrderEntryInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 4)) return null;
-    return CreateOrderEntryInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asModifyOrderEntry(): ModifyOrderEntryInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 5)) return null;
-    return ModifyOrderEntryInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketSetStatus(): MarketSetStatusInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 8)) return null;
-    return MarketSetStatusInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketCreate(): MarketCreateInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 9)) return null;
-    return MarketCreateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asExchangeInitialize(): ExchangeInitializeInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 11)) return null;
-    return ExchangeInitializeInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asExchangeSetStatus(): ExchangeSetStatusInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 12)) return null;
-    return ExchangeSetStatusInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asExchangeSetAdmin(): ExchangeSetAdminInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 13)) return null;
-    return ExchangeSetAdminInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asExchangeRecoverAdmin(): ExchangeRecoverAdminInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 14)) return null;
-    return ExchangeRecoverAdminInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketSetExchangeStatus(): MarketSetExchangeStatusInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 15)) return null;
-    return MarketSetExchangeStatusInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asLiquidate(): LiquidateInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 16)) return null;
-    return LiquidateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketSetOracle(): MarketSetOracleInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 17)) return null;
-    return MarketSetOracleInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asFundingUpdate(): FundingUpdateInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18)) return null;
-    return FundingUpdateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketSetFunding(): MarketSetFundingInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 19)) return null;
-    return MarketSetFundingInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asSettleFunding(): SettleFundingInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 20)) return null;
-    return SettleFundingInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarginAccountCreate(): MarginAccountCreateInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 21)) return null;
-    return MarginAccountCreateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarginRecord(): MarginRecordInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 22)) return null;
-    return MarginRecordInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarginLink(): MarginLinkInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 23)) return null;
-    return MarginLinkInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarginUnlink(): MarginLinkInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 24)) return null;
-    return MarginLinkInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarginTransfer(): MarginTransferInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 25)) return null;
-    return MarginTransferInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketSetVault(): MarketSetVaultInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 26)) return null;
-    return MarketSetVaultInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketSetCross(): MarketSetCrossInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 27)) return null;
-    return MarketSetCrossInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketSetFees(): MarketSetFeesInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28)) return null;
-    return MarketSetFeesInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asFeeClaim(): FeeClaimInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 29)) return null;
-    return FeeClaimInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asInsuranceDeposit(): InsuranceDepositInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 30)) return null;
-    return InsuranceDepositInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asSeatSetFeeReceiver(): SeatSetFeeReceiverInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 31)) return null;
-    return SeatSetFeeReceiverInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asSeatSetBuilderApproval(): SeatSetBuilderApprovalInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 32)) return null;
-    return SeatSetBuilderApprovalInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asResolveBadDebt(): ResolveBadDebtInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 33)) return null;
-    return ResolveBadDebtInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-  asMarketSetRiskParams(): MarketSetRiskParamsInstruction | null {
-    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 34)) return null;
-    return MarketSetRiskParamsInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
-  }
-
-}
-
-export class PerpInstruction {
-  private view: DataView;
-  private static readonly __tnFieldOffset_payload = 1;
-  private __tnParams: PerpInstruction.Params;
-
-  private constructor(private buffer: Uint8Array, params?: PerpInstruction.Params) {
-    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    if (params) {
-      this.__tnParams = params;
-    } else {
-      const derived = PerpInstruction.__tnExtractParams(this.view, buffer);
-      if (!derived) {
-        throw new Error("PerpInstruction: failed to derive dynamic parameters");
-      }
-      this.__tnParams = derived.params;
-    }
-  }
-
-  static __tnCreateView(buffer: Uint8Array, opts?: { params?: PerpInstruction.Params, fieldContext?: Record<string, number | bigint> }): PerpInstruction {
-    if (!buffer || buffer.length === undefined) throw new Error("PerpInstruction.__tnCreateView requires a Uint8Array");
-    let params = opts?.params ?? null;
-    if (!params) {
-      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-      const derived = PerpInstruction.__tnExtractParams(view, buffer);
-      if (!derived) throw new Error("PerpInstruction.__tnCreateView: failed to derive params");
-      params = derived.params;
-    }
-    const instance = new PerpInstruction(new Uint8Array(buffer), params);
-    return instance;
-  }
-
-  dynamicParams(): PerpInstruction.Params {
-    return this.__tnParams;
-  }
-
-  static builder(): PerpInstructionBuilder {
-    return new PerpInstructionBuilder();
-  }
-
-  static fromBuilder(builder: PerpInstructionBuilder): PerpInstruction | null {
-    const buffer = builder.build();
-    const params = builder.dynamicParams();
-    return PerpInstruction.from_array(buffer, { params });
-  }
-
-  static readonly payloadVariantDescriptors = Object.freeze([
-    {
-      name: "market_record",
-      tag: 0,
-      payloadSize: 31,
-      payloadType: "PerpInstruction::payload::market_record",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketRecordInstruction),
-    },
-    {
-      name: "seat_create",
-      tag: 1,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::seat_create",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(SeatCreateInstruction),
-    },
-    {
-      name: "token_deposit",
-      tag: 2,
-      payloadSize: 23,
-      payloadType: "PerpInstruction::payload::token_deposit",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(TokenTransferInstruction),
-    },
-    {
-      name: "token_withdraw",
-      tag: 3,
-      payloadSize: 23,
-      payloadType: "PerpInstruction::payload::token_withdraw",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(TokenTransferInstruction),
-    },
-    {
-      name: "create_order_entry",
-      tag: 4,
-      payloadSize: null,
-      payloadType: "PerpInstruction::payload::create_order_entry",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(CreateOrderEntryInstruction),
-    },
-    {
-      name: "modify_order_entry",
-      tag: 5,
-      payloadSize: null,
-      payloadType: "PerpInstruction::payload::modify_order_entry",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ModifyOrderEntryInstruction),
-    },
-    {
-      name: "market_set_status",
-      tag: 8,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::market_set_status",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetStatusInstruction),
-    },
-    {
-      name: "market_create",
-      tag: 9,
-      payloadSize: null,
-      payloadType: "PerpInstruction::payload::market_create",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketCreateInstruction),
-    },
-    {
-      name: "exchange_initialize",
-      tag: 11,
-      payloadSize: null,
-      payloadType: "PerpInstruction::payload::exchange_initialize",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeInitializeInstruction),
-    },
-    {
-      name: "exchange_set_status",
-      tag: 12,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::exchange_set_status",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeSetStatusInstruction),
-    },
-    {
-      name: "exchange_set_admin",
-      tag: 13,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::exchange_set_admin",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeSetAdminInstruction),
-    },
-    {
-      name: "exchange_recover_admin",
-      tag: 14,
-      payloadSize: 15,
-      payloadType: "PerpInstruction::payload::exchange_recover_admin",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeRecoverAdminInstruction),
-    },
-    {
-      name: "market_set_exchange_status",
-      tag: 15,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::market_set_exchange_status",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetExchangeStatusInstruction),
-    },
-    {
-      name: "liquidate",
-      tag: 16,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::liquidate",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(LiquidateInstruction),
-    },
-    {
-      name: "market_set_oracle",
-      tag: 17,
-      payloadSize: 39,
-      payloadType: "PerpInstruction::payload::market_set_oracle",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetOracleInstruction),
-    },
-    {
-      name: "funding_update",
-      tag: 18,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::funding_update",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(FundingUpdateInstruction),
-    },
-    {
-      name: "market_set_funding",
-      tag: 19,
-      payloadSize: 31,
-      payloadType: "PerpInstruction::payload::market_set_funding",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetFundingInstruction),
-    },
-    {
-      name: "settle_funding",
-      tag: 20,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::settle_funding",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(SettleFundingInstruction),
-    },
-    {
-      name: "margin_account_create",
-      tag: 21,
-      payloadSize: null,
-      payloadType: "PerpInstruction::payload::margin_account_create",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginAccountCreateInstruction),
-    },
-    {
-      name: "margin_record",
-      tag: 22,
-      payloadSize: null,
-      payloadType: "PerpInstruction::payload::margin_record",
-      createPayloadBuilder: () => null,
-    },
-    {
-      name: "margin_link",
-      tag: 23,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::margin_link",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginLinkInstruction),
-    },
-    {
-      name: "margin_unlink",
-      tag: 24,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::margin_unlink",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginLinkInstruction),
-    },
-    {
-      name: "margin_transfer",
-      tag: 25,
-      payloadSize: 15,
-      payloadType: "PerpInstruction::payload::margin_transfer",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginTransferInstruction),
-    },
-    {
-      name: "market_set_vault",
-      tag: 26,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::market_set_vault",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetVaultInstruction),
-    },
-    {
-      name: "market_set_cross",
-      tag: 27,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::market_set_cross",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetCrossInstruction),
-    },
-    {
-      name: "market_set_fees",
-      tag: 28,
-      payloadSize: 23,
-      payloadType: "PerpInstruction::payload::market_set_fees",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetFeesInstruction),
-    },
-    {
-      name: "fee_claim",
-      tag: 29,
-      payloadSize: 15,
-      payloadType: "PerpInstruction::payload::fee_claim",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(FeeClaimInstruction),
-    },
-    {
-      name: "insurance_deposit",
-      tag: 30,
-      payloadSize: 15,
-      payloadType: "PerpInstruction::payload::insurance_deposit",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(InsuranceDepositInstruction),
-    },
-    {
-      name: "seat_set_fee_receiver",
-      tag: 31,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::seat_set_fee_receiver",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(SeatSetFeeReceiverInstruction),
-    },
-    {
-      name: "seat_set_builder_approval",
-      tag: 32,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::seat_set_builder_approval",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(SeatSetBuilderApprovalInstruction),
-    },
-    {
-      name: "resolve_bad_debt",
-      tag: 33,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::resolve_bad_debt",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(ResolveBadDebtInstruction),
-    },
-    {
-      name: "market_set_risk_params",
-      tag: 34,
-      payloadSize: 7,
-      payloadType: "PerpInstruction::payload::market_set_risk_params",
-      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetRiskParamsInstruction),
-    },
-  ] as const);
-
-  static __tnComputeSequentialLayout(view: DataView, buffer: Uint8Array): { params: Record<string, bigint> | null; offsets: Record<string, number> | null; derived: Record<string, bigint> | null } | null {
-    const __tnLength = buffer.length;
-    let __tnParamSeq_payload_payload_size: bigint | null = null;
-    let __tnFieldValue_discriminant: number | null = null;
-    let __tnCursorMutable = 0;
-    if (__tnCursorMutable + 1 > __tnLength) return null;
-    const __tnRead_discriminant = view.getUint8(__tnCursorMutable);
-    __tnFieldValue_discriminant = __tnRead_discriminant;
-    __tnCursorMutable += 1;
-    const __tnEnumTagValue_payload = __tnFieldValue_discriminant;
-    if (__tnEnumTagValue_payload === null) return null;
-    let __tnEnumSize_payload = 0;
-    switch (__tnToBigInt(__tnEnumTagValue_payload)) {
-      case 0n: break;
-      case 1n: break;
-      case 2n: break;
-      case 3n: break;
-      case 4n: break;
-      case 5n: break;
-      case 8n: break;
-      case 9n: break;
-      case 11n: break;
-      case 12n: break;
-      case 13n: break;
-      case 14n: break;
-      case 15n: break;
-      case 16n: break;
-      case 17n: break;
-      case 18n: break;
-      case 19n: break;
-      case 20n: break;
-      case 21n: break;
-      case 22n: break;
-      case 23n: break;
-      case 24n: break;
-      case 25n: break;
-      case 26n: break;
-      case 27n: break;
-      case 28n: break;
-      case 29n: break;
-      case 30n: break;
-      case 31n: break;
-      case 32n: break;
-      case 33n: break;
-      case 34n: break;
-      default: return null;
-    }
-    if (__tnCursorMutable > __tnLength) return null;
-    __tnEnumSize_payload = __tnLength - __tnCursorMutable;
-    __tnCursorMutable = __tnLength;
-    __tnParamSeq_payload_payload_size = __tnToBigInt(__tnEnumSize_payload);
-    const params: Record<string, bigint> = Object.create(null);
-    if (__tnParamSeq_payload_payload_size === null) return null;
-    params["payload_payload_size"] = __tnParamSeq_payload_payload_size as bigint;
-    return { params, offsets: null, derived: null };
-  }
-
-  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: PerpInstruction.Params; derived: Record<string, bigint> | null } | null {
-    if (buffer.length < 1) {
-      return null;
-    }
-    const __tnParam_payload_discriminant = __tnToBigInt(view.getUint8(0));
-    const __tnLayout = PerpInstruction.__tnComputeSequentialLayout(view, buffer);
-    if (!__tnLayout || !__tnLayout.params) return null;
-    const __tnSeqParams = __tnLayout.params;
-    const __tnParamSeq_payload_payload_size = __tnSeqParams["payload_payload_size"];
-    if (__tnParamSeq_payload_payload_size === undefined) return null;
-    const __tnExtractedParams = PerpInstruction.Params.fromValues({
-      payload_discriminant: __tnParam_payload_discriminant,
-      payload_payload_size: __tnParamSeq_payload_payload_size as bigint,
-    });
-    return { params: __tnExtractedParams, derived: null };
-  }
-
-  get_discriminant(): number {
+  get_flags(): number {
     const offset = 0;
     return this.view.getUint8(offset);
   }
 
-  set_discriminant(value: number): void {
+  set_flags(value: number): void {
     const offset = 0;
     this.view.setUint8(offset, value);
   }
 
-  get discriminant(): number {
-    return this.get_discriminant();
+  get flags(): number {
+    return this.get_flags();
   }
 
-  set discriminant(value: number) {
-    this.set_discriminant(value);
+  set flags(value: number) {
+    this.set_flags(value);
   }
 
-  payloadVariant(): typeof PerpInstruction.payloadVariantDescriptors[number] | null {
-    const tag: number | bigint | null = this.get_discriminant();
-    return PerpInstruction.payloadVariantDescriptors.find((variant) => __tnTagEquals(tag, variant.tag)) ?? null;
+  get_reserved0(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
   }
 
-  payload(): PerpInstruction_payload_Inner {
-    const descriptor = this.payloadVariant();
-    if (!descriptor) throw new Error("PerpInstruction: unknown payload variant");
-    const offset = PerpInstruction.__tnFieldOffset_payload;
-    const remaining = this.buffer.length - offset;
-    const payloadLength = descriptor.payloadSize ?? remaining;
-    if (payloadLength < 0 || offset + payloadLength > this.buffer.length) throw new Error("PerpInstruction: payload exceeds buffer bounds");
-    const slice = this.buffer.subarray(offset, offset + payloadLength);
-    return PerpInstruction_payload_Inner.__tnCreate(slice, descriptor, undefined);
+  set_reserved0(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
   }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_reserved1(): number {
+    const offset = 3;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_reserved1(value: number): void {
+    const offset = 3;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get reserved1(): number {
+    return this.get_reserved1();
+  }
+
+  set reserved1(value: number) {
+    this.set_reserved1(value);
+  }
+
+  get_admin(): Pubkey {
+    const offset = 7;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_admin(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 7;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get admin(): Pubkey {
+    return this.get_admin();
+  }
+
+  set admin(value: Pubkey) {
+    this.set_admin(value);
+  }
+
+  get_pending_admin(): Pubkey {
+    const offset = 39;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_pending_admin(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 39;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get pending_admin(): Pubkey {
+    return this.get_pending_admin();
+  }
+
+  set pending_admin(value: Pubkey) {
+    this.set_pending_admin(value);
+  }
+
+  get_live(): PlatformParams {
+    const offset = 71;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return PlatformParams.from_array(slice)!;
+  }
+
+  set_live(value: PlatformParams): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 71;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get live(): PlatformParams {
+    return this.get_live();
+  }
+
+  set live(value: PlatformParams) {
+    this.set_live(value);
+  }
+
+  get_pending(): PlatformParams {
+    const offset = 103;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return PlatformParams.from_array(slice)!;
+  }
+
+  set_pending(value: PlatformParams): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 103;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get pending(): PlatformParams {
+    return this.get_pending();
+  }
+
+  set pending(value: PlatformParams) {
+    this.set_pending(value);
+  }
+
+  get_activation_ns(): bigint {
+    const offset = 135;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_activation_ns(value: bigint): void {
+    const offset = 135;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get activation_ns(): bigint {
+    return this.get_activation_ns();
+  }
+
+  set activation_ns(value: bigint) {
+    this.set_activation_ns(value);
+  }
+
+  get_claimed_total(): bigint {
+    const offset = 143;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_claimed_total(value: bigint): void {
+    const offset = 143;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get claimed_total(): bigint {
+    return this.get_claimed_total();
+  }
+
+  set claimed_total(value: bigint) {
+    this.set_claimed_total(value);
+  }
+
+  get_created_ns(): bigint {
+    const offset = 151;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_created_ns(value: bigint): void {
+    const offset = 151;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get created_ns(): bigint {
+    return this.get_created_ns();
+  }
+
+  set created_ns(value: bigint) {
+    this.set_created_ns(value);
+  }
+
+  get_reserved2(): number[] {
+    const offset = 159;
+    const result: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      result.push(this.view.getUint8((offset + i * 1)));
+    }
+    return result;
+  }
+
+  set_reserved2(value: number[]): void {
+    const offset = 159;
+    if (value.length !== 40) {
+      throw new Error('Array length must be 40');
+    }
+    for (let i = 0; i < 40; i++) {
+      this.view.setUint8((offset + i * 1), value[i]);
+    }
+  }
+
+  get reserved2(): number[] {
+    return this.get_reserved2();
+  }
+
+  set reserved2(value: number[]) {
+    this.set_reserved2(value);
+  }
+
   private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
-    return __tnEvalFootprint(__tn_ir_PerpInstruction.root, { params: __tnParams });
+    return __tnEvalFootprint(__tn_ir_PlatformConfigAccountPayload.root, { params: __tnParams });
   }
 
   private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
-    return __tnValidateIrTree(__tn_ir_PerpInstruction, buffer, __tnParams);
+    return __tnValidateIrTree(__tn_ir_PlatformConfigAccountPayload, buffer, __tnParams);
   }
 
   static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
@@ -26885,43 +36284,473 @@ export class PerpInstruction {
     return this.__tnValidateInternal(buffer, __tnParams);
   }
 
-  static footprintIr(payload_discriminant: number | bigint, payload_payload_size: number | bigint): bigint {
-    const params = PerpInstruction.Params.fromValues({
-      payload_discriminant: payload_discriminant,
-      payload_payload_size: payload_payload_size,
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformConfigAccountPayload');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformConfigAccountPayload::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 199) return { ok: false, code: "tn.buffer_too_small", consumed: 199 };
+    return { ok: true, consumed: 199 };
+  }
+
+  static from_array(buffer: Uint8Array): PlatformConfigAccountPayload | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformConfigAccountPayload(buffer);
+  }
+
+}
+
+export class PlatformConfigAccountPayloadBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(199);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_flags(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_reserved1(value: number): this {
+    this.view.setUint32(3, value, true);
+    return this;
+  }
+
+  set_admin(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("admin expects 32 bytes");
+    this.buffer.set(value, 7);
+    return this;
+  }
+
+  set_pending_admin(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("pending_admin expects 32 bytes");
+    this.buffer.set(value, 39);
+    return this;
+  }
+
+  set_live(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("live expects 32 bytes");
+    this.buffer.set(value, 71);
+    return this;
+  }
+
+  set_pending(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("pending expects 32 bytes");
+    this.buffer.set(value, 103);
+    return this;
+  }
+
+  set_activation_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(135, cast, true);
+    return this;
+  }
+
+  set_claimed_total(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(143, cast, true);
+    return this;
+  }
+
+  set_created_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(151, cast, true);
+    return this;
+  }
+
+  set_reserved2(values: number[]): this {
+    if (values.length !== 40) throw new Error("reserved2 expects 40 elements");
+    for (let i = 0; i < values.length; i++) {
+      const byteOffset = 159 + i * 1;
+      this.view.setUint8(byteOffset, values[i]);
+    }
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformConfigAccountPayload", PlatformConfigAccountPayload.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformConfigAccountPayload", PlatformConfigAccountPayload.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformConfigAccountPayload {
+    const view = PlatformConfigAccountPayload.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformConfigAccountPayload");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformConfigAccountPayload", (params) => PlatformConfigAccountPayload.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformConfigAccountPayload", (buffer, params) => PlatformConfigAccountPayload.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformConfigAccountPayload", (buffer) => { const result = PlatformConfigAccountPayload.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformConfigInitInstruction ----- */
+
+const __tn_ir_PlatformConfigInitInstruction = {
+  typeName: "PlatformConfigInitInstruction",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 32n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "field", param: "proof.proof_sz" }, right: { op: "const", value: 1n } } } } }
+} as const;
+
+export class PlatformConfigInitInstruction {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private __tnParams: PlatformConfigInitInstruction.Params;
+
+  private constructor(private buffer: Uint8Array, params?: PlatformConfigInitInstruction.Params, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = PlatformConfigInitInstruction.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("PlatformConfigInitInstruction: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: PlatformConfigInitInstruction.Params, fieldContext?: Record<string, number | bigint> }): PlatformConfigInitInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformConfigInitInstruction.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = PlatformConfigInitInstruction.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("PlatformConfigInitInstruction.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new PlatformConfigInitInstruction(new Uint8Array(buffer), params, opts?.fieldContext);
+    return instance;
+  }
+
+  dynamicParams(): PlatformConfigInitInstruction.Params {
+    return this.__tnParams;
+  }
+
+  withFieldContext(context: Record<string, number | bigint>): this {
+    this.__tnFieldContext = context;
+    return this;
+  }
+
+  private __tnResolveFieldRefRaw(path: string): number | bigint {
+    const getterName = `get_${path.replace(/[.]/g, '_')}`;
+    const getter = (this as any)[getterName];
+    if (typeof getter === "function") {
+      const value = getter.call(this);
+      return value;
+    }
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) {
+      const contextValue = this.__tnFieldContext[path];
+      return contextValue;
+    }
+    throw new Error("PlatformConfigInitInstruction: field reference '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private __tnResolveFieldRef(path: string): number {
+    const value = this.__tnResolveFieldRefRaw(path);
+    return typeof value === "bigint" ? __tnBigIntToNumber(value, "PlatformConfigInitInstruction::__tnResolveFieldRef") : value;
+  }
+
+  private __tnResolveFieldRefU64(path: string): bigint {
+    return __tnU64(__tnToBigInt(this.__tnResolveFieldRefRaw(path)));
+  }
+
+  private __tnResolveContextU64(path: string): bigint {
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) return __tnU64(__tnToBigInt(this.__tnFieldContext[path]));
+    throw new Error("PlatformConfigInitInstruction: enclosing field '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  static builder(): PlatformConfigInitInstructionBuilder {
+    return new PlatformConfigInitInstructionBuilder();
+  }
+
+  static fromBuilder(builder: PlatformConfigInitInstructionBuilder): PlatformConfigInitInstruction | null {
+    const buffer = builder.build();
+    const params = builder.dynamicParams();
+    return PlatformConfigInitInstruction.from_array(buffer, { params });
+  }
+
+  static readonly flexibleArrayWriters = Object.freeze([
+    { field: "proof", method: "proof", sizeField: "proof_sz", paramKey: "proof_sz", elementSize: 1 },
+  ] as const);
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: PlatformConfigInitInstruction.Params; derived: Record<string, bigint> | null } | null {
+    if (buffer.length < 15) {
+      return null;
+    }
+    const __tnParam_proof_proof_sz = __tnToBigInt(view.getUint32(11, true));
+    const __tnExtractedParams = PlatformConfigInitInstruction.Params.fromValues({
+      proof_proof_sz: __tnParam_proof_proof_sz,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_reserved0(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_platform_config_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_platform_config_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get platform_config_account_idx(): number {
+    return this.get_platform_config_account_idx();
+  }
+
+  set platform_config_account_idx(value: number) {
+    this.set_platform_config_account_idx(value);
+  }
+
+  get_program_meta_account_idx(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_program_meta_account_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get program_meta_account_idx(): number {
+    return this.get_program_meta_account_idx();
+  }
+
+  set program_meta_account_idx(value: number) {
+    this.set_program_meta_account_idx(value);
+  }
+
+  get_authority_account_idx(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_authority_account_idx(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get authority_account_idx(): number {
+    return this.get_authority_account_idx();
+  }
+
+  set authority_account_idx(value: number) {
+    this.set_authority_account_idx(value);
+  }
+
+  get_admin_account_idx(): number {
+    const offset = 7;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_admin_account_idx(value: number): void {
+    const offset = 7;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get admin_account_idx(): number {
+    return this.get_admin_account_idx();
+  }
+
+  set admin_account_idx(value: number) {
+    this.set_admin_account_idx(value);
+  }
+
+  get_reserved1(): number {
+    const offset = 9;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved1(value: number): void {
+    const offset = 9;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved1(): number {
+    return this.get_reserved1();
+  }
+
+  set reserved1(value: number) {
+    this.set_reserved1(value);
+  }
+
+  get_proof_sz(): number {
+    const offset = 11;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_proof_sz(value: number): void {
+    const offset = 11;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get proof_sz(): number {
+    return this.get_proof_sz();
+  }
+
+  set proof_sz(value: number) {
+    this.set_proof_sz(value);
+  }
+
+  get_params(): PlatformParams {
+    const offset = 15;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return PlatformParams.from_array(slice)!;
+  }
+
+  set_params(value: PlatformParams): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 15;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get params(): PlatformParams {
+    return this.get_params();
+  }
+
+  set params(value: PlatformParams) {
+    this.set_params(value);
+  }
+
+  get_proof_length(): number {
+    return __tnCountNumber(this.__tnResolveFieldRefU64("proof_sz"));
+  }
+
+  get_proof_at(index: number): number {
+    const offset = 47;
+    return this.view.getUint8(offset + index * 1);
+  }
+
+  get_proof(): number[] {
+    const len = this.get_proof_length();
+    const result: number[] = [];
+    for (let i = 0; i < len; i++) {
+      result.push(this.get_proof_at(i));
+    }
+    return result;
+  }
+
+  set_proof_at(index: number, value: number): void {
+    const offset = 47;
+    this.view.setUint8((offset + index * 1), value);
+  }
+
+  set_proof(value: number[]): void {
+    const len = Math.min(this.get_proof_length(), value.length);
+    for (let i = 0; i < len; i++) {
+      this.set_proof_at(i, value[i]);
+    }
+  }
+
+  get proof(): number[] {
+    return this.get_proof();
+  }
+
+  set proof(value: number[]) {
+    this.set_proof(value);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformConfigInitInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformConfigInitInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(proof_proof_sz: number | bigint): bigint {
+    const params = PlatformConfigInitInstruction.Params.fromValues({
+      proof_proof_sz: proof_proof_sz,
     });
     return this.footprintIrFromParams(params);
   }
 
-  private static __tnPackParams(params: PerpInstruction.Params): Record<string, bigint> {
+  private static __tnPackParams(params: PlatformConfigInitInstruction.Params): Record<string, bigint> {
     const record: Record<string, bigint> = Object.create(null);
-    record["payload.discriminant"] = params.payload_discriminant;
-    record["payload.payload_size"] = params.payload_payload_size;
+    record["proof.proof_sz"] = params.proof_proof_sz;
     return record;
   }
 
-  static footprintIrFromParams(params: PerpInstruction.Params): bigint {
+  static footprintIrFromParams(params: PlatformConfigInitInstruction.Params): bigint {
     const __tnParams = this.__tnPackParams(params);
     return this.__tnFootprintInternal(__tnParams);
   }
 
-  static footprintFromParams(params: PerpInstruction.Params): number {
+  static footprintFromParams(params: PlatformConfigInitInstruction.Params): number {
     const irResult = this.footprintIrFromParams(params);
     const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
-    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PerpInstruction');
-    return __tnBigIntToNumber(irResult, 'PerpInstruction::footprintFromParams');
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformConfigInitInstruction');
+    return __tnBigIntToNumber(irResult, 'PlatformConfigInitInstruction::footprintFromParams');
   }
 
-  static footprintFromValues(input: { payload_discriminant: number | bigint, payload_payload_size: number | bigint }): number {
-    const params = PerpInstruction.params(input);
+  static footprintFromValues(input: { proof_proof_sz: number | bigint }): number {
+    const params = PlatformConfigInitInstruction.params(input);
     return this.footprintFromParams(params);
   }
 
-  static footprint(params: PerpInstruction.Params): number {
+  static footprint(params: PlatformConfigInitInstruction.Params): number {
     return this.footprintFromParams(params);
   }
 
-  static validate(buffer: Uint8Array, opts?: { params?: PerpInstruction.Params }): { ok: boolean; code?: string; consumed?: number; params?: PerpInstruction.Params } {
+  static validate(buffer: Uint8Array, opts?: { params?: PlatformConfigInitInstruction.Params }): { ok: boolean; code?: string; consumed?: number; params?: PlatformConfigInitInstruction.Params } {
     if (!buffer || buffer.length === undefined) {
       return { ok: false, code: "tn.invalid_buffer" };
     }
@@ -26931,164 +36760,17 @@ export class PerpInstruction {
       const extracted = this.__tnExtractParams(view, buffer);
       if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
       params = extracted.params;
-    } else {
-      const extracted = this.__tnExtractParams(view, buffer);
-      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
-      const supplied = params as unknown as Record<string, bigint>;
-      for (const [key, value] of Object.entries(extracted.params as unknown as Record<string, bigint>)) {
-        if (supplied[key] === undefined || __tnToBigInt(supplied[key]) !== __tnToBigInt(value)) return { ok: false, code: "tn.param_mismatch" };
-      }
     }
     const __tnParamsRec = this.__tnPackParams(params);
     const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
     if (!irResult.ok) {
-      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PerpInstruction::validate') : undefined, params };
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PlatformConfigInitInstruction::validate') : undefined, params };
     }
-    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PerpInstruction::validate') : undefined;
-    if (this.__tnWalkTags(buffer) === null) return { ok: false, code: "tn.invalid_tag" };
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PlatformConfigInitInstruction::validate') : undefined;
     return { ok: true, consumed, params };
   }
 
-  /** Walks the value's bytes, checking every enum tag; its size, or null. */
-  private static __tnWalkTags(buffer: Uint8Array, ctx: Record<string, number | bigint> = {}): number | null {
-    void ctx;
-    return ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s1 = c;
-if (c + 1 > b.length) return null; const x2 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-let t3: number | null = null;
-switch ((x2) as bigint | null) {
-  case 0n: t3 = 31; break;
-  case 1n: t3 = 7; break;
-  case 2n: t3 = 23; break;
-  case 3n: t3 = 23; break;
-  case 4n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s4 = c;
-if (c + 1 > b.length) return null; const x5 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 1 > b.length) return null; const x6 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-const av7 = v; const ao8 = c;
-if (c + 5 > b.length) return null; c += 5;
-if (c + 8 > b.length) return null; const x9 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 8 > b.length) return null; const x10 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 8 > b.length) return null; const x11 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
-const n12 = __tnU64Op("mul", __tnU64Op("and", __tnU64Op("shr", x5, 6n), 1n), 16n); if (n12 === null || n12 < 0n) return null;
-if (BigInt(c) + n12 * 1n > BigInt(b.length)) return null; c += Number(n12 * 1n);
-void s4;
-return c; })(b.subarray(c)); break;
-  case 5n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s13 = c;
-if (c + 1 > b.length) return null; const x14 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 1 > b.length) return null; const x15 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 1 > b.length) return null; const x16 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 4 > b.length) return null; const x17 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-if (c + 8 > b.length) return null; const x18 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 8 > b.length) return null; const x19 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
-const n20 = __tnU64Op("add", __tnU64Op("mul", __tnU64Op("and", __tnU64Op("shr", x14, 1n), 1n), 16n), __tnU64Op("mul", __tnU64Op("and", __tnU64Op("shr", x14, 2n), 1n), 8n)); if (n20 === null || n20 < 0n) return null;
-if (BigInt(c) + n20 * 1n > BigInt(b.length)) return null; c += Number(n20 * 1n);
-void s13;
-return c; })(b.subarray(c)); break;
-  case 8n: t3 = 7; break;
-  case 9n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s21 = c;
-if (c + 1 > b.length) return null; const x22 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 2 > b.length) return null; const x23 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x24 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x25 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 8 > b.length) return null; const x26 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 8 > b.length) return null; const x27 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 8 > b.length) return null; const x28 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 8 > b.length) return null; const x29 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 2 > b.length) return null; const x30 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x31 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x32 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x33 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x34 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x35 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 4 > b.length) return null; const x36 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-if (c + 4 > b.length) return null; const x37 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-if (c + 4 > b.length) return null; const x38 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-if (c + 4 > b.length) return null; const x39 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-if (c + 4 > b.length) return null; const x40 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-if (c + 2 > b.length) return null; const x41 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x42 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x43 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x44 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 8 > b.length) return null; const x45 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 8 > b.length) return null; const x46 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 4 > b.length) return null; const x47 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
-if (c + 4 > b.length) return null; const x48 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-if (c + 8 > b.length) return null; const x49 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-const n50 = x36; if (n50 === null || n50 < 0n) return null;
-if (BigInt(c) + n50 * 1n > BigInt(b.length)) return null; c += Number(n50 * 1n);
-const n51 = x37; if (n51 === null || n51 < 0n) return null;
-if (BigInt(c) + n51 * 1n > BigInt(b.length)) return null; c += Number(n51 * 1n);
-const n52 = x38; if (n52 === null || n52 < 0n) return null;
-if (BigInt(c) + n52 * 1n > BigInt(b.length)) return null; c += Number(n52 * 1n);
-const n53 = x39; if (n53 === null || n53 < 0n) return null;
-if (BigInt(c) + n53 * 1n > BigInt(b.length)) return null; c += Number(n53 * 1n);
-const n54 = x40; if (n54 === null || n54 < 0n) return null;
-if (BigInt(c) + n54 * 1n > BigInt(b.length)) return null; c += Number(n54 * 1n);
-void s21;
-return c; })(b.subarray(c)); break;
-  case 11n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s55 = c;
-if (c + 1 > b.length) return null; const x56 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 2 > b.length) return null; const x57 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x58 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x59 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x60 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x61 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 4 > b.length) return null; const x62 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-const n63 = x62; if (n63 === null || n63 < 0n) return null;
-if (BigInt(c) + n63 * 1n > BigInt(b.length)) return null; c += Number(n63 * 1n);
-void s55;
-return c; })(b.subarray(c)); break;
-  case 12n: t3 = 7; break;
-  case 13n: t3 = 7; break;
-  case 14n: t3 = 15; break;
-  case 15n: t3 = 7; break;
-  case 16n: t3 = 7; break;
-  case 17n: t3 = 39; break;
-  case 18n: t3 = 7; break;
-  case 19n: t3 = 31; break;
-  case 20n: t3 = 7; break;
-  case 21n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s64 = c;
-if (c + 1 > b.length) return null; const x65 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 2 > b.length) return null; const x66 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x67 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 2 > b.length) return null; const x68 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 4 > b.length) return null; const x69 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-if (c + 4 > b.length) return null; const x70 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-const n71 = x70; if (n71 === null || n71 < 0n) return null;
-if (BigInt(c) + n71 * 1n > BigInt(b.length)) return null; c += Number(n71 * 1n);
-void s64;
-return c; })(b.subarray(c)); break;
-  case 22n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s72 = c;
-if (c + 1 > b.length) return null; const x73 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 2 > b.length) return null; const x74 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 1 > b.length) return null; const x75 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 1 > b.length) return null; const x76 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
-if (c + 2 > b.length) return null; const x77 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-const n78 = x75; if (n78 === null || n78 < 0n) return null;
-if (BigInt(c) + n78 * 4n > BigInt(b.length)) return null; c += Number(n78 * 4n);
-const n79 = __tnU64Op("mul", __tnU64Op("and", x75, 1n), 4n); if (n79 === null || n79 < 0n) return null;
-if (BigInt(c) + n79 * 1n > BigInt(b.length)) return null; c += Number(n79 * 1n);
-void s72;
-return c; })(b.subarray(c)); break;
-  case 23n: t3 = 7; break;
-  case 24n: t3 = 7; break;
-  case 25n: t3 = 15; break;
-  case 26n: t3 = 7; break;
-  case 27n: t3 = 7; break;
-  case 28n: t3 = 23; break;
-  case 29n: t3 = 15; break;
-  case 30n: t3 = 15; break;
-  case 31n: t3 = 7; break;
-  case 32n: t3 = 7; break;
-  case 33n: t3 = 7; break;
-  case 34n: t3 = 7; break;
-  default: return null;
-}
-if (t3 === null || c + t3 > b.length) return null; c += t3;
-void s1;
-return c; })(buffer);
-  }
-
-  static from_array(buffer: Uint8Array, opts?: { params?: PerpInstruction.Params }): PerpInstruction | null {
+  static from_array(buffer: Uint8Array, opts?: { params?: PlatformConfigInitInstruction.Params }): PlatformConfigInitInstruction | null {
     if (!buffer || buffer.length === undefined) {
       return null;
     }
@@ -27104,31 +36786,27 @@ return c; })(buffer);
       return null;
     }
     const cached = validation.params ?? params;
-    const state = new PerpInstruction(buffer, cached);
+    const state = new PlatformConfigInitInstruction(buffer, cached);
     return state;
   }
 
 
 }
 
-export namespace PerpInstruction {
+export namespace PlatformConfigInitInstruction {
   export type Params = {
-    /** ABI path: payload.discriminant */
-    readonly payload_discriminant: bigint;
-    /** ABI path: payload.payload_size */
-    readonly payload_payload_size: bigint;
+    /** ABI path: proof.proof_sz */
+    readonly proof_proof_sz: bigint;
   };
 
   export const ParamKeys = Object.freeze({
-    payload_discriminant: "payload.discriminant",
-    payload_payload_size: "payload.payload_size",
+    proof_proof_sz: "proof.proof_sz",
   } as const);
 
   export const Params = {
-    fromValues(input: { payload_discriminant: number | bigint, payload_payload_size: number | bigint }): Params {
+    fromValues(input: { proof_proof_sz: number | bigint }): Params {
       return {
-        payload_discriminant: __tnToBigInt(input.payload_discriminant),
-        payload_payload_size: __tnToBigInt(input.payload_payload_size),
+        proof_proof_sz: __tnToBigInt(input.proof_proof_sz),
       };
     },
     fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
@@ -27142,24 +36820,24 @@ export namespace PerpInstruction {
     }
   };
 
-  export function params(input: { payload_discriminant: number | bigint, payload_payload_size: number | bigint }): Params {
+  export function params(input: { proof_proof_sz: number | bigint }): Params {
     return Params.fromValues(input);
   }
 }
 
-export class PerpInstructionBuilder {
-  private __tnPrefixBuffer: Uint8Array;
-  private __tnPrefixView: DataView;
-  private __tnField_discriminant: number | null = null;
-  private __tnPayload_payload: { descriptor: typeof PerpInstruction.payloadVariantDescriptors[number]; bytes: Uint8Array } | null = null;
-  private __tnCachedParams: PerpInstruction.Params | null = null;
+export class PlatformConfigInitInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+  private __tnCachedParams: PlatformConfigInitInstruction.Params | null = null;
   private __tnLastBuffer: Uint8Array | null = null;
-  private __tnLastParams: PerpInstruction.Params | null = null;
-  private __tnVariantSelector_payload?: __TnVariantSelectorResult<PerpInstructionBuilder>;
+  private __tnLastParams: PlatformConfigInitInstruction.Params | null = null;
+  private __tnFam_proof: Uint8Array | null = null;
+  private __tnFam_proofCount: number | null = null;
+  private __tnFamWriter_proof?: __TnFamWriterResult<PlatformConfigInitInstructionBuilder>;
 
   constructor() {
-    this.__tnPrefixBuffer = new Uint8Array(1);
-    this.__tnPrefixView = new DataView(this.__tnPrefixBuffer.buffer, this.__tnPrefixBuffer.byteOffset, this.__tnPrefixBuffer.byteLength);
+    this.buffer = new Uint8Array(47);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
   }
 
   private __tnInvalidate(): void {
@@ -27168,34 +36846,78 @@ export class PerpInstructionBuilder {
     this.__tnLastParams = null;
   }
 
-  private __tnAssign_discriminant(value: number): void {
-    this.__tnField_discriminant = value;
+  set_reserved0(value: number): this {
+    this.view.setUint8(0, value);
     this.__tnInvalidate();
-  }
-
-  set_discriminant(value: number): this {
-    this.__tnAssign_discriminant(value);
     return this;
   }
 
-  payload(): __TnVariantSelectorResult<PerpInstructionBuilder> {
-    if (!this.__tnVariantSelector_payload) {
-      this.__tnVariantSelector_payload = __tnCreateVariantSelector(this, PerpInstruction.payloadVariantDescriptors, (descriptor, payload) => {
-        this.__tnPayload_payload = { descriptor, bytes: new Uint8Array(payload) };
-        this.__tnAssign_discriminant(descriptor.tag);
+  set_platform_config_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_program_meta_account_idx(value: number): this {
+    this.view.setUint16(3, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_authority_account_idx(value: number): this {
+    this.view.setUint16(5, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_admin_account_idx(value: number): this {
+    this.view.setUint16(7, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_reserved1(value: number): this {
+    this.view.setUint16(9, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_proof_sz(value: number): this {
+    this.view.setUint32(11, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_params(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("params expects 32 bytes");
+    this.buffer.set(value, 15);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  proof(): __TnFamWriterResult<PlatformConfigInitInstructionBuilder> {
+    if (!this.__tnFamWriter_proof) {
+      this.__tnFamWriter_proof = __tnCreateFamWriter(this, "proof", (payload) => {
+        const bytes = new Uint8Array(payload);
+        const elementCount = bytes.length;
+        if (elementCount > 4294967295) throw new Error("PlatformConfigInitInstructionBuilder: proof has more than 4294967295 elements");
+        this.__tnFam_proof = bytes;
+        this.__tnFam_proofCount = elementCount;
+        this.set_proof_sz(elementCount);
+        this.__tnInvalidate();
       });
     }
-    return this.__tnVariantSelector_payload!;
+    return this.__tnFamWriter_proof!;
+  }
+
+  private __tnSyncLengths(): void {
+    if (this.__tnFam_proofCount !== null) this.set_proof_sz(this.__tnFam_proofCount);
   }
 
   build(): Uint8Array {
+    this.__tnSyncLengths();
     const params = this.__tnComputeParams();
-    if (this.__tnField_discriminant === null) throw new Error("PerpInstructionBuilder: field 'discriminant' must be set before build");
-    if (!this.__tnPayload_payload) throw new Error("PerpInstructionBuilder: payload variant not selected");
-    const payloadLength = this.__tnPayload_payload.bytes.length;
-    const requiredSize = 1 + payloadLength;
-    const footprintSize = PerpInstruction.footprintFromParams(params);
-    const size = Math.max(requiredSize, footprintSize);
+    const size = PlatformConfigInitInstruction.footprintFromParams(params);
     const buffer = new Uint8Array(size);
     this.__tnWriteInto(buffer);
     this.__tnValidateOrThrow(buffer, params);
@@ -27203,68 +36925,666 @@ export class PerpInstructionBuilder {
   }
 
   buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    this.__tnSyncLengths();
     const params = this.__tnComputeParams();
-    if (this.__tnField_discriminant === null) throw new Error("PerpInstructionBuilder: field 'discriminant' must be set before build");
-    if (!this.__tnPayload_payload) throw new Error("PerpInstructionBuilder: payload variant not selected");
-    const payloadLength = this.__tnPayload_payload.bytes.length;
-    const requiredSize = 1 + payloadLength;
-    const footprintSize = PerpInstruction.footprintFromParams(params);
-    const size = Math.max(requiredSize, footprintSize);
-    if (target.length - offset < size) throw new Error("PerpInstructionBuilder: target buffer too small");
+    const size = PlatformConfigInitInstruction.footprintFromParams(params);
+    if (target.length - offset < size) throw new Error("PlatformConfigInitInstructionBuilder: target buffer too small");
     const slice = target.subarray(offset, offset + size);
     this.__tnWriteInto(slice);
     this.__tnValidateOrThrow(slice, params);
     return target;
   }
 
-  finish(): PerpInstruction {
+  finish(): PlatformConfigInitInstruction {
     const buffer = this.build();
     const params = this.__tnLastParams ?? this.__tnComputeParams();
-    const view = PerpInstruction.from_array(buffer, { params });
-    if (!view) throw new Error("PerpInstructionBuilder: failed to finalize view");
+    const view = PlatformConfigInitInstruction.from_array(buffer, { params });
+    if (!view) throw new Error("PlatformConfigInitInstructionBuilder: failed to finalize view");
     return view;
   }
 
-  finishView(): PerpInstruction {
+  finishView(): PlatformConfigInitInstruction {
     return this.finish();
   }
 
-  dynamicParams(): PerpInstruction.Params {
+  dynamicParams(): PlatformConfigInitInstruction.Params {
     return this.__tnComputeParams();
   }
 
-  private __tnComputeParams(): PerpInstruction.Params {
+  private __tnComputeParams(): PlatformConfigInitInstruction.Params {
     if (this.__tnCachedParams) return this.__tnCachedParams;
-    const params = PerpInstruction.Params.fromValues({
-      payload_discriminant: (() => { if (this.__tnField_discriminant === null) throw new Error("PerpInstructionBuilder: missing enum tag"); return __tnToBigInt(this.__tnField_discriminant); })(),
-      payload_payload_size: (() => { if (!this.__tnPayload_payload) throw new Error("PerpInstructionBuilder: payload 'payload' must be selected before build"); return __tnToBigInt(this.__tnPayload_payload.bytes.length); })(),
+    const params = PlatformConfigInitInstruction.Params.fromValues({
+      proof_proof_sz: (() => { if (this.__tnFam_proofCount === null) throw new Error("PlatformConfigInitInstructionBuilder: field 'proof' must be written before computing params"); return __tnToBigInt(this.__tnFam_proofCount); })(),
     });
     this.__tnCachedParams = params;
     return params;
   }
 
   private __tnWriteInto(target: Uint8Array): void {
-    if (this.__tnField_discriminant === null) throw new Error("PerpInstructionBuilder: field 'discriminant' must be set before build");
-    if (!this.__tnPayload_payload) throw new Error("PerpInstructionBuilder: payload variant not selected");
-    const view = new DataView(target.buffer, target.byteOffset, target.byteLength);
-    target.set(this.__tnPrefixBuffer, 0);
-    view.setUint8(0, this.__tnField_discriminant);
-    target.set(this.__tnPayload_payload.bytes, 1);
+    target.set(this.buffer, 0);
+    let cursor = this.buffer.length;
+    const __tnLocal_proof_bytes = this.__tnFam_proof;
+    if (!__tnLocal_proof_bytes) throw new Error("PlatformConfigInitInstructionBuilder: field 'proof' must be written before build");
+    target.set(__tnLocal_proof_bytes, cursor);
+    cursor += __tnLocal_proof_bytes.length;
   }
 
-  private __tnValidateOrThrow(buffer: Uint8Array, params: PerpInstruction.Params): void {
-    const result = PerpInstruction.validate(buffer, { params });
+  private __tnValidateOrThrow(buffer: Uint8Array, params: PlatformConfigInitInstruction.Params): void {
+    const result = PlatformConfigInitInstruction.validate(buffer, { params });
     if (!result.ok) {
-      throw new Error(`${ PerpInstruction }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
+      throw new Error(`${ PlatformConfigInitInstruction }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
     }
     this.__tnLastParams = result.params ?? params;
     this.__tnLastBuffer = buffer;
   }
 }
 
-__tnRegisterFootprint("PerpInstruction", (params) => PerpInstruction.__tnInvokeFootprint(params));
-__tnRegisterValidate("PerpInstruction", (buffer, params) => PerpInstruction.__tnInvokeValidate(buffer, params));
-__tnRegisterDynamicValidate("PerpInstruction", (buffer) => { const result = PerpInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+__tnRegisterFootprint("PlatformConfigInitInstruction", (params) => PlatformConfigInitInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformConfigInitInstruction", (buffer, params) => PlatformConfigInitInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformConfigInitInstruction", (buffer) => { const result = PlatformConfigInitInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformConfigSetInstruction ----- */
+
+const __tn_ir_PlatformConfigSetInstruction = {
+  typeName: "PlatformConfigSetInstruction",
+  root: { op: "const", value: 39n }
+} as const;
+
+export class PlatformConfigSetInstruction {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformConfigSetInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformConfigSetInstruction.__tnCreateView requires a Uint8Array");
+    return new PlatformConfigSetInstruction(new Uint8Array(buffer));
+  }
+
+  static builder(): PlatformConfigSetInstructionBuilder {
+    return new PlatformConfigSetInstructionBuilder();
+  }
+
+  static fromBuilder(builder: PlatformConfigSetInstructionBuilder): PlatformConfigSetInstruction | null {
+    const buffer = builder.build();
+    return PlatformConfigSetInstruction.from_array(buffer);
+  }
+
+  get_reserved0(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_reserved0(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get reserved0(): number {
+    return this.get_reserved0();
+  }
+
+  set reserved0(value: number) {
+    this.set_reserved0(value);
+  }
+
+  get_platform_config_account_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_platform_config_account_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get platform_config_account_idx(): number {
+    return this.get_platform_config_account_idx();
+  }
+
+  set platform_config_account_idx(value: number) {
+    this.set_platform_config_account_idx(value);
+  }
+
+  get_admin_account_idx(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_admin_account_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get admin_account_idx(): number {
+    return this.get_admin_account_idx();
+  }
+
+  set admin_account_idx(value: number) {
+    this.set_admin_account_idx(value);
+  }
+
+  get_reserved1(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_reserved1(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get reserved1(): number {
+    return this.get_reserved1();
+  }
+
+  set reserved1(value: number) {
+    this.set_reserved1(value);
+  }
+
+  get_params(): PlatformParams {
+    const offset = 7;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return PlatformParams.from_array(slice)!;
+  }
+
+  set_params(value: PlatformParams): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 7;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get params(): PlatformParams {
+    return this.get_params();
+  }
+
+  set params(value: PlatformParams) {
+    this.set_params(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformConfigSetInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformConfigSetInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformConfigSetInstruction');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformConfigSetInstruction::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 39) return { ok: false, code: "tn.buffer_too_small", consumed: 39 };
+    return { ok: true, consumed: 39 };
+  }
+
+  static from_array(buffer: Uint8Array): PlatformConfigSetInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformConfigSetInstruction(buffer);
+  }
+
+}
+
+export class PlatformConfigSetInstructionBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(39);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_reserved0(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_platform_config_account_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    return this;
+  }
+
+  set_admin_account_idx(value: number): this {
+    this.view.setUint16(3, value, true);
+    return this;
+  }
+
+  set_reserved1(value: number): this {
+    this.view.setUint16(5, value, true);
+    return this;
+  }
+
+  set_params(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("params expects 32 bytes");
+    this.buffer.set(value, 7);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformConfigSetInstruction", PlatformConfigSetInstruction.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformConfigSetInstruction", PlatformConfigSetInstruction.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformConfigSetInstruction {
+    const view = PlatformConfigSetInstruction.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformConfigSetInstruction");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformConfigSetInstruction", (params) => PlatformConfigSetInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformConfigSetInstruction", (buffer, params) => PlatformConfigSetInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformConfigSetInstruction", (buffer) => { const result = PlatformConfigSetInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PlatformEvent ----- */
+
+const __tn_ir_PlatformEvent = {
+  typeName: "PlatformEvent",
+  root: { op: "const", value: 192n }
+} as const;
+
+export class PlatformEvent {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PlatformEvent {
+    if (!buffer || buffer.length === undefined) throw new Error("PlatformEvent.__tnCreateView requires a Uint8Array");
+    return new PlatformEvent(new Uint8Array(buffer));
+  }
+
+  static builder(): PlatformEventBuilder {
+    return new PlatformEventBuilder();
+  }
+
+  static fromBuilder(builder: PlatformEventBuilder): PlatformEvent | null {
+    const buffer = builder.build();
+    return PlatformEvent.from_array(buffer);
+  }
+
+  get_config(): Pubkey {
+    const offset = 0;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_config(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 0;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get config(): Pubkey {
+    return this.get_config();
+  }
+
+  set config(value: Pubkey) {
+    this.set_config(value);
+  }
+
+  get_signer(): Pubkey {
+    const offset = 32;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_signer(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 32;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get signer(): Pubkey {
+    return this.get_signer();
+  }
+
+  set signer(value: Pubkey) {
+    this.set_signer(value);
+  }
+
+  get_subject(): Pubkey {
+    const offset = 64;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_subject(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 64;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get subject(): Pubkey {
+    return this.get_subject();
+  }
+
+  set subject(value: Pubkey) {
+    this.set_subject(value);
+  }
+
+  get_kind(): number {
+    const offset = 96;
+    return this.view.getUint8(offset);
+  }
+
+  set_kind(value: number): void {
+    const offset = 96;
+    this.view.setUint8(offset, value);
+  }
+
+  get kind(): number {
+    return this.get_kind();
+  }
+
+  set kind(value: number) {
+    this.set_kind(value);
+  }
+
+  get_reserved(): number[] {
+    const offset = 97;
+    const result: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      result.push(this.view.getUint8((offset + i * 1)));
+    }
+    return result;
+  }
+
+  set_reserved(value: number[]): void {
+    const offset = 97;
+    if (value.length !== 7) {
+      throw new Error('Array length must be 7');
+    }
+    for (let i = 0; i < 7; i++) {
+      this.view.setUint8((offset + i * 1), value[i]);
+    }
+  }
+
+  get reserved(): number[] {
+    return this.get_reserved();
+  }
+
+  set reserved(value: number[]) {
+    this.set_reserved(value);
+  }
+
+  get_live(): PlatformParams {
+    const offset = 104;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return PlatformParams.from_array(slice)!;
+  }
+
+  set_live(value: PlatformParams): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 104;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get live(): PlatformParams {
+    return this.get_live();
+  }
+
+  set live(value: PlatformParams) {
+    this.set_live(value);
+  }
+
+  get_pending(): PlatformParams {
+    const offset = 136;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return PlatformParams.from_array(slice)!;
+  }
+
+  set_pending(value: PlatformParams): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 136;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get pending(): PlatformParams {
+    return this.get_pending();
+  }
+
+  set pending(value: PlatformParams) {
+    this.set_pending(value);
+  }
+
+  get_activation_ns(): bigint {
+    const offset = 168;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_activation_ns(value: bigint): void {
+    const offset = 168;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get activation_ns(): bigint {
+    return this.get_activation_ns();
+  }
+
+  set activation_ns(value: bigint) {
+    this.set_activation_ns(value);
+  }
+
+  get_amount(): bigint {
+    const offset = 176;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_amount(value: bigint): void {
+    const offset = 176;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get amount(): bigint {
+    return this.get_amount();
+  }
+
+  set amount(value: bigint) {
+    this.set_amount(value);
+  }
+
+  get_balance(): bigint {
+    const offset = 184;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_balance(value: bigint): void {
+    const offset = 184;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get balance(): bigint {
+    return this.get_balance();
+  }
+
+  set balance(value: bigint) {
+    this.set_balance(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PlatformEvent.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PlatformEvent, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PlatformEvent');
+    }
+    return __tnBigIntToNumber(irResult, 'PlatformEvent::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 192) return { ok: false, code: "tn.buffer_too_small", consumed: 192 };
+    return { ok: true, consumed: 192 };
+  }
+
+  static from_array(buffer: Uint8Array): PlatformEvent | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new PlatformEvent(buffer);
+  }
+
+}
+
+export class PlatformEventBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(192);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_config(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("config expects 32 bytes");
+    this.buffer.set(value, 0);
+    return this;
+  }
+
+  set_signer(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("signer expects 32 bytes");
+    this.buffer.set(value, 32);
+    return this;
+  }
+
+  set_subject(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("subject expects 32 bytes");
+    this.buffer.set(value, 64);
+    return this;
+  }
+
+  set_kind(value: number): this {
+    this.view.setUint8(96, value);
+    return this;
+  }
+
+  set_reserved(values: number[]): this {
+    if (values.length !== 7) throw new Error("reserved expects 7 elements");
+    for (let i = 0; i < values.length; i++) {
+      const byteOffset = 97 + i * 1;
+      this.view.setUint8(byteOffset, values[i]);
+    }
+    return this;
+  }
+
+  set_live(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("live expects 32 bytes");
+    this.buffer.set(value, 104);
+    return this;
+  }
+
+  set_pending(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("pending expects 32 bytes");
+    this.buffer.set(value, 136);
+    return this;
+  }
+
+  set_activation_ns(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(168, cast, true);
+    return this;
+  }
+
+  set_amount(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(176, cast, true);
+    return this;
+  }
+
+  set_balance(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(184, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("PlatformEvent", PlatformEvent.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("PlatformEvent", PlatformEvent.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): PlatformEvent {
+    const view = PlatformEvent.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build PlatformEvent");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("PlatformEvent", (params) => PlatformEvent.__tnInvokeFootprint(params));
+__tnRegisterValidate("PlatformEvent", (buffer, params) => PlatformEvent.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PlatformEvent", (buffer) => { const result = PlatformEvent.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR SeatArenaAccount ----- */
 
@@ -27559,6 +37879,594 @@ export namespace SeatArenaAccount {
 __tnRegisterFootprint("SeatArenaAccount", (params) => SeatArenaAccount.__tnInvokeFootprint(params));
 __tnRegisterValidate("SeatArenaAccount", (buffer, params) => SeatArenaAccount.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("SeatArenaAccount", (buffer) => { const result = SeatArenaAccount.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR SeatArenaV2Account ----- */
+
+const __tn_ir_SeatArenaV2Account = {
+  typeName: "SeatArenaV2Account",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 511n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 128n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "div", left: { op: "sub", left: { op: "field", param: "__buffer_size" }, right: { op: "const", value: 639n } }, right: { op: "const", value: 128n } }, right: { op: "const", value: 128n } } } } }
+} as const;
+
+export class SeatArenaV2Account {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private __tnParams: SeatArenaV2Account.Params;
+
+  private constructor(private buffer: Uint8Array, params?: SeatArenaV2Account.Params, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = SeatArenaV2Account.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("SeatArenaV2Account: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: SeatArenaV2Account.Params, fieldContext?: Record<string, number | bigint> }): SeatArenaV2Account {
+    if (!buffer || buffer.length === undefined) throw new Error("SeatArenaV2Account.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = SeatArenaV2Account.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("SeatArenaV2Account.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new SeatArenaV2Account(new Uint8Array(buffer), params, opts?.fieldContext);
+    return instance;
+  }
+
+  dynamicParams(): SeatArenaV2Account.Params {
+    return this.__tnParams;
+  }
+
+  withFieldContext(context: Record<string, number | bigint>): this {
+    this.__tnFieldContext = context;
+    return this;
+  }
+
+  private __tnResolveFieldRefRaw(path: string): number | bigint {
+    const getterName = `get_${path.replace(/[.]/g, '_')}`;
+    const getter = (this as any)[getterName];
+    if (typeof getter === "function") {
+      const value = getter.call(this);
+      return value;
+    }
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) {
+      const contextValue = this.__tnFieldContext[path];
+      return contextValue;
+    }
+    throw new Error("SeatArenaV2Account: field reference '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private __tnResolveFieldRef(path: string): number {
+    const value = this.__tnResolveFieldRefRaw(path);
+    return typeof value === "bigint" ? __tnBigIntToNumber(value, "SeatArenaV2Account::__tnResolveFieldRef") : value;
+  }
+
+  private __tnResolveFieldRefU64(path: string): bigint {
+    return __tnU64(__tnToBigInt(this.__tnResolveFieldRefRaw(path)));
+  }
+
+  private __tnResolveContextU64(path: string): bigint {
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) return __tnU64(__tnToBigInt(this.__tnFieldContext[path]));
+    throw new Error("SeatArenaV2Account: enclosing field '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: SeatArenaV2Account.Params; derived: Record<string, bigint> | null } | null {
+    const __tnParam_buffer_size = __tnToBigInt(buffer.length);
+    const __tnExtractedParams = SeatArenaV2Account.Params.fromValues({
+      buffer_size: __tnParam_buffer_size,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_market(): MarketV2AccountPayload {
+    const offset = 0;
+    const slice = this.buffer.subarray(offset, offset + 511);
+    return MarketV2AccountPayload.from_array(slice)!;
+  }
+
+  set_market(value: MarketV2AccountPayload): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 0;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get market(): MarketV2AccountPayload {
+    return this.get_market();
+  }
+
+  set market(value: MarketV2AccountPayload) {
+    this.set_market(value);
+  }
+
+  get_header(): SeatArenaHeader {
+    const offset = 511;
+    const slice = this.buffer.subarray(offset, offset + 128);
+    return SeatArenaHeader.from_array(slice)!;
+  }
+
+  set_header(value: SeatArenaHeader): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 511;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get header(): SeatArenaHeader {
+    return this.get_header();
+  }
+
+  set header(value: SeatArenaHeader) {
+    this.set_header(value);
+  }
+
+  get_entries_length(): number {
+    return __tnCountNumber(__tnU64Op("div", __tnU64Op("sub", __tnToBigInt(this.buffer.length), 639n), 128n));
+  }
+
+  get_entries_at(index: number): SeatEntry {
+    const offset = 639;
+    const slice = this.buffer.subarray((offset + index * 128), (offset + (index + 1) * 128));
+    return SeatEntry.from_array(slice)!;
+  }
+
+  get_entries(): SeatEntry[] {
+    const len = this.get_entries_length();
+    const result: SeatEntry[] = [];
+    for (let i = 0; i < len; i++) {
+      result.push(this.get_entries_at(i));
+    }
+    return result;
+  }
+
+  set_entries_at(index: number, value: SeatEntry): void {
+    const offset = 639;
+    const slice = this.buffer.subarray(offset + index * 128, offset + (index + 1) * 128);
+    slice.set(value['buffer']);
+  }
+
+  set_entries(value: SeatEntry[]): void {
+    const len = Math.min(this.get_entries_length(), value.length);
+    for (let i = 0; i < len; i++) {
+      this.set_entries_at(i, value[i]);
+    }
+  }
+
+  get entries(): SeatEntry[] {
+    return this.get_entries();
+  }
+
+  set entries(value: SeatEntry[]) {
+    this.set_entries(value);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_SeatArenaV2Account.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_SeatArenaV2Account, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(buffer_size: number | bigint): bigint {
+    const params = SeatArenaV2Account.Params.fromValues({
+      buffer_size: buffer_size,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: SeatArenaV2Account.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["__buffer_size"] = params.buffer_size;
+    return record;
+  }
+
+  static footprintIrFromParams(params: SeatArenaV2Account.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: SeatArenaV2Account.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for SeatArenaV2Account');
+    return __tnBigIntToNumber(irResult, 'SeatArenaV2Account::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { buffer_size: number | bigint }): number {
+    const params = SeatArenaV2Account.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: SeatArenaV2Account.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: SeatArenaV2Account.Params }): { ok: boolean; code?: string; consumed?: number; params?: SeatArenaV2Account.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'SeatArenaV2Account::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'SeatArenaV2Account::validate') : undefined;
+    return { ok: true, consumed, params };
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: SeatArenaV2Account.Params }): SeatArenaV2Account | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new SeatArenaV2Account(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace SeatArenaV2Account {
+  export type Params = {
+    /** Byte size of the buffer the value spans (ABI path: __buffer_size) */
+    readonly buffer_size: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    buffer_size: "__buffer_size",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { buffer_size: number | bigint }): Params {
+      return {
+        buffer_size: __tnToBigInt(input.buffer_size),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { buffer_size: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+__tnRegisterFootprint("SeatArenaV2Account", (params) => SeatArenaV2Account.__tnInvokeFootprint(params));
+__tnRegisterValidate("SeatArenaV2Account", (buffer, params) => SeatArenaV2Account.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("SeatArenaV2Account", (buffer) => { const result = SeatArenaV2Account.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR SeatArenaV3Account ----- */
+
+const __tn_ir_SeatArenaV3Account = {
+  typeName: "SeatArenaV3Account",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 511n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 128n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "div", left: { op: "sub", left: { op: "field", param: "__buffer_size" }, right: { op: "const", value: 639n } }, right: { op: "const", value: 128n } }, right: { op: "const", value: 128n } } } } }
+} as const;
+
+export class SeatArenaV3Account {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private __tnParams: SeatArenaV3Account.Params;
+
+  private constructor(private buffer: Uint8Array, params?: SeatArenaV3Account.Params, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = SeatArenaV3Account.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("SeatArenaV3Account: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: SeatArenaV3Account.Params, fieldContext?: Record<string, number | bigint> }): SeatArenaV3Account {
+    if (!buffer || buffer.length === undefined) throw new Error("SeatArenaV3Account.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = SeatArenaV3Account.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("SeatArenaV3Account.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new SeatArenaV3Account(new Uint8Array(buffer), params, opts?.fieldContext);
+    return instance;
+  }
+
+  dynamicParams(): SeatArenaV3Account.Params {
+    return this.__tnParams;
+  }
+
+  withFieldContext(context: Record<string, number | bigint>): this {
+    this.__tnFieldContext = context;
+    return this;
+  }
+
+  private __tnResolveFieldRefRaw(path: string): number | bigint {
+    const getterName = `get_${path.replace(/[.]/g, '_')}`;
+    const getter = (this as any)[getterName];
+    if (typeof getter === "function") {
+      const value = getter.call(this);
+      return value;
+    }
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) {
+      const contextValue = this.__tnFieldContext[path];
+      return contextValue;
+    }
+    throw new Error("SeatArenaV3Account: field reference '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private __tnResolveFieldRef(path: string): number {
+    const value = this.__tnResolveFieldRefRaw(path);
+    return typeof value === "bigint" ? __tnBigIntToNumber(value, "SeatArenaV3Account::__tnResolveFieldRef") : value;
+  }
+
+  private __tnResolveFieldRefU64(path: string): bigint {
+    return __tnU64(__tnToBigInt(this.__tnResolveFieldRefRaw(path)));
+  }
+
+  private __tnResolveContextU64(path: string): bigint {
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) return __tnU64(__tnToBigInt(this.__tnFieldContext[path]));
+    throw new Error("SeatArenaV3Account: enclosing field '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: SeatArenaV3Account.Params; derived: Record<string, bigint> | null } | null {
+    const __tnParam_buffer_size = __tnToBigInt(buffer.length);
+    const __tnExtractedParams = SeatArenaV3Account.Params.fromValues({
+      buffer_size: __tnParam_buffer_size,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_market(): MarketV3AccountPayload {
+    const offset = 0;
+    const slice = this.buffer.subarray(offset, offset + 511);
+    return MarketV3AccountPayload.from_array(slice)!;
+  }
+
+  set_market(value: MarketV3AccountPayload): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 0;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get market(): MarketV3AccountPayload {
+    return this.get_market();
+  }
+
+  set market(value: MarketV3AccountPayload) {
+    this.set_market(value);
+  }
+
+  get_header(): SeatArenaHeader {
+    const offset = 511;
+    const slice = this.buffer.subarray(offset, offset + 128);
+    return SeatArenaHeader.from_array(slice)!;
+  }
+
+  set_header(value: SeatArenaHeader): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 511;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get header(): SeatArenaHeader {
+    return this.get_header();
+  }
+
+  set header(value: SeatArenaHeader) {
+    this.set_header(value);
+  }
+
+  get_entries_length(): number {
+    return __tnCountNumber(__tnU64Op("div", __tnU64Op("sub", __tnToBigInt(this.buffer.length), 639n), 128n));
+  }
+
+  get_entries_at(index: number): SeatEntry {
+    const offset = 639;
+    const slice = this.buffer.subarray((offset + index * 128), (offset + (index + 1) * 128));
+    return SeatEntry.from_array(slice)!;
+  }
+
+  get_entries(): SeatEntry[] {
+    const len = this.get_entries_length();
+    const result: SeatEntry[] = [];
+    for (let i = 0; i < len; i++) {
+      result.push(this.get_entries_at(i));
+    }
+    return result;
+  }
+
+  set_entries_at(index: number, value: SeatEntry): void {
+    const offset = 639;
+    const slice = this.buffer.subarray(offset + index * 128, offset + (index + 1) * 128);
+    slice.set(value['buffer']);
+  }
+
+  set_entries(value: SeatEntry[]): void {
+    const len = Math.min(this.get_entries_length(), value.length);
+    for (let i = 0; i < len; i++) {
+      this.set_entries_at(i, value[i]);
+    }
+  }
+
+  get entries(): SeatEntry[] {
+    return this.get_entries();
+  }
+
+  set entries(value: SeatEntry[]) {
+    this.set_entries(value);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_SeatArenaV3Account.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_SeatArenaV3Account, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(buffer_size: number | bigint): bigint {
+    const params = SeatArenaV3Account.Params.fromValues({
+      buffer_size: buffer_size,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: SeatArenaV3Account.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["__buffer_size"] = params.buffer_size;
+    return record;
+  }
+
+  static footprintIrFromParams(params: SeatArenaV3Account.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: SeatArenaV3Account.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for SeatArenaV3Account');
+    return __tnBigIntToNumber(irResult, 'SeatArenaV3Account::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { buffer_size: number | bigint }): number {
+    const params = SeatArenaV3Account.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: SeatArenaV3Account.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: SeatArenaV3Account.Params }): { ok: boolean; code?: string; consumed?: number; params?: SeatArenaV3Account.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'SeatArenaV3Account::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'SeatArenaV3Account::validate') : undefined;
+    return { ok: true, consumed, params };
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: SeatArenaV3Account.Params }): SeatArenaV3Account | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new SeatArenaV3Account(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace SeatArenaV3Account {
+  export type Params = {
+    /** Byte size of the buffer the value spans (ABI path: __buffer_size) */
+    readonly buffer_size: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    buffer_size: "__buffer_size",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { buffer_size: number | bigint }): Params {
+      return {
+        buffer_size: __tnToBigInt(input.buffer_size),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { buffer_size: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+__tnRegisterFootprint("SeatArenaV3Account", (params) => SeatArenaV3Account.__tnInvokeFootprint(params));
+__tnRegisterValidate("SeatArenaV3Account", (buffer, params) => SeatArenaV3Account.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("SeatArenaV3Account", (buffer) => { const result = SeatArenaV3Account.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR MarginAccountPayload ----- */
 
@@ -27904,6 +38812,1998 @@ __tnRegisterFootprint("MarginAccountPayload", (params) => MarginAccountPayload._
 __tnRegisterValidate("MarginAccountPayload", (buffer, params) => MarginAccountPayload.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("MarginAccountPayload", (buffer) => { const result = MarginAccountPayload.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
+/* ----- TYPE DEFINITION FOR PerpEvent ----- */
+
+const __tn_ir_PerpEvent = {
+  typeName: "PerpEvent",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 8n } }, right: { op: "align", alignment: 1, node: { op: "switch", tag: "PerpEvent::payload.event_type", cases: [{ value: 1, node: { op: "align", alignment: 1, node: { op: "const", value: 68n } } }, { value: 2, node: { op: "align", alignment: 1, node: { op: "const", value: 104n } } }, { value: 3, node: { op: "align", alignment: 1, node: { op: "const", value: 256n } } }, { value: 4, node: { op: "align", alignment: 1, node: { op: "const", value: 180n } } }, { value: 5, node: { op: "align", alignment: 1, node: { op: "const", value: 112n } } }, { value: 6, node: { op: "align", alignment: 1, node: { op: "const", value: 112n } } }, { value: 7, node: { op: "align", alignment: 1, node: { op: "const", value: 120n } } }, { value: 8, node: { op: "align", alignment: 1, node: { op: "const", value: 168n } } }, { value: 9, node: { op: "align", alignment: 1, node: { op: "const", value: 168n } } }, { value: 10, node: { op: "align", alignment: 1, node: { op: "const", value: 72n } } }, { value: 11, node: { op: "align", alignment: 1, node: { op: "const", value: 104n } } }, { value: 12, node: { op: "align", alignment: 1, node: { op: "const", value: 72n } } }, { value: 13, node: { op: "align", alignment: 1, node: { op: "const", value: 136n } } }, { value: 14, node: { op: "align", alignment: 1, node: { op: "const", value: 72n } } }, { value: 15, node: { op: "align", alignment: 1, node: { op: "const", value: 160n } } }, { value: 16, node: { op: "align", alignment: 1, node: { op: "const", value: 88n } } }, { value: 17, node: { op: "align", alignment: 1, node: { op: "const", value: 152n } } }, { value: 18, node: { op: "align", alignment: 1, node: { op: "const", value: 280n } } }, { value: 19, node: { op: "align", alignment: 1, node: { op: "const", value: 120n } } }, { value: 20, node: { op: "align", alignment: 1, node: { op: "const", value: 56n } } }, { value: 21, node: { op: "align", alignment: 1, node: { op: "const", value: 192n } } }, { value: 22, node: { op: "align", alignment: 1, node: { op: "const", value: 200n } } }] } } } }
+} as const;
+
+export class PerpEvent_payload_Inner {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private constructor(private buffer: Uint8Array, private descriptor: __TnVariantDescriptor | null, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+  }
+
+  static __tnCreate(payload: Uint8Array, descriptor: __TnVariantDescriptor | null, fieldContext?: Record<string, number | bigint>): PerpEvent_payload_Inner {
+    return new PerpEvent_payload_Inner(new Uint8Array(payload), descriptor, fieldContext);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpEvent_payload_Inner {
+    let descriptor: __TnVariantDescriptor | null = null;
+    const tag = opts?.fieldContext?.["event_type"];
+    if (tag !== undefined) {
+      if (__tnTagEquals(tag, 1)) descriptor = { name: "seat_assigned", tag: 1, payloadSize: 68 };
+      if (__tnTagEquals(tag, 2)) descriptor = { name: "order_cancelled", tag: 2, payloadSize: 104 };
+      if (__tnTagEquals(tag, 3)) descriptor = { name: "market_created", tag: 3, payloadSize: 256 };
+      if (__tnTagEquals(tag, 4)) descriptor = { name: "order_filled", tag: 4, payloadSize: 180 };
+      if (__tnTagEquals(tag, 5)) descriptor = { name: "order_posted", tag: 5, payloadSize: 112 };
+      if (__tnTagEquals(tag, 6)) descriptor = { name: "order_entry_removed", tag: 6, payloadSize: 112 };
+      if (__tnTagEquals(tag, 7)) descriptor = { name: "order_modified", tag: 7, payloadSize: 120 };
+      if (__tnTagEquals(tag, 8)) descriptor = { name: "token_deposit", tag: 8, payloadSize: 168 };
+      if (__tnTagEquals(tag, 9)) descriptor = { name: "token_withdraw", tag: 9, payloadSize: 168 };
+      if (__tnTagEquals(tag, 10)) descriptor = { name: "market_status", tag: 10, payloadSize: 72 };
+      if (__tnTagEquals(tag, 11)) descriptor = { name: "exchange_initialized", tag: 11, payloadSize: 104 };
+      if (__tnTagEquals(tag, 12)) descriptor = { name: "exchange_status", tag: 12, payloadSize: 72 };
+      if (__tnTagEquals(tag, 13)) descriptor = { name: "exchange_admin", tag: 13, payloadSize: 136 };
+      if (__tnTagEquals(tag, 14)) descriptor = { name: "market_exchange_status", tag: 14, payloadSize: 72 };
+      if (__tnTagEquals(tag, 15)) descriptor = { name: "liquidation", tag: 15, payloadSize: 160 };
+      if (__tnTagEquals(tag, 16)) descriptor = { name: "funding_round", tag: 16, payloadSize: 88 };
+      if (__tnTagEquals(tag, 17)) descriptor = { name: "margin", tag: 17, payloadSize: 152 };
+      if (__tnTagEquals(tag, 18)) descriptor = { name: "fee", tag: 18, payloadSize: 280 };
+      if (__tnTagEquals(tag, 19)) descriptor = { name: "loss", tag: 19, payloadSize: 120 };
+      if (__tnTagEquals(tag, 20)) descriptor = { name: "insurance", tag: 20, payloadSize: 56 };
+      if (__tnTagEquals(tag, 21)) descriptor = { name: "platform", tag: 21, payloadSize: 192 };
+      if (__tnTagEquals(tag, 22)) descriptor = { name: "mark", tag: 22, payloadSize: 200 };
+    }
+    return new PerpEvent_payload_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
+  }
+
+  bytes(): Uint8Array {
+    return new Uint8Array(this.buffer);
+  }
+
+  variant(): __TnVariantDescriptor | null {
+    return this.descriptor;
+  }
+
+  asSeatAssigned(): SeatAssignedEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 1)) return null;
+    return SeatAssignedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asOrderCancelled(): OrderCancelledEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 2)) return null;
+    return OrderCancelledEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketCreated(): MarketCreatedEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 3)) return null;
+    return MarketCreatedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asOrderFilled(): OrderFilledEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 4)) return null;
+    return OrderFilledEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asOrderPosted(): OrderPostedEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 5)) return null;
+    return OrderPostedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asOrderEntryRemoved(): OrderEntryRemovedEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 6)) return null;
+    return OrderEntryRemovedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asOrderModified(): OrderModifiedEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 7)) return null;
+    return OrderModifiedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asTokenDeposit(): TokenBalanceEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 8)) return null;
+    return TokenBalanceEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asTokenWithdraw(): TokenBalanceEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 9)) return null;
+    return TokenBalanceEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketStatus(): MarketStatusEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 10)) return null;
+    return MarketStatusEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asExchangeInitialized(): ExchangeInitializedEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 11)) return null;
+    return ExchangeInitializedEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asExchangeStatus(): ExchangeStatusEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 12)) return null;
+    return ExchangeStatusEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asExchangeAdmin(): ExchangeAdminEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 13)) return null;
+    return ExchangeAdminEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketExchangeStatus(): MarketExchangeStatusEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 14)) return null;
+    return MarketExchangeStatusEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asLiquidation(): LiquidationEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 15)) return null;
+    return LiquidationEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asFundingRound(): FundingRoundEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 16)) return null;
+    return FundingRoundEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMargin(): MarginEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 17)) return null;
+    return MarginEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asFee(): FeeEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18)) return null;
+    return FeeEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asLoss(): LossEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 19)) return null;
+    return LossEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asInsurance(): InsuranceEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 20)) return null;
+    return InsuranceEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatform(): PlatformEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 21)) return null;
+    return PlatformEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMark(): MarkEvent | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 22)) return null;
+    return MarkEvent.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+}
+
+export class PerpEvent {
+  private view: DataView;
+  private static readonly __tnFieldOffset_payload = 8;
+  private __tnParams: PerpEvent.Params;
+
+  private constructor(private buffer: Uint8Array, params?: PerpEvent.Params) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = PerpEvent.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("PerpEvent: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: PerpEvent.Params, fieldContext?: Record<string, number | bigint> }): PerpEvent {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpEvent.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = PerpEvent.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("PerpEvent.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new PerpEvent(new Uint8Array(buffer), params);
+    return instance;
+  }
+
+  dynamicParams(): PerpEvent.Params {
+    return this.__tnParams;
+  }
+
+  static builder(): PerpEventBuilder {
+    return new PerpEventBuilder();
+  }
+
+  static fromBuilder(builder: PerpEventBuilder): PerpEvent | null {
+    const buffer = builder.build();
+    const params = builder.dynamicParams();
+    return PerpEvent.from_array(buffer, { params });
+  }
+
+  static readonly payloadVariantDescriptors = Object.freeze([
+    {
+      name: "seat_assigned",
+      tag: 1,
+      payloadSize: 68,
+      payloadType: "PerpEvent::payload::seat_assigned",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(SeatAssignedEvent),
+    },
+    {
+      name: "order_cancelled",
+      tag: 2,
+      payloadSize: 104,
+      payloadType: "PerpEvent::payload::order_cancelled",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderCancelledEvent),
+    },
+    {
+      name: "market_created",
+      tag: 3,
+      payloadSize: 256,
+      payloadType: "PerpEvent::payload::market_created",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketCreatedEvent),
+    },
+    {
+      name: "order_filled",
+      tag: 4,
+      payloadSize: 180,
+      payloadType: "PerpEvent::payload::order_filled",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderFilledEvent),
+    },
+    {
+      name: "order_posted",
+      tag: 5,
+      payloadSize: 112,
+      payloadType: "PerpEvent::payload::order_posted",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderPostedEvent),
+    },
+    {
+      name: "order_entry_removed",
+      tag: 6,
+      payloadSize: 112,
+      payloadType: "PerpEvent::payload::order_entry_removed",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderEntryRemovedEvent),
+    },
+    {
+      name: "order_modified",
+      tag: 7,
+      payloadSize: 120,
+      payloadType: "PerpEvent::payload::order_modified",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(OrderModifiedEvent),
+    },
+    {
+      name: "token_deposit",
+      tag: 8,
+      payloadSize: 168,
+      payloadType: "PerpEvent::payload::token_deposit",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(TokenBalanceEvent),
+    },
+    {
+      name: "token_withdraw",
+      tag: 9,
+      payloadSize: 168,
+      payloadType: "PerpEvent::payload::token_withdraw",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(TokenBalanceEvent),
+    },
+    {
+      name: "market_status",
+      tag: 10,
+      payloadSize: 72,
+      payloadType: "PerpEvent::payload::market_status",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketStatusEvent),
+    },
+    {
+      name: "exchange_initialized",
+      tag: 11,
+      payloadSize: 104,
+      payloadType: "PerpEvent::payload::exchange_initialized",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeInitializedEvent),
+    },
+    {
+      name: "exchange_status",
+      tag: 12,
+      payloadSize: 72,
+      payloadType: "PerpEvent::payload::exchange_status",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeStatusEvent),
+    },
+    {
+      name: "exchange_admin",
+      tag: 13,
+      payloadSize: 136,
+      payloadType: "PerpEvent::payload::exchange_admin",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeAdminEvent),
+    },
+    {
+      name: "market_exchange_status",
+      tag: 14,
+      payloadSize: 72,
+      payloadType: "PerpEvent::payload::market_exchange_status",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketExchangeStatusEvent),
+    },
+    {
+      name: "liquidation",
+      tag: 15,
+      payloadSize: 160,
+      payloadType: "PerpEvent::payload::liquidation",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(LiquidationEvent),
+    },
+    {
+      name: "funding_round",
+      tag: 16,
+      payloadSize: 88,
+      payloadType: "PerpEvent::payload::funding_round",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(FundingRoundEvent),
+    },
+    {
+      name: "margin",
+      tag: 17,
+      payloadSize: 152,
+      payloadType: "PerpEvent::payload::margin",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginEvent),
+    },
+    {
+      name: "fee",
+      tag: 18,
+      payloadSize: 280,
+      payloadType: "PerpEvent::payload::fee",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(FeeEvent),
+    },
+    {
+      name: "loss",
+      tag: 19,
+      payloadSize: 120,
+      payloadType: "PerpEvent::payload::loss",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(LossEvent),
+    },
+    {
+      name: "insurance",
+      tag: 20,
+      payloadSize: 56,
+      payloadType: "PerpEvent::payload::insurance",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(InsuranceEvent),
+    },
+    {
+      name: "platform",
+      tag: 21,
+      payloadSize: 192,
+      payloadType: "PerpEvent::payload::platform",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformEvent),
+    },
+    {
+      name: "mark",
+      tag: 22,
+      payloadSize: 200,
+      payloadType: "PerpEvent::payload::mark",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarkEvent),
+    },
+  ] as const);
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: PerpEvent.Params; derived: Record<string, bigint> | null } | null {
+    if (buffer.length < 8) {
+      return null;
+    }
+    const __tnParam_payload_event_type = __tnToBigInt(view.getBigUint64(0, true));
+    const __tnExtractedParams = PerpEvent.Params.fromValues({
+      payload_event_type: __tnParam_payload_event_type,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_event_type(): bigint {
+    const offset = 0;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_event_type(value: bigint): void {
+    const offset = 0;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get event_type(): bigint {
+    return this.get_event_type();
+  }
+
+  set event_type(value: bigint) {
+    this.set_event_type(value);
+  }
+
+  payloadVariant(): typeof PerpEvent.payloadVariantDescriptors[number] | null {
+    const tag: number | bigint | null = this.get_event_type();
+    return PerpEvent.payloadVariantDescriptors.find((variant) => __tnTagEquals(tag, variant.tag)) ?? null;
+  }
+
+  payload(): PerpEvent_payload_Inner {
+    const descriptor = this.payloadVariant();
+    if (!descriptor) throw new Error("PerpEvent: unknown payload variant");
+    const offset = PerpEvent.__tnFieldOffset_payload;
+    const remaining = this.buffer.length - offset;
+    const payloadLength = descriptor.payloadSize ?? remaining;
+    if (payloadLength < 0 || offset + payloadLength > this.buffer.length) throw new Error("PerpEvent: payload exceeds buffer bounds");
+    const slice = this.buffer.subarray(offset, offset + payloadLength);
+    return PerpEvent_payload_Inner.__tnCreate(slice, descriptor, undefined);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PerpEvent.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PerpEvent, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(payload_event_type: number | bigint): bigint {
+    const params = PerpEvent.Params.fromValues({
+      payload_event_type: payload_event_type,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: PerpEvent.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["payload.event_type"] = params.payload_event_type;
+    record["PerpEvent::payload.event_type"] = params.payload_event_type;
+    return record;
+  }
+
+  static footprintIrFromParams(params: PerpEvent.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: PerpEvent.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PerpEvent');
+    return __tnBigIntToNumber(irResult, 'PerpEvent::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { payload_event_type: number | bigint }): number {
+    const params = PerpEvent.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: PerpEvent.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: PerpEvent.Params }): { ok: boolean; code?: string; consumed?: number; params?: PerpEvent.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PerpEvent::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PerpEvent::validate') : undefined;
+    if (this.__tnWalkTags(buffer) === null) return { ok: false, code: "tn.invalid_tag" };
+    return { ok: true, consumed, params };
+  }
+
+  /** Walks the value's bytes, checking every enum tag; its size, or null. */
+  private static __tnWalkTags(buffer: Uint8Array, ctx: Record<string, number | bigint> = {}): number | null {
+    void ctx;
+    return ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s1 = c;
+if (c + 8 > b.length) return null; const x2 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+let t3: number | null = null;
+switch ((x2) as bigint | null) {
+  case 1n: t3 = 68; break;
+  case 2n: t3 = 104; break;
+  case 3n: t3 = 256; break;
+  case 4n: t3 = 180; break;
+  case 5n: t3 = 112; break;
+  case 6n: t3 = 112; break;
+  case 7n: t3 = 120; break;
+  case 8n: t3 = 168; break;
+  case 9n: t3 = 168; break;
+  case 10n: t3 = 72; break;
+  case 11n: t3 = 104; break;
+  case 12n: t3 = 72; break;
+  case 13n: t3 = 136; break;
+  case 14n: t3 = 72; break;
+  case 15n: t3 = 160; break;
+  case 16n: t3 = 88; break;
+  case 17n: t3 = 152; break;
+  case 18n: t3 = 280; break;
+  case 19n: t3 = 120; break;
+  case 20n: t3 = 56; break;
+  case 21n: t3 = 192; break;
+  case 22n: t3 = 200; break;
+  default: return null;
+}
+if (t3 === null || c + t3 > b.length) return null; c += t3;
+void s1;
+return c; })(buffer);
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: PerpEvent.Params }): PerpEvent | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new PerpEvent(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace PerpEvent {
+  export type Params = {
+    /** ABI path: payload.event_type */
+    readonly payload_event_type: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    payload_event_type: "payload.event_type",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { payload_event_type: number | bigint }): Params {
+      return {
+        payload_event_type: __tnToBigInt(input.payload_event_type),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { payload_event_type: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+export class PerpEventBuilder {
+  private __tnPrefixBuffer: Uint8Array;
+  private __tnPrefixView: DataView;
+  private __tnField_event_type: bigint | null = null;
+  private __tnPayload_payload: { descriptor: typeof PerpEvent.payloadVariantDescriptors[number]; bytes: Uint8Array } | null = null;
+  private __tnCachedParams: PerpEvent.Params | null = null;
+  private __tnLastBuffer: Uint8Array | null = null;
+  private __tnLastParams: PerpEvent.Params | null = null;
+  private __tnVariantSelector_payload?: __TnVariantSelectorResult<PerpEventBuilder>;
+
+  constructor() {
+    this.__tnPrefixBuffer = new Uint8Array(8);
+    this.__tnPrefixView = new DataView(this.__tnPrefixBuffer.buffer, this.__tnPrefixBuffer.byteOffset, this.__tnPrefixBuffer.byteLength);
+  }
+
+  private __tnInvalidate(): void {
+    this.__tnCachedParams = null;
+    this.__tnLastBuffer = null;
+    this.__tnLastParams = null;
+  }
+
+  private __tnAssign_event_type(value: number | bigint): void {
+    this.__tnField_event_type = __tnToBigInt(value);
+    this.__tnInvalidate();
+  }
+
+  set_event_type(value: number | bigint): this {
+    this.__tnAssign_event_type(value);
+    return this;
+  }
+
+  payload(): __TnVariantSelectorResult<PerpEventBuilder> {
+    if (!this.__tnVariantSelector_payload) {
+      this.__tnVariantSelector_payload = __tnCreateVariantSelector(this, PerpEvent.payloadVariantDescriptors, (descriptor, payload) => {
+        this.__tnPayload_payload = { descriptor, bytes: new Uint8Array(payload) };
+        this.__tnAssign_event_type(descriptor.tag);
+      });
+    }
+    return this.__tnVariantSelector_payload!;
+  }
+
+  build(): Uint8Array {
+    const params = this.__tnComputeParams();
+    if (this.__tnField_event_type === null) throw new Error("PerpEventBuilder: field 'event_type' must be set before build");
+    if (!this.__tnPayload_payload) throw new Error("PerpEventBuilder: payload variant not selected");
+    const payloadLength = this.__tnPayload_payload.bytes.length;
+    const requiredSize = 8 + payloadLength;
+    const footprintSize = PerpEvent.footprintFromParams(params);
+    const size = Math.max(requiredSize, footprintSize);
+    const buffer = new Uint8Array(size);
+    this.__tnWriteInto(buffer);
+    this.__tnValidateOrThrow(buffer, params);
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    const params = this.__tnComputeParams();
+    if (this.__tnField_event_type === null) throw new Error("PerpEventBuilder: field 'event_type' must be set before build");
+    if (!this.__tnPayload_payload) throw new Error("PerpEventBuilder: payload variant not selected");
+    const payloadLength = this.__tnPayload_payload.bytes.length;
+    const requiredSize = 8 + payloadLength;
+    const footprintSize = PerpEvent.footprintFromParams(params);
+    const size = Math.max(requiredSize, footprintSize);
+    if (target.length - offset < size) throw new Error("PerpEventBuilder: target buffer too small");
+    const slice = target.subarray(offset, offset + size);
+    this.__tnWriteInto(slice);
+    this.__tnValidateOrThrow(slice, params);
+    return target;
+  }
+
+  finish(): PerpEvent {
+    const buffer = this.build();
+    const params = this.__tnLastParams ?? this.__tnComputeParams();
+    const view = PerpEvent.from_array(buffer, { params });
+    if (!view) throw new Error("PerpEventBuilder: failed to finalize view");
+    return view;
+  }
+
+  finishView(): PerpEvent {
+    return this.finish();
+  }
+
+  dynamicParams(): PerpEvent.Params {
+    return this.__tnComputeParams();
+  }
+
+  private __tnComputeParams(): PerpEvent.Params {
+    if (this.__tnCachedParams) return this.__tnCachedParams;
+    const params = PerpEvent.Params.fromValues({
+      payload_event_type: (() => { if (this.__tnField_event_type === null) throw new Error("PerpEventBuilder: missing enum tag"); return __tnToBigInt(this.__tnField_event_type); })(),
+    });
+    this.__tnCachedParams = params;
+    return params;
+  }
+
+  private __tnWriteInto(target: Uint8Array): void {
+    if (this.__tnField_event_type === null) throw new Error("PerpEventBuilder: field 'event_type' must be set before build");
+    if (!this.__tnPayload_payload) throw new Error("PerpEventBuilder: payload variant not selected");
+    const view = new DataView(target.buffer, target.byteOffset, target.byteLength);
+    target.set(this.__tnPrefixBuffer, 0);
+    view.setBigUint64(0, __tnToBigInt(this.__tnField_event_type), true);
+    target.set(this.__tnPayload_payload.bytes, 8);
+  }
+
+  private __tnValidateOrThrow(buffer: Uint8Array, params: PerpEvent.Params): void {
+    const result = PerpEvent.validate(buffer, { params });
+    if (!result.ok) {
+      throw new Error(`${ PerpEvent }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
+    }
+    this.__tnLastParams = result.params ?? params;
+    this.__tnLastBuffer = buffer;
+  }
+}
+
+__tnRegisterFootprint("PerpEvent", (params) => PerpEvent.__tnInvokeFootprint(params));
+__tnRegisterValidate("PerpEvent", (buffer, params) => PerpEvent.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PerpEvent", (buffer) => { const result = PerpEvent.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR PerpInstruction ----- */
+
+const __tn_ir_PerpInstruction = {
+  typeName: "PerpInstruction",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "field", param: "payload.payload_size" } } } }
+} as const;
+
+export class PerpInstruction_payload_Inner {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private constructor(private buffer: Uint8Array, private descriptor: __TnVariantDescriptor | null, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+  }
+
+  static __tnCreate(payload: Uint8Array, descriptor: __TnVariantDescriptor | null, fieldContext?: Record<string, number | bigint>): PerpInstruction_payload_Inner {
+    return new PerpInstruction_payload_Inner(new Uint8Array(payload), descriptor, fieldContext);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): PerpInstruction_payload_Inner {
+    let descriptor: __TnVariantDescriptor | null = null;
+    const tag = opts?.fieldContext?.["discriminant"];
+    if (tag !== undefined) {
+      if (__tnTagEquals(tag, 0)) descriptor = { name: "market_record", tag: 0, payloadSize: 31 };
+      if (__tnTagEquals(tag, 1)) descriptor = { name: "seat_create", tag: 1, payloadSize: 7 };
+      if (__tnTagEquals(tag, 2)) descriptor = { name: "token_deposit", tag: 2, payloadSize: 23 };
+      if (__tnTagEquals(tag, 3)) descriptor = { name: "token_withdraw", tag: 3, payloadSize: 23 };
+      if (__tnTagEquals(tag, 4)) descriptor = { name: "create_order_entry", tag: 4, payloadSize: null };
+      if (__tnTagEquals(tag, 5)) descriptor = { name: "modify_order_entry", tag: 5, payloadSize: null };
+      if (__tnTagEquals(tag, 8)) descriptor = { name: "market_set_status", tag: 8, payloadSize: 7 };
+      if (__tnTagEquals(tag, 9)) descriptor = { name: "market_create", tag: 9, payloadSize: null };
+      if (__tnTagEquals(tag, 11)) descriptor = { name: "exchange_initialize", tag: 11, payloadSize: null };
+      if (__tnTagEquals(tag, 12)) descriptor = { name: "exchange_set_status", tag: 12, payloadSize: 7 };
+      if (__tnTagEquals(tag, 13)) descriptor = { name: "exchange_set_admin", tag: 13, payloadSize: 7 };
+      if (__tnTagEquals(tag, 14)) descriptor = { name: "exchange_recover_admin", tag: 14, payloadSize: 15 };
+      if (__tnTagEquals(tag, 15)) descriptor = { name: "market_set_exchange_status", tag: 15, payloadSize: 7 };
+      if (__tnTagEquals(tag, 16)) descriptor = { name: "liquidate", tag: 16, payloadSize: 7 };
+      if (__tnTagEquals(tag, 17)) descriptor = { name: "market_set_oracle", tag: 17, payloadSize: 39 };
+      if (__tnTagEquals(tag, 18)) descriptor = { name: "funding_update", tag: 18, payloadSize: 7 };
+      if (__tnTagEquals(tag, 19)) descriptor = { name: "market_set_funding", tag: 19, payloadSize: 31 };
+      if (__tnTagEquals(tag, 20)) descriptor = { name: "settle_funding", tag: 20, payloadSize: 7 };
+      if (__tnTagEquals(tag, 21)) descriptor = { name: "margin_account_create", tag: 21, payloadSize: null };
+      if (__tnTagEquals(tag, 22)) descriptor = { name: "margin_record", tag: 22, payloadSize: null };
+      if (__tnTagEquals(tag, 23)) descriptor = { name: "margin_link", tag: 23, payloadSize: 7 };
+      if (__tnTagEquals(tag, 24)) descriptor = { name: "margin_unlink", tag: 24, payloadSize: 7 };
+      if (__tnTagEquals(tag, 25)) descriptor = { name: "margin_transfer", tag: 25, payloadSize: 15 };
+      if (__tnTagEquals(tag, 26)) descriptor = { name: "market_set_vault", tag: 26, payloadSize: 7 };
+      if (__tnTagEquals(tag, 27)) descriptor = { name: "market_set_cross", tag: 27, payloadSize: 7 };
+      if (__tnTagEquals(tag, 28)) descriptor = { name: "market_set_fees", tag: 28, payloadSize: 23 };
+      if (__tnTagEquals(tag, 29)) descriptor = { name: "fee_claim", tag: 29, payloadSize: 15 };
+      if (__tnTagEquals(tag, 30)) descriptor = { name: "insurance_deposit", tag: 30, payloadSize: 15 };
+      if (__tnTagEquals(tag, 31)) descriptor = { name: "seat_set_fee_receiver", tag: 31, payloadSize: 7 };
+      if (__tnTagEquals(tag, 32)) descriptor = { name: "seat_set_builder_approval", tag: 32, payloadSize: 7 };
+      if (__tnTagEquals(tag, 33)) descriptor = { name: "resolve_bad_debt", tag: 33, payloadSize: 7 };
+      if (__tnTagEquals(tag, 34)) descriptor = { name: "market_set_risk_params", tag: 34, payloadSize: 7 };
+      if (__tnTagEquals(tag, 35)) descriptor = { name: "platform_config_init", tag: 35, payloadSize: null };
+      if (__tnTagEquals(tag, 36)) descriptor = { name: "platform_config_set", tag: 36, payloadSize: 39 };
+      if (__tnTagEquals(tag, 37)) descriptor = { name: "platform_config_activate", tag: 37, payloadSize: 7 };
+      if (__tnTagEquals(tag, 38)) descriptor = { name: "platform_admin_propose", tag: 38, payloadSize: 7 };
+      if (__tnTagEquals(tag, 39)) descriptor = { name: "platform_admin_accept", tag: 39, payloadSize: 7 };
+      if (__tnTagEquals(tag, 40)) descriptor = { name: "platform_fee_claim", tag: 40, payloadSize: 15 };
+      if (__tnTagEquals(tag, 41)) descriptor = { name: "platform_market_bind", tag: 41, payloadSize: 7 };
+      if (__tnTagEquals(tag, 42)) descriptor = { name: "market_set_fees_v2", tag: 42, payloadSize: 23 };
+      if (__tnTagEquals(tag, 43)) descriptor = { name: "market_convert_v1", tag: 43, payloadSize: 7 };
+      if (__tnTagEquals(tag, 44)) descriptor = { name: "mark_init", tag: 44, payloadSize: null };
+      if (__tnTagEquals(tag, 45)) descriptor = { name: "mark_crank", tag: 45, payloadSize: 7 };
+      if (__tnTagEquals(tag, 46)) descriptor = { name: "graduation_announce", tag: 46, payloadSize: 31 };
+      if (__tnTagEquals(tag, 47)) descriptor = { name: "graduation_crank", tag: 47, payloadSize: 7 };
+      if (__tnTagEquals(tag, 48)) descriptor = { name: "settle_seat", tag: 48, payloadSize: 7 };
+      if (__tnTagEquals(tag, 49)) descriptor = { name: "mark_tighten", tag: 49, payloadSize: 47 };
+      if (__tnTagEquals(tag, 50)) descriptor = { name: "market_seed", tag: 50, payloadSize: 55 };
+    }
+    return new PerpInstruction_payload_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
+  }
+
+  bytes(): Uint8Array {
+    return new Uint8Array(this.buffer);
+  }
+
+  variant(): __TnVariantDescriptor | null {
+    return this.descriptor;
+  }
+
+  asMarketRecord(): MarketRecordInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 0)) return null;
+    return MarketRecordInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSeatCreate(): SeatCreateInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 1)) return null;
+    return SeatCreateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asTokenDeposit(): TokenTransferInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 2)) return null;
+    return TokenTransferInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asTokenWithdraw(): TokenTransferInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 3)) return null;
+    return TokenTransferInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asCreateOrderEntry(): CreateOrderEntryInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 4)) return null;
+    return CreateOrderEntryInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asModifyOrderEntry(): ModifyOrderEntryInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 5)) return null;
+    return ModifyOrderEntryInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetStatus(): MarketSetStatusInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 8)) return null;
+    return MarketSetStatusInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketCreate(): MarketCreateInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 9)) return null;
+    return MarketCreateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asExchangeInitialize(): ExchangeInitializeInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 11)) return null;
+    return ExchangeInitializeInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asExchangeSetStatus(): ExchangeSetStatusInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 12)) return null;
+    return ExchangeSetStatusInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asExchangeSetAdmin(): ExchangeSetAdminInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 13)) return null;
+    return ExchangeSetAdminInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asExchangeRecoverAdmin(): ExchangeRecoverAdminInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 14)) return null;
+    return ExchangeRecoverAdminInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetExchangeStatus(): MarketSetExchangeStatusInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 15)) return null;
+    return MarketSetExchangeStatusInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asLiquidate(): LiquidateInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 16)) return null;
+    return LiquidateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetOracle(): MarketSetOracleInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 17)) return null;
+    return MarketSetOracleInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asFundingUpdate(): FundingUpdateInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 18)) return null;
+    return FundingUpdateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetFunding(): MarketSetFundingInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 19)) return null;
+    return MarketSetFundingInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSettleFunding(): SettleFundingInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 20)) return null;
+    return SettleFundingInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarginAccountCreate(): MarginAccountCreateInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 21)) return null;
+    return MarginAccountCreateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarginRecord(): MarginRecordInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 22)) return null;
+    return MarginRecordInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarginLink(): MarginLinkInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 23)) return null;
+    return MarginLinkInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarginUnlink(): MarginLinkInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 24)) return null;
+    return MarginLinkInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarginTransfer(): MarginTransferInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 25)) return null;
+    return MarginTransferInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetVault(): MarketSetVaultInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 26)) return null;
+    return MarketSetVaultInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetCross(): MarketSetCrossInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 27)) return null;
+    return MarketSetCrossInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetFees(): MarketSetFeesInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28)) return null;
+    return MarketSetFeesInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asFeeClaim(): FeeClaimInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 29)) return null;
+    return FeeClaimInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asInsuranceDeposit(): InsuranceDepositInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 30)) return null;
+    return InsuranceDepositInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSeatSetFeeReceiver(): SeatSetFeeReceiverInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 31)) return null;
+    return SeatSetFeeReceiverInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSeatSetBuilderApproval(): SeatSetBuilderApprovalInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 32)) return null;
+    return SeatSetBuilderApprovalInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asResolveBadDebt(): ResolveBadDebtInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 33)) return null;
+    return ResolveBadDebtInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetRiskParams(): MarketSetRiskParamsInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 34)) return null;
+    return MarketSetRiskParamsInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformConfigInit(): PlatformConfigInitInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 35)) return null;
+    return PlatformConfigInitInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformConfigSet(): PlatformConfigSetInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 36)) return null;
+    return PlatformConfigSetInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformConfigActivate(): PlatformConfigActivateInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 37)) return null;
+    return PlatformConfigActivateInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformAdminPropose(): PlatformAdminProposeInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 38)) return null;
+    return PlatformAdminProposeInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformAdminAccept(): PlatformAdminAcceptInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 39)) return null;
+    return PlatformAdminAcceptInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformFeeClaim(): PlatformFeeClaimInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 40)) return null;
+    return PlatformFeeClaimInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformMarketBind(): PlatformMarketBindInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 41)) return null;
+    return PlatformMarketBindInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSetFeesV2(): MarketSetFeesV2Instruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 42)) return null;
+    return MarketSetFeesV2Instruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketConvertV1(): MarketConvertV1Instruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 43)) return null;
+    return MarketConvertV1Instruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkInit(): MarkInitInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 44)) return null;
+    return MarkInitInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkCrank(): MarkCrankInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 45)) return null;
+    return MarkCrankInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asGraduationAnnounce(): GraduationAnnounceInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 46)) return null;
+    return GraduationAnnounceInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asGraduationCrank(): GraduationCrankInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 47)) return null;
+    return GraduationCrankInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSettleSeat(): SettleSeatInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 48)) return null;
+    return SettleSeatInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkTighten(): MarkTightenInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 49)) return null;
+    return MarkTightenInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketSeed(): MarketSeedInstruction | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 50)) return null;
+    return MarketSeedInstruction.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+}
+
+export class PerpInstruction {
+  private view: DataView;
+  private static readonly __tnFieldOffset_payload = 1;
+  private __tnParams: PerpInstruction.Params;
+
+  private constructor(private buffer: Uint8Array, params?: PerpInstruction.Params) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = PerpInstruction.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("PerpInstruction: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: PerpInstruction.Params, fieldContext?: Record<string, number | bigint> }): PerpInstruction {
+    if (!buffer || buffer.length === undefined) throw new Error("PerpInstruction.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = PerpInstruction.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("PerpInstruction.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new PerpInstruction(new Uint8Array(buffer), params);
+    return instance;
+  }
+
+  dynamicParams(): PerpInstruction.Params {
+    return this.__tnParams;
+  }
+
+  static builder(): PerpInstructionBuilder {
+    return new PerpInstructionBuilder();
+  }
+
+  static fromBuilder(builder: PerpInstructionBuilder): PerpInstruction | null {
+    const buffer = builder.build();
+    const params = builder.dynamicParams();
+    return PerpInstruction.from_array(buffer, { params });
+  }
+
+  static readonly payloadVariantDescriptors = Object.freeze([
+    {
+      name: "market_record",
+      tag: 0,
+      payloadSize: 31,
+      payloadType: "PerpInstruction::payload::market_record",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketRecordInstruction),
+    },
+    {
+      name: "seat_create",
+      tag: 1,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::seat_create",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(SeatCreateInstruction),
+    },
+    {
+      name: "token_deposit",
+      tag: 2,
+      payloadSize: 23,
+      payloadType: "PerpInstruction::payload::token_deposit",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(TokenTransferInstruction),
+    },
+    {
+      name: "token_withdraw",
+      tag: 3,
+      payloadSize: 23,
+      payloadType: "PerpInstruction::payload::token_withdraw",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(TokenTransferInstruction),
+    },
+    {
+      name: "create_order_entry",
+      tag: 4,
+      payloadSize: null,
+      payloadType: "PerpInstruction::payload::create_order_entry",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(CreateOrderEntryInstruction),
+    },
+    {
+      name: "modify_order_entry",
+      tag: 5,
+      payloadSize: null,
+      payloadType: "PerpInstruction::payload::modify_order_entry",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ModifyOrderEntryInstruction),
+    },
+    {
+      name: "market_set_status",
+      tag: 8,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::market_set_status",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetStatusInstruction),
+    },
+    {
+      name: "market_create",
+      tag: 9,
+      payloadSize: null,
+      payloadType: "PerpInstruction::payload::market_create",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketCreateInstruction),
+    },
+    {
+      name: "exchange_initialize",
+      tag: 11,
+      payloadSize: null,
+      payloadType: "PerpInstruction::payload::exchange_initialize",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeInitializeInstruction),
+    },
+    {
+      name: "exchange_set_status",
+      tag: 12,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::exchange_set_status",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeSetStatusInstruction),
+    },
+    {
+      name: "exchange_set_admin",
+      tag: 13,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::exchange_set_admin",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeSetAdminInstruction),
+    },
+    {
+      name: "exchange_recover_admin",
+      tag: 14,
+      payloadSize: 15,
+      payloadType: "PerpInstruction::payload::exchange_recover_admin",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ExchangeRecoverAdminInstruction),
+    },
+    {
+      name: "market_set_exchange_status",
+      tag: 15,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::market_set_exchange_status",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetExchangeStatusInstruction),
+    },
+    {
+      name: "liquidate",
+      tag: 16,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::liquidate",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(LiquidateInstruction),
+    },
+    {
+      name: "market_set_oracle",
+      tag: 17,
+      payloadSize: 39,
+      payloadType: "PerpInstruction::payload::market_set_oracle",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetOracleInstruction),
+    },
+    {
+      name: "funding_update",
+      tag: 18,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::funding_update",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(FundingUpdateInstruction),
+    },
+    {
+      name: "market_set_funding",
+      tag: 19,
+      payloadSize: 31,
+      payloadType: "PerpInstruction::payload::market_set_funding",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetFundingInstruction),
+    },
+    {
+      name: "settle_funding",
+      tag: 20,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::settle_funding",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(SettleFundingInstruction),
+    },
+    {
+      name: "margin_account_create",
+      tag: 21,
+      payloadSize: null,
+      payloadType: "PerpInstruction::payload::margin_account_create",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginAccountCreateInstruction),
+    },
+    {
+      name: "margin_record",
+      tag: 22,
+      payloadSize: null,
+      payloadType: "PerpInstruction::payload::margin_record",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "margin_link",
+      tag: 23,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::margin_link",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginLinkInstruction),
+    },
+    {
+      name: "margin_unlink",
+      tag: 24,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::margin_unlink",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginLinkInstruction),
+    },
+    {
+      name: "margin_transfer",
+      tag: 25,
+      payloadSize: 15,
+      payloadType: "PerpInstruction::payload::margin_transfer",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarginTransferInstruction),
+    },
+    {
+      name: "market_set_vault",
+      tag: 26,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::market_set_vault",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetVaultInstruction),
+    },
+    {
+      name: "market_set_cross",
+      tag: 27,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::market_set_cross",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetCrossInstruction),
+    },
+    {
+      name: "market_set_fees",
+      tag: 28,
+      payloadSize: 23,
+      payloadType: "PerpInstruction::payload::market_set_fees",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetFeesInstruction),
+    },
+    {
+      name: "fee_claim",
+      tag: 29,
+      payloadSize: 15,
+      payloadType: "PerpInstruction::payload::fee_claim",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(FeeClaimInstruction),
+    },
+    {
+      name: "insurance_deposit",
+      tag: 30,
+      payloadSize: 15,
+      payloadType: "PerpInstruction::payload::insurance_deposit",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(InsuranceDepositInstruction),
+    },
+    {
+      name: "seat_set_fee_receiver",
+      tag: 31,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::seat_set_fee_receiver",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(SeatSetFeeReceiverInstruction),
+    },
+    {
+      name: "seat_set_builder_approval",
+      tag: 32,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::seat_set_builder_approval",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(SeatSetBuilderApprovalInstruction),
+    },
+    {
+      name: "resolve_bad_debt",
+      tag: 33,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::resolve_bad_debt",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(ResolveBadDebtInstruction),
+    },
+    {
+      name: "market_set_risk_params",
+      tag: 34,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::market_set_risk_params",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetRiskParamsInstruction),
+    },
+    {
+      name: "platform_config_init",
+      tag: 35,
+      payloadSize: null,
+      payloadType: "PerpInstruction::payload::platform_config_init",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformConfigInitInstruction),
+    },
+    {
+      name: "platform_config_set",
+      tag: 36,
+      payloadSize: 39,
+      payloadType: "PerpInstruction::payload::platform_config_set",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformConfigSetInstruction),
+    },
+    {
+      name: "platform_config_activate",
+      tag: 37,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::platform_config_activate",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformConfigActivateInstruction),
+    },
+    {
+      name: "platform_admin_propose",
+      tag: 38,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::platform_admin_propose",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformAdminProposeInstruction),
+    },
+    {
+      name: "platform_admin_accept",
+      tag: 39,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::platform_admin_accept",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformAdminAcceptInstruction),
+    },
+    {
+      name: "platform_fee_claim",
+      tag: 40,
+      payloadSize: 15,
+      payloadType: "PerpInstruction::payload::platform_fee_claim",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformFeeClaimInstruction),
+    },
+    {
+      name: "platform_market_bind",
+      tag: 41,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::platform_market_bind",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformMarketBindInstruction),
+    },
+    {
+      name: "market_set_fees_v2",
+      tag: 42,
+      payloadSize: 23,
+      payloadType: "PerpInstruction::payload::market_set_fees_v2",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSetFeesV2Instruction),
+    },
+    {
+      name: "market_convert_v1",
+      tag: 43,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::market_convert_v1",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketConvertV1Instruction),
+    },
+    {
+      name: "mark_init",
+      tag: 44,
+      payloadSize: null,
+      payloadType: "PerpInstruction::payload::mark_init",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarkInitInstruction),
+    },
+    {
+      name: "mark_crank",
+      tag: 45,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::mark_crank",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarkCrankInstruction),
+    },
+    {
+      name: "graduation_announce",
+      tag: 46,
+      payloadSize: 31,
+      payloadType: "PerpInstruction::payload::graduation_announce",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(GraduationAnnounceInstruction),
+    },
+    {
+      name: "graduation_crank",
+      tag: 47,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::graduation_crank",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(GraduationCrankInstruction),
+    },
+    {
+      name: "settle_seat",
+      tag: 48,
+      payloadSize: 7,
+      payloadType: "PerpInstruction::payload::settle_seat",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(SettleSeatInstruction),
+    },
+    {
+      name: "mark_tighten",
+      tag: 49,
+      payloadSize: 47,
+      payloadType: "PerpInstruction::payload::mark_tighten",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarkTightenInstruction),
+    },
+    {
+      name: "market_seed",
+      tag: 50,
+      payloadSize: 55,
+      payloadType: "PerpInstruction::payload::market_seed",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketSeedInstruction),
+    },
+  ] as const);
+
+  static __tnComputeSequentialLayout(view: DataView, buffer: Uint8Array): { params: Record<string, bigint> | null; offsets: Record<string, number> | null; derived: Record<string, bigint> | null } | null {
+    const __tnLength = buffer.length;
+    let __tnParamSeq_payload_payload_size: bigint | null = null;
+    let __tnFieldValue_discriminant: number | null = null;
+    let __tnCursorMutable = 0;
+    if (__tnCursorMutable + 1 > __tnLength) return null;
+    const __tnRead_discriminant = view.getUint8(__tnCursorMutable);
+    __tnFieldValue_discriminant = __tnRead_discriminant;
+    __tnCursorMutable += 1;
+    const __tnEnumTagValue_payload = __tnFieldValue_discriminant;
+    if (__tnEnumTagValue_payload === null) return null;
+    let __tnEnumSize_payload = 0;
+    switch (__tnToBigInt(__tnEnumTagValue_payload)) {
+      case 0n: break;
+      case 1n: break;
+      case 2n: break;
+      case 3n: break;
+      case 4n: break;
+      case 5n: break;
+      case 8n: break;
+      case 9n: break;
+      case 11n: break;
+      case 12n: break;
+      case 13n: break;
+      case 14n: break;
+      case 15n: break;
+      case 16n: break;
+      case 17n: break;
+      case 18n: break;
+      case 19n: break;
+      case 20n: break;
+      case 21n: break;
+      case 22n: break;
+      case 23n: break;
+      case 24n: break;
+      case 25n: break;
+      case 26n: break;
+      case 27n: break;
+      case 28n: break;
+      case 29n: break;
+      case 30n: break;
+      case 31n: break;
+      case 32n: break;
+      case 33n: break;
+      case 34n: break;
+      case 35n: break;
+      case 36n: break;
+      case 37n: break;
+      case 38n: break;
+      case 39n: break;
+      case 40n: break;
+      case 41n: break;
+      case 42n: break;
+      case 43n: break;
+      case 44n: break;
+      case 45n: break;
+      case 46n: break;
+      case 47n: break;
+      case 48n: break;
+      case 49n: break;
+      case 50n: break;
+      default: return null;
+    }
+    if (__tnCursorMutable > __tnLength) return null;
+    __tnEnumSize_payload = __tnLength - __tnCursorMutable;
+    __tnCursorMutable = __tnLength;
+    __tnParamSeq_payload_payload_size = __tnToBigInt(__tnEnumSize_payload);
+    const params: Record<string, bigint> = Object.create(null);
+    if (__tnParamSeq_payload_payload_size === null) return null;
+    params["payload_payload_size"] = __tnParamSeq_payload_payload_size as bigint;
+    return { params, offsets: null, derived: null };
+  }
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: PerpInstruction.Params; derived: Record<string, bigint> | null } | null {
+    if (buffer.length < 1) {
+      return null;
+    }
+    const __tnParam_payload_discriminant = __tnToBigInt(view.getUint8(0));
+    const __tnLayout = PerpInstruction.__tnComputeSequentialLayout(view, buffer);
+    if (!__tnLayout || !__tnLayout.params) return null;
+    const __tnSeqParams = __tnLayout.params;
+    const __tnParamSeq_payload_payload_size = __tnSeqParams["payload_payload_size"];
+    if (__tnParamSeq_payload_payload_size === undefined) return null;
+    const __tnExtractedParams = PerpInstruction.Params.fromValues({
+      payload_discriminant: __tnParam_payload_discriminant,
+      payload_payload_size: __tnParamSeq_payload_payload_size as bigint,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_discriminant(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_discriminant(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get discriminant(): number {
+    return this.get_discriminant();
+  }
+
+  set discriminant(value: number) {
+    this.set_discriminant(value);
+  }
+
+  payloadVariant(): typeof PerpInstruction.payloadVariantDescriptors[number] | null {
+    const tag: number | bigint | null = this.get_discriminant();
+    return PerpInstruction.payloadVariantDescriptors.find((variant) => __tnTagEquals(tag, variant.tag)) ?? null;
+  }
+
+  payload(): PerpInstruction_payload_Inner {
+    const descriptor = this.payloadVariant();
+    if (!descriptor) throw new Error("PerpInstruction: unknown payload variant");
+    const offset = PerpInstruction.__tnFieldOffset_payload;
+    const remaining = this.buffer.length - offset;
+    const payloadLength = descriptor.payloadSize ?? remaining;
+    if (payloadLength < 0 || offset + payloadLength > this.buffer.length) throw new Error("PerpInstruction: payload exceeds buffer bounds");
+    const slice = this.buffer.subarray(offset, offset + payloadLength);
+    return PerpInstruction_payload_Inner.__tnCreate(slice, descriptor, undefined);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_PerpInstruction.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_PerpInstruction, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(payload_discriminant: number | bigint, payload_payload_size: number | bigint): bigint {
+    const params = PerpInstruction.Params.fromValues({
+      payload_discriminant: payload_discriminant,
+      payload_payload_size: payload_payload_size,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: PerpInstruction.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["payload.discriminant"] = params.payload_discriminant;
+    record["payload.payload_size"] = params.payload_payload_size;
+    return record;
+  }
+
+  static footprintIrFromParams(params: PerpInstruction.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: PerpInstruction.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for PerpInstruction');
+    return __tnBigIntToNumber(irResult, 'PerpInstruction::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { payload_discriminant: number | bigint, payload_payload_size: number | bigint }): number {
+    const params = PerpInstruction.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: PerpInstruction.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: PerpInstruction.Params }): { ok: boolean; code?: string; consumed?: number; params?: PerpInstruction.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    } else {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      const supplied = params as unknown as Record<string, bigint>;
+      for (const [key, value] of Object.entries(extracted.params as unknown as Record<string, bigint>)) {
+        if (supplied[key] === undefined || __tnToBigInt(supplied[key]) !== __tnToBigInt(value)) return { ok: false, code: "tn.param_mismatch" };
+      }
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PerpInstruction::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'PerpInstruction::validate') : undefined;
+    if (this.__tnWalkTags(buffer) === null) return { ok: false, code: "tn.invalid_tag" };
+    return { ok: true, consumed, params };
+  }
+
+  /** Walks the value's bytes, checking every enum tag; its size, or null. */
+  private static __tnWalkTags(buffer: Uint8Array, ctx: Record<string, number | bigint> = {}): number | null {
+    void ctx;
+    return ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s1 = c;
+if (c + 1 > b.length) return null; const x2 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+let t3: number | null = null;
+switch ((x2) as bigint | null) {
+  case 0n: t3 = 31; break;
+  case 1n: t3 = 7; break;
+  case 2n: t3 = 23; break;
+  case 3n: t3 = 23; break;
+  case 4n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s4 = c;
+if (c + 1 > b.length) return null; const x5 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x6 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+const av7 = v; const ao8 = c;
+if (c + 5 > b.length) return null; c += 5;
+if (c + 8 > b.length) return null; const x9 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x10 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x11 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
+const n12 = __tnU64Op("mul", __tnU64Op("and", __tnU64Op("shr", x5, 6n), 1n), 16n); if (n12 === null || n12 < 0n) return null;
+if (BigInt(c) + n12 * 1n > BigInt(b.length)) return null; c += Number(n12 * 1n);
+void s4;
+return c; })(b.subarray(c)); break;
+  case 5n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s13 = c;
+if (c + 1 > b.length) return null; const x14 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x15 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x16 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 4 > b.length) return null; const x17 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x18 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x19 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
+const n20 = __tnU64Op("add", __tnU64Op("mul", __tnU64Op("and", __tnU64Op("shr", x14, 1n), 1n), 16n), __tnU64Op("mul", __tnU64Op("and", __tnU64Op("shr", x14, 2n), 1n), 8n)); if (n20 === null || n20 < 0n) return null;
+if (BigInt(c) + n20 * 1n > BigInt(b.length)) return null; c += Number(n20 * 1n);
+void s13;
+return c; })(b.subarray(c)); break;
+  case 8n: t3 = 7; break;
+  case 9n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s21 = c;
+if (c + 1 > b.length) return null; const x22 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x23 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x24 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x25 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 8 > b.length) return null; const x26 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x27 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x28 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x29 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 2 > b.length) return null; const x30 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x31 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x32 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x33 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x34 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x35 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x36 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x37 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x38 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x39 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x40 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 2 > b.length) return null; const x41 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x42 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x43 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x44 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 8 > b.length) return null; const x45 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x46 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x47 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x48 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x49 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+const n50 = x36; if (n50 === null || n50 < 0n) return null;
+if (BigInt(c) + n50 * 1n > BigInt(b.length)) return null; c += Number(n50 * 1n);
+const n51 = x37; if (n51 === null || n51 < 0n) return null;
+if (BigInt(c) + n51 * 1n > BigInt(b.length)) return null; c += Number(n51 * 1n);
+const n52 = x38; if (n52 === null || n52 < 0n) return null;
+if (BigInt(c) + n52 * 1n > BigInt(b.length)) return null; c += Number(n52 * 1n);
+const n53 = x39; if (n53 === null || n53 < 0n) return null;
+if (BigInt(c) + n53 * 1n > BigInt(b.length)) return null; c += Number(n53 * 1n);
+const n54 = x40; if (n54 === null || n54 < 0n) return null;
+if (BigInt(c) + n54 * 1n > BigInt(b.length)) return null; c += Number(n54 * 1n);
+void s21;
+return c; })(b.subarray(c)); break;
+  case 11n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s55 = c;
+if (c + 1 > b.length) return null; const x56 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x57 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x58 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x59 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x60 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x61 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x62 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const n63 = x62; if (n63 === null || n63 < 0n) return null;
+if (BigInt(c) + n63 * 1n > BigInt(b.length)) return null; c += Number(n63 * 1n);
+void s55;
+return c; })(b.subarray(c)); break;
+  case 12n: t3 = 7; break;
+  case 13n: t3 = 7; break;
+  case 14n: t3 = 15; break;
+  case 15n: t3 = 7; break;
+  case 16n: t3 = 7; break;
+  case 17n: t3 = 39; break;
+  case 18n: t3 = 7; break;
+  case 19n: t3 = 31; break;
+  case 20n: t3 = 7; break;
+  case 21n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s64 = c;
+if (c + 1 > b.length) return null; const x65 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x66 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x67 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x68 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x69 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x70 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const n71 = x70; if (n71 === null || n71 < 0n) return null;
+if (BigInt(c) + n71 * 1n > BigInt(b.length)) return null; c += Number(n71 * 1n);
+void s64;
+return c; })(b.subarray(c)); break;
+  case 22n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s72 = c;
+if (c + 1 > b.length) return null; const x73 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x74 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 1 > b.length) return null; const x75 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x76 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x77 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+const n78 = x75; if (n78 === null || n78 < 0n) return null;
+if (BigInt(c) + n78 * 4n > BigInt(b.length)) return null; c += Number(n78 * 4n);
+const n79 = __tnU64Op("mul", __tnU64Op("and", x75, 1n), 4n); if (n79 === null || n79 < 0n) return null;
+if (BigInt(c) + n79 * 1n > BigInt(b.length)) return null; c += Number(n79 * 1n);
+void s72;
+return c; })(b.subarray(c)); break;
+  case 23n: t3 = 7; break;
+  case 24n: t3 = 7; break;
+  case 25n: t3 = 15; break;
+  case 26n: t3 = 7; break;
+  case 27n: t3 = 7; break;
+  case 28n: t3 = 23; break;
+  case 29n: t3 = 15; break;
+  case 30n: t3 = 15; break;
+  case 31n: t3 = 7; break;
+  case 32n: t3 = 7; break;
+  case 33n: t3 = 7; break;
+  case 34n: t3 = 7; break;
+  case 35n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s80 = c;
+if (c + 1 > b.length) return null; const x81 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x82 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x83 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x84 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x85 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x86 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x87 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const s88 = c;
+if (c + 4 > b.length) return null; const x89 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x90 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x91 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x92 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x93 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x94 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x95 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+void s88;
+const n96 = x87; if (n96 === null || n96 < 0n) return null;
+if (BigInt(c) + n96 * 1n > BigInt(b.length)) return null; c += Number(n96 * 1n);
+void s80;
+return c; })(b.subarray(c)); break;
+  case 36n: t3 = 39; break;
+  case 37n: t3 = 7; break;
+  case 38n: t3 = 7; break;
+  case 39n: t3 = 7; break;
+  case 40n: t3 = 15; break;
+  case 41n: t3 = 7; break;
+  case 42n: t3 = 23; break;
+  case 43n: t3 = 7; break;
+  case 44n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s97 = c;
+if (c + 1 > b.length) return null; const x98 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x99 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x100 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x101 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x102 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x103 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x104 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x105 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x106 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x107 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x108 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x109 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x110 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x111 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x112 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x113 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x114 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x115 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x116 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x117 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x118 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x119 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x120 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const s121 = c;
+const av122 = v; const ao123 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s121;
+const n124 = x105; if (n124 === null || n124 < 0n) return null;
+if (BigInt(c) + n124 * 1n > BigInt(b.length)) return null; c += Number(n124 * 1n);
+void s97;
+return c; })(b.subarray(c)); break;
+  case 45n: t3 = 7; break;
+  case 46n: t3 = 31; break;
+  case 47n: t3 = 7; break;
+  case 48n: t3 = 7; break;
+  case 49n: t3 = 47; break;
+  case 50n: t3 = 55; break;
+  default: return null;
+}
+if (t3 === null || c + t3 > b.length) return null; c += t3;
+void s1;
+return c; })(buffer);
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: PerpInstruction.Params }): PerpInstruction | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new PerpInstruction(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace PerpInstruction {
+  export type Params = {
+    /** ABI path: payload.discriminant */
+    readonly payload_discriminant: bigint;
+    /** ABI path: payload.payload_size */
+    readonly payload_payload_size: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    payload_discriminant: "payload.discriminant",
+    payload_payload_size: "payload.payload_size",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { payload_discriminant: number | bigint, payload_payload_size: number | bigint }): Params {
+      return {
+        payload_discriminant: __tnToBigInt(input.payload_discriminant),
+        payload_payload_size: __tnToBigInt(input.payload_payload_size),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { payload_discriminant: number | bigint, payload_payload_size: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+export class PerpInstructionBuilder {
+  private __tnPrefixBuffer: Uint8Array;
+  private __tnPrefixView: DataView;
+  private __tnField_discriminant: number | null = null;
+  private __tnPayload_payload: { descriptor: typeof PerpInstruction.payloadVariantDescriptors[number]; bytes: Uint8Array } | null = null;
+  private __tnCachedParams: PerpInstruction.Params | null = null;
+  private __tnLastBuffer: Uint8Array | null = null;
+  private __tnLastParams: PerpInstruction.Params | null = null;
+  private __tnVariantSelector_payload?: __TnVariantSelectorResult<PerpInstructionBuilder>;
+
+  constructor() {
+    this.__tnPrefixBuffer = new Uint8Array(1);
+    this.__tnPrefixView = new DataView(this.__tnPrefixBuffer.buffer, this.__tnPrefixBuffer.byteOffset, this.__tnPrefixBuffer.byteLength);
+  }
+
+  private __tnInvalidate(): void {
+    this.__tnCachedParams = null;
+    this.__tnLastBuffer = null;
+    this.__tnLastParams = null;
+  }
+
+  private __tnAssign_discriminant(value: number): void {
+    this.__tnField_discriminant = value;
+    this.__tnInvalidate();
+  }
+
+  set_discriminant(value: number): this {
+    this.__tnAssign_discriminant(value);
+    return this;
+  }
+
+  payload(): __TnVariantSelectorResult<PerpInstructionBuilder> {
+    if (!this.__tnVariantSelector_payload) {
+      this.__tnVariantSelector_payload = __tnCreateVariantSelector(this, PerpInstruction.payloadVariantDescriptors, (descriptor, payload) => {
+        this.__tnPayload_payload = { descriptor, bytes: new Uint8Array(payload) };
+        this.__tnAssign_discriminant(descriptor.tag);
+      });
+    }
+    return this.__tnVariantSelector_payload!;
+  }
+
+  build(): Uint8Array {
+    const params = this.__tnComputeParams();
+    if (this.__tnField_discriminant === null) throw new Error("PerpInstructionBuilder: field 'discriminant' must be set before build");
+    if (!this.__tnPayload_payload) throw new Error("PerpInstructionBuilder: payload variant not selected");
+    const payloadLength = this.__tnPayload_payload.bytes.length;
+    const requiredSize = 1 + payloadLength;
+    const footprintSize = PerpInstruction.footprintFromParams(params);
+    const size = Math.max(requiredSize, footprintSize);
+    const buffer = new Uint8Array(size);
+    this.__tnWriteInto(buffer);
+    this.__tnValidateOrThrow(buffer, params);
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    const params = this.__tnComputeParams();
+    if (this.__tnField_discriminant === null) throw new Error("PerpInstructionBuilder: field 'discriminant' must be set before build");
+    if (!this.__tnPayload_payload) throw new Error("PerpInstructionBuilder: payload variant not selected");
+    const payloadLength = this.__tnPayload_payload.bytes.length;
+    const requiredSize = 1 + payloadLength;
+    const footprintSize = PerpInstruction.footprintFromParams(params);
+    const size = Math.max(requiredSize, footprintSize);
+    if (target.length - offset < size) throw new Error("PerpInstructionBuilder: target buffer too small");
+    const slice = target.subarray(offset, offset + size);
+    this.__tnWriteInto(slice);
+    this.__tnValidateOrThrow(slice, params);
+    return target;
+  }
+
+  finish(): PerpInstruction {
+    const buffer = this.build();
+    const params = this.__tnLastParams ?? this.__tnComputeParams();
+    const view = PerpInstruction.from_array(buffer, { params });
+    if (!view) throw new Error("PerpInstructionBuilder: failed to finalize view");
+    return view;
+  }
+
+  finishView(): PerpInstruction {
+    return this.finish();
+  }
+
+  dynamicParams(): PerpInstruction.Params {
+    return this.__tnComputeParams();
+  }
+
+  private __tnComputeParams(): PerpInstruction.Params {
+    if (this.__tnCachedParams) return this.__tnCachedParams;
+    const params = PerpInstruction.Params.fromValues({
+      payload_discriminant: (() => { if (this.__tnField_discriminant === null) throw new Error("PerpInstructionBuilder: missing enum tag"); return __tnToBigInt(this.__tnField_discriminant); })(),
+      payload_payload_size: (() => { if (!this.__tnPayload_payload) throw new Error("PerpInstructionBuilder: payload 'payload' must be selected before build"); return __tnToBigInt(this.__tnPayload_payload.bytes.length); })(),
+    });
+    this.__tnCachedParams = params;
+    return params;
+  }
+
+  private __tnWriteInto(target: Uint8Array): void {
+    if (this.__tnField_discriminant === null) throw new Error("PerpInstructionBuilder: field 'discriminant' must be set before build");
+    if (!this.__tnPayload_payload) throw new Error("PerpInstructionBuilder: payload variant not selected");
+    const view = new DataView(target.buffer, target.byteOffset, target.byteLength);
+    target.set(this.__tnPrefixBuffer, 0);
+    view.setUint8(0, this.__tnField_discriminant);
+    target.set(this.__tnPayload_payload.bytes, 1);
+  }
+
+  private __tnValidateOrThrow(buffer: Uint8Array, params: PerpInstruction.Params): void {
+    const result = PerpInstruction.validate(buffer, { params });
+    if (!result.ok) {
+      throw new Error(`${ PerpInstruction }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
+    }
+    this.__tnLastParams = result.params ?? params;
+    this.__tnLastBuffer = buffer;
+  }
+}
+
+__tnRegisterFootprint("PerpInstruction", (params) => PerpInstruction.__tnInvokeFootprint(params));
+__tnRegisterValidate("PerpInstruction", (buffer, params) => PerpInstruction.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("PerpInstruction", (buffer) => { const result = PerpInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
 /* ----- TYPE DEFINITION FOR PerpProgramAccount ----- */
 
 const __tn_ir_PerpProgramAccount = {
@@ -27932,6 +40832,10 @@ export class PerpProgramAccount_payload_Inner {
       if (__tnTagEquals(tag, 3)) descriptor = { name: "margin_account_v1", tag: 3, payloadSize: 431 };
       if (__tnTagEquals(tag, 4)) descriptor = { name: "order_arena_v1", tag: 4, payloadSize: null };
       if (__tnTagEquals(tag, 5)) descriptor = { name: "cbook_v1", tag: 5, payloadSize: null };
+      if (__tnTagEquals(tag, 6)) descriptor = { name: "market_v2", tag: 6, payloadSize: null };
+      if (__tnTagEquals(tag, 7)) descriptor = { name: "platform_config_v1", tag: 7, payloadSize: 199 };
+      if (__tnTagEquals(tag, 8)) descriptor = { name: "market_v3", tag: 8, payloadSize: null };
+      if (__tnTagEquals(tag, 9)) descriptor = { name: "mark_v1", tag: 9, payloadSize: 447 };
     }
     return new PerpProgramAccount_payload_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
   }
@@ -27967,6 +40871,26 @@ export class PerpProgramAccount_payload_Inner {
   asCbookV1(): CbookAccount | null {
     if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 5)) return null;
     return CbookAccount.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketV2(): SeatArenaV2Account | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 6)) return null;
+    return SeatArenaV2Account.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asPlatformConfigV1(): PlatformConfigAccountPayload | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 7)) return null;
+    return PlatformConfigAccountPayload.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarketV3(): SeatArenaV3Account | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 8)) return null;
+    return SeatArenaV3Account.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMarkV1(): MarkAccountPayload | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 9)) return null;
+    return MarkAccountPayload.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
   }
 
 }
@@ -28052,6 +40976,34 @@ export class PerpProgramAccount {
       payloadType: "PerpProgramAccount::payload::cbook_v1",
       createPayloadBuilder: () => null,
     },
+    {
+      name: "market_v2",
+      tag: 6,
+      payloadSize: null,
+      payloadType: "PerpProgramAccount::payload::market_v2",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "platform_config_v1",
+      tag: 7,
+      payloadSize: 199,
+      payloadType: "PerpProgramAccount::payload::platform_config_v1",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(PlatformConfigAccountPayload),
+    },
+    {
+      name: "market_v3",
+      tag: 8,
+      payloadSize: null,
+      payloadType: "PerpProgramAccount::payload::market_v3",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "mark_v1",
+      tag: 9,
+      payloadSize: 447,
+      payloadType: "PerpProgramAccount::payload::mark_v1",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarkAccountPayload),
+    },
   ] as const);
 
   static __tnComputeSequentialLayout(view: DataView, buffer: Uint8Array): { params: Record<string, bigint> | null; offsets: Record<string, number> | null; derived: Record<string, bigint> | null } | null {
@@ -28072,6 +41024,10 @@ export class PerpProgramAccount {
       case 3n: break;
       case 4n: break;
       case 5n: break;
+      case 6n: break;
+      case 7n: break;
+      case 8n: break;
+      case 9n: break;
       default: return null;
     }
     if (__tnCursorMutable > __tnLength) return null;
@@ -28339,6 +41295,196 @@ const n100 = __tnU64Op("div", __tnU64Op("sub", __tnToBigInt(b.length - s94), 15n
 if (BigInt(c) + n100 * 8n > BigInt(b.length)) return null; c += Number(n100 * 8n);
 void s94;
 return c; })(b.subarray(c)); break;
+  case 6n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s101 = c;
+const s102 = c;
+if (c + 1 > b.length) return null; const x103 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x104 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x105 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x106 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x107 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 8 > b.length) return null; const x108 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x109 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x110 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x111 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x112 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x113 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x114 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+const s115 = c;
+const av116 = v; const ao117 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s115;
+const s118 = c;
+const av119 = v; const ao120 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s118;
+const s121 = c;
+const av122 = v; const ao123 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s121;
+const s124 = c;
+const av125 = v; const ao126 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s124;
+const s127 = c;
+const av128 = v; const ao129 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s127;
+const s130 = c;
+const av131 = v; const ao132 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s130;
+if (c + 8 > b.length) return null; const x133 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x134 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x135 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x136 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x137 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x138 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x139 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x140 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x141 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x142 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x143 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x144 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 2 > b.length) return null; const x145 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 1 > b.length) return null; const x146 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x147 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 8 > b.length) return null; const x148 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x149 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x150 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x151 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x152 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x153 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x154 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x155 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x156 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x157 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x158 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x159 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x160 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x161 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x162 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x163 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x164 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x165 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x166 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x167 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x168 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x169 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x170 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x171 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 2 > b.length) return null; const x172 = __tnU64(__tnToBigInt(v.getInt16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x173 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x174 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x175 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x176 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x177 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+void s102;
+const s178 = c;
+const av179 = v; const ao180 = c;
+if (c + 116 > b.length) return null; c += 116;
+if (c + 4 > b.length) return null; const x181 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x182 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+void s178;
+const n183 = __tnU64Op("div", __tnU64Op("sub", __tnToBigInt(b.length - s101), 639n), 128n); if (n183 === null || n183 < 0n) return null;
+if (BigInt(c) + n183 * 128n > BigInt(b.length)) return null; c += Number(n183 * 128n);
+void s101;
+return c; })(b.subarray(c)); break;
+  case 7n: t3 = 199; break;
+  case 8n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s184 = c;
+const s185 = c;
+if (c + 1 > b.length) return null; const x186 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x187 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x188 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x189 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x190 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 8 > b.length) return null; const x191 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x192 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x193 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x194 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x195 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x196 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x197 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+const s198 = c;
+const av199 = v; const ao200 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s198;
+const s201 = c;
+const av202 = v; const ao203 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s201;
+const s204 = c;
+const av205 = v; const ao206 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s204;
+const s207 = c;
+const av208 = v; const ao209 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s207;
+const s210 = c;
+const av211 = v; const ao212 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s210;
+const s213 = c;
+const av214 = v; const ao215 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s213;
+if (c + 8 > b.length) return null; const x216 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x217 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x218 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x219 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x220 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x221 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x222 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x223 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x224 = __tnU64(__tnToBigInt(v.getInt32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x225 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x226 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x227 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 2 > b.length) return null; const x228 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 1 > b.length) return null; const x229 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 1 > b.length) return null; const x230 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 8 > b.length) return null; const x231 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x232 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x233 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x234 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x235 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x236 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x237 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x238 = __tnU64(__tnToBigInt(v.getBigInt64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x239 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x240 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x241 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x242 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x243 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x244 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x245 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x246 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x247 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x248 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x249 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x250 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x251 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x252 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x253 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x254 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 2 > b.length) return null; const x255 = __tnU64(__tnToBigInt(v.getInt16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x256 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x257 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x258 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x259 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x260 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+void s185;
+const s261 = c;
+const av262 = v; const ao263 = c;
+if (c + 116 > b.length) return null; c += 116;
+if (c + 4 > b.length) return null; const x264 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x265 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+void s261;
+const n266 = __tnU64Op("div", __tnU64Op("sub", __tnToBigInt(b.length - s184), 639n), 128n); if (n266 === null || n266 < 0n) return null;
+if (BigInt(c) + n266 * 128n > BigInt(b.length)) return null; c += Number(n266 * 128n);
+void s184;
+return c; })(b.subarray(c)); break;
+  case 9n: t3 = 447; break;
   default: return null;
 }
 if (t3 === null || c + t3 > b.length) return null; c += t3;

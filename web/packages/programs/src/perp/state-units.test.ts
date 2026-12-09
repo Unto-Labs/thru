@@ -14,7 +14,7 @@ import {
 } from './index';
 import { simulatedRpc } from './sdk/test-rpc';
 
-/* The vectors match thru-perps/tests/test_txn_perp_program/test_state_units.c,
+/* The vectors match the program's LiteVM test_state_units.c,
    which runs the same books through the program in LiteVM and checks that
    the estimated units are exactly what the transaction consumes. */
 

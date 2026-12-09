@@ -133,6 +133,14 @@ export function perpFeesFromIndexer(json: Json): PerpMarketFees {
     pendingTakerFeePpm: int(json.pendingTakerFeePpm, 'fees.pendingTakerFeePpm'),
     pendingBuilderFeeCapPpm: int(json.pendingBuilderFeeCapPpm, 'fees.pendingBuilderFeeCapPpm'),
     pendingActivationNs: big(json.pendingActivationNs, 'fees.pendingActivationNs'),
+    /* Market header v2 (signed maker fee, platform binding): an older
+       indexer omits them, and getFees then reads the binding from the chain. */
+    ...(json.makerFeePpm !== undefined ? { makerFeePpm: int(json.makerFeePpm, 'fees.makerFeePpm') } : {}),
+    ...(json.pendingMakerFeePpm !== undefined ? { pendingMakerFeePpm: int(json.pendingMakerFeePpm, 'fees.pendingMakerFeePpm') } : {}),
+    ...(json.pendingMaker !== undefined ? { pendingMaker: json.pendingMaker === true } : {}),
+    ...(json.platformBound !== undefined ? { platformBound: json.platformBound === true } : {}),
+    ...(json.platformFeeBalance !== undefined ? { platformFeeBalance: big(json.platformFeeBalance, 'fees.platformFeeBalance') } : {}),
+    ...(json.accountType !== undefined ? { accountType: int(json.accountType, 'fees.accountType') } : {}),
   };
 }
 

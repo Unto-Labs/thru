@@ -11,6 +11,14 @@ docker_restart_on_error=0
 tmpfs_key="$(printf '%s' "${tmpfs_key}" | tr -c 'A-Za-z0-9_.-' '-')"
 tmpfs_root="/dev/shm/thru-medium-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${GITHUB_JOB}-${tmpfs_key}"
 
+# Hardened runners have no passwordless sudo, so /dev/shm cannot be resized
+# and dockerd cannot be moved onto a tmpfs. Their jobs keep Docker on the
+# runner's own disk; leaving MEDIUM_TMPFS_ROOT unset makes cleanup a no-op.
+if ! sudo -n true 2>/dev/null; then
+  echo "No passwordless sudo (hardened runner): skipping the tmpfs offload"
+  exit 0
+fi
+
 echo "Preparing medium-runner tmpfs offload at ${tmpfs_root}"
 sudo mount -o "remount,size=${tmpfs_size}" /dev/shm
 

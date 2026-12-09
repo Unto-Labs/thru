@@ -223,11 +223,18 @@ export async function runPasskeyCeremony<T>(
         void attempt.then(
           (value) => finish({ value }),
           (error) => {
+            /* Cancelling or closing a review window declines the request, as
+               it does for a window the first click opened. */
+            const declined = opened !== null && restriction?.reason === 'consent-window';
             closePopup(opened);
             opened = null;
             if (settled) return;
             if (signal.aborted) {
               onAbort();
+              return;
+            }
+            if (declined) {
+              finish({ error });
               return;
             }
             const refused = allowPopup ? classifyIframeRestriction(error, action) : null;

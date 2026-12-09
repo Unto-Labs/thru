@@ -8,7 +8,8 @@ import {
   requestPasskeyPopup,
   setPasskeyPopupErrorDetails,
 } from './popup';
-import type { PasskeyPopupRequest } from './types';
+import { setPasskeyPopupReview } from './capabilities';
+import type { PasskeyPopupRequest, PasskeyPopupReview } from './types';
 
 const ORIGIN = 'https://wallet.example';
 const GET_PAYLOAD = {
@@ -71,6 +72,54 @@ describe('popup ceremony reporting', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  describe('approval review payload', () => {
+    afterEach(() => setPasskeyPopupReview?.(null));
+
+    it('posts the review set at send time to the popup', async () => {
+      setPasskeyPopupReview(null);
+      const harness = createHarness();
+      const pending = requestPasskeyPopup('get', GET_PAYLOAD);
+      const review: PasskeyPopupReview = {
+        site: { appName: 'Meridian', origin: 'https://meridian.xyz' },
+        title: 'Approve transaction',
+        account: 'taAccount',
+        rows: [{ label: 'Program', value: 'taProgram' }],
+      };
+      setPasskeyPopupReview(review);
+      const request = harness.ready();
+      harness.emit({
+        type: PASSKEY_POPUP_RESPONSE_EVENT,
+        requestId: request.requestId,
+        success: true,
+        result: {},
+      });
+      await pending;
+
+      expect(harness.popup.postMessage).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ review }),
+        ORIGIN
+      );
+      harness.expectCleanedUp();
+    });
+
+    it('omits the review key when no review is set', async () => {
+      setPasskeyPopupReview(null);
+      const harness = createHarness();
+      const pending = requestPasskeyPopup('get', GET_PAYLOAD);
+      const request = harness.ready();
+      harness.emit({
+        type: PASSKEY_POPUP_RESPONSE_EVENT,
+        requestId: request.requestId,
+        success: true,
+        result: {},
+      });
+      await pending;
+
+      expect(request).not.toHaveProperty('review');
+      harness.expectCleanedUp();
+    });
   });
 
   it('aborting closes the window and removes listeners and timers', async () => {

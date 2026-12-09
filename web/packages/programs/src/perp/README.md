@@ -176,7 +176,8 @@ authority and must be the signer.
 | `liquidate` | `market, owner, targetSeatIndex` | The owner's seat takes the target's position. Cross targets and cross liquidators get their margin records. |
 | `registerBuilderCode` | `market, owner, seatIndex?` | The owner's empty seat becomes its builder fee seat; the seat index is the builder code. Irreversible. |
 | `approveBuilder` / `revokeBuilder` | `market, owner, builder, maxFeePpm` / `market, owner` | Lets one builder charge the seat's resting orders as maker. |
-| `setFees` | `market, authority, takerFeePpm, makerRebatePpm, builderFeeCapPpm, feeInsuranceSharePpm, liqInsuranceSharePpm` | Market authority. Increases of the taker fee and builder cap wait an hour. |
+| `setFees` | `market, authority, takerFeePpm, makerRebatePpm \| makerFeePpm, builderFeeCapPpm, feeInsuranceSharePpm, liqInsuranceSharePpm` | Market authority. Raises of the taker fee, builder cap and maker fee (a rebate cut) wait an hour; a rebate above the taker fee in effect drops to it at once and the rest waits. `makerFeePpm` is signed. |
+| `getPlatformConfig` | | The platform config (admin, live and pending fees and bounds), or null. |
 | `claimFees` | `market, authority, amountAtoms?, seatIndex?` | Market authority. Moves protocol fees (default all) into its own seat. Refused while the market has bad debt. |
 | `depositInsurance` | `market, owner, amount \| amountAtoms, seatIndex?` | Moves free collateral of the seat into the market's insurance balance. Allowed while the market is frozen for bad debt. |
 | `resolveBadDebt` | `market` | Permissionless. Runs the market's bad debt through the loss waterfall. Refused when nothing could cover any of it. |
@@ -195,18 +196,35 @@ A value off the tick or lot grid fails unless you pass `rounding: 'down' |
 
 ## Fees and builder codes
 
-The program charges trading fees and pays builder codes
-(`thru-perps/PLAN-FEES.md`). Every rate starts at 0; the market authority
+The program charges trading fees and pays builder codes. Every rate starts at 0; the market authority
 turns them on with `setFees`.
 
 `getFees(market)` returns the rates in effect, a pending increase and the
 fee and insurance balances. All rates are ppm of filled notional (10,000 =
 1%):
 
-- the taker pays `takerFeePpm` (rounded up), the maker of each fill gets
-  `makerRebatePpm` (rounded down) out of it;
+- the taker pays `takerFeePpm` (rounded up); the maker fee is signed
+  (`makerFeePpm`): below 0 the maker of each fill gets a rebate (rounded
+  down, at most that fill's taker fee: `makerRebatePpm` is its size), above
+  0 the maker pays it (rounded down);
 - a builder code adds the builder's rate, at most 1% and at most the
   market's `builderFeeCapPpm`.
+
+**Platform fees.** A market bound to the platform (`fees.platformBound`)
+also pays the platform's pair on top, each level rounded on its own.
+`getFees` returns `marketFees`,
+`platform` (zeros for an unbound market) and `effective` (their sum);
+`perpQuoteTakerFees(rates, fills, builderPpm, platformPair)` previews a
+trade to the atom (per level: taker `ceil(N * t)` telescoped, maker
+`floor(n * m)` or a rebate clamped to that fill's level taker fee; the
+market's net splits into insurance and the fee balance, the platform's goes
+to `platformFeeBalance`), and `perpFeePerLot(market, price, taker, builder,
+platformTaker)` sizes taker capacity. The transaction builders name the
+platform config (`derivePerpPlatformConfigAddress`) in a bound market's
+order and fee-set records; the platform admin's builders are
+`platformConfigInitTx`, `platformConfigSetTx`, `platformConfigActivateTx`,
+`platformAdminProposeTx`, `platformAdminAcceptTx`, `platformFeeClaimTx`,
+`platformMarketBindTx`, and `marketConvertV1Tx` turns a v2 market back.
 
 **A builder code is a fee seat index in one market.** A builder gets one
 per market:
@@ -250,7 +268,7 @@ The FEE event (type 18, `parsePerpEvent`) reports every charge.
 
 ## Loss waterfall
 
-The program covers losses with a waterfall (`thru-perps/PLAN-WATERFALL.md`).
+The program covers losses with a waterfall.
 When a liquidation leaves a loss that the seat's collateral cannot cover, the
 market covers it from, in order:
 

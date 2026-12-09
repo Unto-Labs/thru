@@ -51,6 +51,21 @@ export interface PasskeyPopupContext {
   preferStoredPasskey?: boolean;
 }
 
+/** What the user is approving, shown in the wallet's own top-level window when
+ *  the host page could hide the framed sheet. Plain data: it crosses postMessage. */
+export interface PasskeyPopupReview {
+  site: PasskeyPopupContext;
+  title: string;
+  description?: string;
+  account: string;
+  rows: { label: string; value: string; isAddress?: boolean }[];
+  /** What the wallet itself read from the transaction, for Developer mode:
+   *  the accounts it touches, its decoded instruction and its raw bytes. */
+  accounts?: { name: string; address: string; roles: string[] }[];
+  instruction?: { typeName: string; value?: unknown; error?: string };
+  rawHex?: string;
+}
+
 /**
  * Options for stored passkey signing in embedded contexts.
  */
@@ -119,6 +134,8 @@ export interface PasskeyPopupRequest {
   requestId: string;
   action: PasskeyPopupAction;
   payload: PasskeyPopupRequestPayload;
+  /** Approval details to review in the wallet's own window. */
+  review?: PasskeyPopupReview;
   /** Whether the popup may show raw error text; set by the opener with
    *  setPasskeyPopupErrorDetails. Absent means show only that it failed. */
   showErrorDetails?: boolean;

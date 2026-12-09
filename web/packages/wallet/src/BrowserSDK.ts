@@ -314,6 +314,10 @@ export class BrowserSDK implements WalletSDK {
     waitForDeposit: (params) => this.waitForDepositBalance(params),
     formatAmount: (amountRaw, destination) =>
       this.formatDepositAmount(amountRaw, destination),
+    getBankTransfers: async (params) => {
+      if (!this.initialized) await this.initialize();
+      return this.provider.getBankTransfers(params);
+    },
   });
 
   private readonly iframeUrl: string;

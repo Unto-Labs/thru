@@ -36,6 +36,7 @@ describe("deposit API", () => {
       getAccountState: vi.fn(),
       waitForDeposit: vi.fn(),
       formatAmount: vi.fn(),
+      getBankTransfers: vi.fn(),
     };
 
     const api = createDepositsApi(delegate);
@@ -52,6 +53,7 @@ describe("deposit API", () => {
       getAccountState: vi.fn(),
       waitForDeposit: vi.fn(),
       formatAmount: vi.fn(),
+      getBankTransfers: vi.fn(),
     });
 
     const sources = await api(["unifold", "coinbase"]).getCryptoSources();

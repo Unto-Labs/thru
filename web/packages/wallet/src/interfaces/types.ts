@@ -63,6 +63,8 @@ export interface ThruSigningContext {
 export type ThruSigningSessionTimestamp = Date | number | bigint | string;
 
 export interface ThruSigningSessionCreateOptions {
+  /** Must be the connected account, which is the default. It does not select
+   *  an account: the wallet refuses another one, so switch accounts first. */
   walletAddress?: string;
   durationSeconds?: number;
   expiresAt?: ThruSigningSessionTimestamp;

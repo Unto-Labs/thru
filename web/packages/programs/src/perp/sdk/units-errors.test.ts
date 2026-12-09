@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { TransactionVmError } from '@thru/sdk/proto';
 import * as perp from '../index';
+import { PerpError } from '../abi/thru/program/perp/types';
 import {
   PERP_ERROR_CODES,
   TransactionFailedError,
@@ -26,29 +25,15 @@ import {
   perpTicksToPrice,
 } from './units';
 
-const REPO = fileURLToPath(new URL('../../../../../../', import.meta.url));
-
-/** NAME -> value of every TN_PERP_ERR_* in tn_perp_program/errors.h, through the CLOB header it aliases. */
-function headerErrors(): Map<string, number> {
-  const perpHeader = readFileSync(`${REPO}thru-perps/tn_perp_program/errors.h`, 'utf8');
-  const clobHeader = readFileSync(`${REPO}programs/c/examples/tn_clob_program/errors.h`, 'utf8');
-  const defines = new Map<string, string>();
-  for (const text of [clobHeader, perpHeader]) {
-    for (const match of text.matchAll(/^#define\s+(TN_(?:CLOB|PERP)_ERR_\w+)\s+(.+?)\s*(?:\/\*.*)?$/gm)) defines.set(match[1]!, match[2]!.trim());
-  }
-  const value = (name: string): number => {
-    const raw = defines.get(name)!;
-    if (defines.has(raw)) return value(raw);
-    return Number(raw.replace(/[()UL\s]/g, ''));
-  };
-  const out = new Map<string, number>();
-  for (const name of defines.keys()) if (name.startsWith('TN_PERP_ERR_')) out.set(name.slice('TN_PERP_ERR_'.length), value(name));
-  return out;
+/** NAME -> signed code of every PerpError variant of the official ABI (its
+    generated bindings, which CI keeps identical to the type library's ABI). */
+function abiErrors(): Map<string, number> {
+  return new Map(PerpError.errorVariantDescriptors.map((variant) => [variant.name.toUpperCase(), Number(BigInt.asIntN(64, variant.tag))]));
 }
 
 describe('program errors', () => {
-  it('names exactly the codes of tn_perp_program/errors.h', () => {
-    expect(new Map(Object.entries(PERP_ERROR_CODES))).toEqual(headerErrors());
+  it('names exactly the PerpError codes of the official ABI', () => {
+    expect(new Map(Object.entries(PERP_ERROR_CODES))).toEqual(abiErrors());
   });
 
   it('agrees with the SDK PERP_ERR_* constants', () => {

@@ -202,6 +202,7 @@ fn parser_routes_thru_and_uusd_withdrawals_separately() {
         .is_ok()
     );
     assert!(Cli::try_parse_from(["thru", "auth", "keys", "list"]).is_ok());
+    assert!(Cli::try_parse_from(["thru", "auth", "keys", "show"]).is_ok());
     assert!(Cli::try_parse_from(["thru", "auth", "keys", "revoke", "key-1"]).is_ok());
     for args in [
         vec!["thru", "auth", "keys", "create"],
@@ -1172,6 +1173,16 @@ fn key_metadata(origin: &str, id: &str) -> KeyMetadata {
         organization_id: "org-1".into(),
         organization_name: "Acme Labs".into(),
     }
+}
+#[test]
+fn stored_api_key_needs_login_then_returns_the_key() {
+    let origin = "https://developers.thru.org";
+    let (_directory, keys) = key_fixture(origin);
+    let error = stored_api_key(&keys).unwrap_err();
+    assert!(has_code(&error, "NOT_LOGGED_IN"));
+    assert!(error.to_string().contains("thru auth login"));
+    keys.save(key_metadata(origin, "key-1"), PLAINTEXT).unwrap();
+    assert_eq!(stored_api_key(&keys).unwrap(), PLAINTEXT);
 }
 fn files_with_extension(root: &std::path::Path, extension: &str) -> Vec<std::path::PathBuf> {
     match fs::read_dir(root) {
@@ -2563,6 +2574,161 @@ async fn status_survives_other_organization_failures() {
             .as_str()
             .unwrap()
             .contains("UNSUPPORTED")
+    );
+}
+
+/// No saved login (an empty store) for a loopback Developers server.
+async fn logged_out(server: &MockServer) -> (Developers, TempDir, Store, TempDir, KeyStore) {
+    let developers = Developers::new(&server.uri()).unwrap();
+    let (directory, store) = fixture(&developers.origin());
+    let (keys_directory, keys) = key_fixture(&developers.origin());
+    (developers, directory, store, keys_directory, keys)
+}
+
+#[tokio::test]
+async fn status_never_labels_a_network_auth_token_as_an_api_key() {
+    let server = MockServer::start().await;
+    let (developers, _directory, store, _keys_directory, keys) = logged_out(&server).await;
+    // A private network's own token, no login and no API key: not logged in.
+    let rpc = Config {
+        rpc_base_url: "https://node.example.com".into(),
+        auth_token: Some("network-token".into()),
+        ..Config::default()
+    };
+    let error = auth_status(&developers, &store, &keys, &rpc)
+        .await
+        .unwrap_err();
+    assert_eq!(code(&error), "NOT_LOGGED_IN");
+
+    // With a login, the token is reported as the network's, never an API key.
+    let (developers, _directory, store) = logged_in(&server).await;
+    mount_status_account(&server).await;
+    mount_org_keys(
+        &server,
+        ResponseTemplate::new(200).set_body_json(org_keys_response()),
+    )
+    .await;
+    let status = auth_status(&developers, &store, &keys, &rpc).await.unwrap();
+    let auth = &status["auth"];
+    assert_eq!(auth["status"], "authenticated");
+    assert_eq!(auth["credential_kind"], "device");
+    assert_eq!(auth["rpc_api_key_used"], true);
+    assert_eq!(auth["rpc_credential"], "network_auth_token");
+    assert_eq!(auth["api_key_override_configured"], false);
+    assert_eq!(auth["faucet_credential"], "login");
+    assert!(auth.get("faucet_note").is_none());
+}
+
+#[tokio::test]
+async fn status_with_only_a_provisioned_key_says_the_faucet_needs_a_login() {
+    let server = MockServer::start().await;
+    let (developers, _directory, store, _keys_directory, keys) = logged_out(&server).await;
+    keys.save(key_metadata(&developers.origin(), "key-1"), PLAINTEXT)
+        .unwrap();
+    let rpc = Config {
+        rpc_base_url: "https://rpc.betanet.thru.org".into(),
+        ..Config::default()
+    };
+    let status = auth_status(&developers, &store, &keys, &rpc).await.unwrap();
+    let auth = &status["auth"];
+    assert_eq!(auth["status"], "api_key_configured");
+    assert_eq!(auth["credential_kind"], "api_key");
+    assert_eq!(auth["api_key_validated"], false);
+    assert_eq!(auth["rpc_api_key"]["present"], true);
+    assert_eq!(auth["api_key_override_configured"], false);
+    assert_eq!(auth["faucet_credential"], "login_required");
+    let note = auth["faucet_note"].as_str().unwrap();
+    assert!(note.contains("thru auth login") && note.contains("THRU_API_KEY"));
+    assert!(!status.to_string().contains(PLAINTEXT));
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn status_reports_a_malformed_environment_key_as_not_configured() {
+    let server = MockServer::start().await;
+    let (developers, _directory, store, _keys_directory, keys) = logged_out(&server).await;
+    let rpc = Config {
+        rpc_base_url: "https://rpc.betanet.thru.org".into(),
+        env_api_key: Some("Bearer thru_key".into()),
+        ..Config::default()
+    };
+    let status = auth_status(&developers, &store, &keys, &rpc).await.unwrap();
+    let auth = &status["auth"];
+    assert_eq!(auth["status"], STATUS_API_KEY_MALFORMED);
+    assert!(auth["credential_kind"].is_null());
+    assert_eq!(auth["api_key_override_configured"], false);
+    assert_eq!(auth["api_key_override_malformed"], true);
+    assert_eq!(auth["faucet_credential"], "api_key_malformed");
+    assert!(!status.to_string().contains("thru_key"));
+
+    // A login keeps the account report, but the faucet would still fail.
+    let (developers, _directory, store) = logged_in(&server).await;
+    mount_status_account(&server).await;
+    mount_org_keys(
+        &server,
+        ResponseTemplate::new(200).set_body_json(org_keys_response()),
+    )
+    .await;
+    let status = auth_status(&developers, &store, &keys, &rpc).await.unwrap();
+    assert_eq!(status["auth"]["status"], "authenticated");
+    assert_eq!(status["auth"]["faucet_credential"], "api_key_malformed");
+}
+
+#[test]
+fn environment_key_goes_only_to_the_default_or_loopback_developers_origin() {
+    for origin in [
+        "https://dev.thru.org",
+        "http://127.0.0.1:3018",
+        "http://localhost:3018",
+        "http://[::1]:3018",
+    ] {
+        let developers = Developers::new(origin).unwrap();
+        assert_eq!(
+            faucet_api_key(Some("thru_key"), &developers).unwrap(),
+            Some("thru_key"),
+            "{origin}"
+        );
+    }
+    let mut developers = Developers::new("https://dev.example.com").unwrap();
+    let error = faucet_api_key(Some("thru_key"), &developers).unwrap_err();
+    assert_eq!(code(&error), "API_KEY_WITHHELD");
+    let message = error.to_string();
+    assert!(message.contains("https://dev.example.com"));
+    assert!(message.contains(SEND_API_KEY_VAR));
+    assert!(!message.contains("thru_key"));
+    // No key: the login is used, wherever the origin is.
+    assert_eq!(faucet_api_key(None, &developers).unwrap(), None);
+    // A malformed key is rejected before the origin is considered.
+    assert_eq!(
+        code(&faucet_api_key(Some("thru key"), &developers).unwrap_err()),
+        "INVALID_API_KEY"
+    );
+    developers.send_api_key = true;
+    assert_eq!(
+        faucet_api_key(Some("thru_key"), &developers).unwrap(),
+        Some("thru_key")
+    );
+}
+
+#[tokio::test]
+async fn status_reports_a_withheld_faucet_key_for_another_origin() {
+    let developers = Developers::new("https://dev.example.com").unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let store = Store::fixture(directory.path().join("auth"), &developers.origin());
+    let keys = KeyStore::new(directory.path().join("auth"), &developers.origin());
+    let rpc = Config {
+        env_api_key: Some("thru_key".into()),
+        ..Config::default()
+    };
+    let status = auth_status(&developers, &store, &keys, &rpc).await.unwrap();
+    let auth = &status["auth"];
+    assert_eq!(auth["status"], "api_key_configured");
+    assert_eq!(auth["faucet_credential"], "api_key_withheld");
+    assert!(
+        auth["faucet_note"]
+            .as_str()
+            .unwrap()
+            .contains(SEND_API_KEY_VAR)
     );
 }
 

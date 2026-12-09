@@ -49,8 +49,8 @@ import {
   type MarketRef,
 } from './sdk';
 
-/* Trading fees and builder codes: thru-perps/PLAN-FEES.md,
-   tn_perp_program/utils/fees.h and tests/test_txn_perp_program/test_fees.c. */
+/* Trading fees and builder codes, against the program's utils/fees.h and
+   its LiteVM test_fees.c. */
 
 function key(id: number): Uint8Array {
   const bytes = new Uint8Array(32);
@@ -127,18 +127,24 @@ describe('perp fee math', () => {
     expect(perpFeeParamsProblem({ ...RATES, makerRebatePpm: 301 })).toMatch(/makerRebatePpm/);
     expect(perpFeeParamsProblem({ ...RATES, feeInsuranceSharePpm: 1_000_001 })).toMatch(/feeInsuranceSharePpm/);
 
-    /* From zero: an increase is pending for the delay; the rebate must fit
-       the taker fee in effect, so it is refused until the fee applies. */
+    /* From zero: an increase is pending for the delay; the rebate may not
+       exceed the taker fee in effect, so it stays at that fee (0) and the
+       rest of it waits as the pending maker fee. */
     const now = 5_000n;
     const zero: PerpMarketFees = {
       takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
       pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n,
     };
-    expect(perpFeesAfterSet(zero, now, RATES)).toBeNull();
+    expect(perpFeesAfterSet(zero, now, RATES)).toMatchObject({
+      takerFeePpm: 0, makerFeePpm: 0, makerRebatePpm: 0, pendingTakerFeePpm: 300, pendingMaker: true, pendingMakerFeePpm: -100,
+      pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS, accountType: 6,
+    });
+    expect(perpEffectiveFeeRates({ fees: perpFeesAfterSet(zero, now, RATES)! }, now + PERP_FEE_INCREASE_DELAY_NS)).toMatchObject({ takerFeePpm: 300, makerRebatePpm: 100 });
     const pending = perpFeesAfterSet(zero, now, { ...RATES, makerRebatePpm: 0, builderFeeCapPpm: 50 })!;
     expect(pending).toEqual({
       takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0,
       pendingTakerFeePpm: 300, pendingBuilderFeeCapPpm: 50, pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS,
+      makerFeePpm: 0, pendingMakerFeePpm: 0, pendingMaker: false, platformBound: false, platformFeeBalance: 0n, accountType: 2,
     });
     /* After the delay the increase is in effect; a decrease applies at once
        and drops nothing else. */

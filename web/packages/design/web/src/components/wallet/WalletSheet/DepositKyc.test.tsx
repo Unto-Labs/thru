@@ -63,8 +63,10 @@ it("renders US-only fields and prevents native form submission", async () => {
   ])
     expect(container.textContent).toContain(label);
   expect(
-    container.querySelectorAll("input:not([aria-hidden=true]), select"),
-  ).toHaveLength(12);
+    container.querySelectorAll(
+      'input:not([aria-hidden=true]), [role="combobox"]',
+    ),
+  ).toHaveLength(13);
   expect(container.querySelector("[name], [action], [method]")).toBeNull();
   const event = new Event("submit", { bubbles: true, cancelable: true });
   await act(async () => container.querySelector("form")?.dispatchEvent(event));
@@ -85,7 +87,7 @@ it("locks inputs, picker, reveal and submit while submitting", async () => {
   );
   for (const control of container.querySelectorAll<
     HTMLInputElement | HTMLButtonElement
-  >("input, button, select"))
+  >("input, button"))
     expect(control.disabled).toBe(true);
 });
 it("focuses the first invalid control for every error attempt", async () => {
@@ -188,11 +190,11 @@ it.each([
     const rect = (element: HTMLElement) => {
       if (element.classList.contains("tds-frame"))
         return new DOMRect(frameLeft, 100, frameWidth, 740);
-      if (element.classList.contains("tds-state-picker__trigger"))
+      if (element.classList.contains("tds-picker__trigger"))
         return new DOMRect(triggerLeft, 482, 90, 48);
       if (
-        element.classList.contains("tds-state-picker__positioner") ||
-        element.classList.contains("tds-state-picker__popup")
+        element.classList.contains("tds-picker__positioner") ||
+        element.classList.contains("tds-picker__popup")
       )
         return new DOMRect(0, 0, 280, popupHeight);
       if (element === document.documentElement || element === document.body)
@@ -247,7 +249,7 @@ it.each([
       container.querySelector<HTMLButtonElement>('[role="combobox"]')?.click(),
     );
     const positioner = document.body.querySelector<HTMLElement>(
-      ".tds-state-picker__positioner",
+      ".tds-picker__positioner",
     );
     expect(positioner).not.toBeNull();
     await vi.waitFor(() =>
@@ -303,9 +305,21 @@ function controlLabel(control: HTMLElement) {
 
 function drawnControls() {
   return Array.from(
-    container.querySelectorAll<
-      HTMLInputElement | HTMLButtonElement | HTMLSelectElement
-    >('input:not([aria-hidden="true"]), [role="combobox"], select'),
+    container.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+      'input:not([aria-hidden="true"]), [role="combobox"]',
+    ),
+  );
+}
+
+/** Opens the named picker and lists its options. */
+async function openPicker(label: string) {
+  const trigger = drawnControls().find(
+    (control) => controlLabel(control) === label,
+  );
+  if (!trigger) throw new Error(`Missing picker ${label}`);
+  await act(async () => trigger.click());
+  return Array.from(
+    document.body.querySelectorAll<HTMLElement>('[role="option"]'),
   );
 }
 
@@ -490,24 +504,15 @@ it("uses the selected ID type and lets the caller override the identity action",
     );
   }
   await act(async () => root.render(<Example />));
-  const picker = container.querySelector("select");
-  expect(picker).not.toBeNull();
-  expect(
-    Array.from(picker?.options ?? [])
-      .filter((option) => !option.disabled)
-      .map((option) => option.text),
-  ).toEqual([
+  const options = await openPicker("ID type");
+  expect(options.map((option) => option.textContent)).toEqual([
     "Passport",
     "National ID",
     "Voter ID",
     "Resident ID",
     "Driver’s license",
   ]);
-  await act(async () => {
-    if (!picker) return;
-    picker.value = "PASSPORT";
-    picker.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await act(async () => options[0].click());
   expect(onFieldChange).toHaveBeenCalledExactlyOnceWith("idType", "PASSPORT");
   const passport = drawnControls().find(
     (control) => controlLabel(control) === "Passport number",
@@ -541,11 +546,7 @@ it("renders the supplied ID types in order", async () => {
     ),
   );
   expect(
-    Array.from(
-      container.querySelectorAll(
-        'select:not([aria-label="Month"]) option:not(:disabled)',
-      ),
-    ).map((option) => option.textContent),
+    (await openPicker("ID type")).map((option) => option.textContent),
   ).toEqual(["Ghana Card", "SSNIT card", "NIN", "PPT", "Passport"]);
 });
 

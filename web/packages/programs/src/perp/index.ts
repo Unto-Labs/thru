@@ -3,6 +3,15 @@ import type { Account } from '@thru/sdk';
 import type { Thru } from '@thru/sdk/client';
 import { deriveManagedProgramAddresses } from '../manager/derivation';
 import type { OracleFeed } from '../oracle/types';
+import {
+  PERP_MARK_ACCOUNT_SIZE,
+  PERP_MARK_SEED_PREFIX,
+  PERP_MARK_SOURCE_DATED,
+  PERP_MARK_SOURCE_EMA_BOOK,
+  PERP_MARK_SOURCE_NAMES,
+  type PerpMarkSourceName,
+  type PerpMarkState,
+} from './mark';
 import { deriveTokenAccountAddress } from '../token/derivation';
 import {
   accountData,
@@ -73,6 +82,30 @@ import {
   MarketAccountPayload,
   MarketSetCrossInstructionBuilder,
   MarketSetFeesInstructionBuilder,
+  MarketSetFeesV2InstructionBuilder,
+  MarketConvertV1InstructionBuilder,
+  MarketV2AccountPayload,
+  MarketV3AccountPayload,
+  MarkAccountPayload,
+  MarkInitInstructionBuilder,
+  MarkCrankInstructionBuilder,
+  GraduationAnnounceInstructionBuilder,
+  GraduationCrankInstructionBuilder,
+  SettleSeatInstructionBuilder,
+  MarkTightenInstructionBuilder,
+  MarketSeedInstructionBuilder,
+  PlatformAdminAcceptInstructionBuilder,
+  PlatformAdminProposeInstructionBuilder,
+  PlatformConfigAccountPayload,
+  PlatformConfigActivateInstructionBuilder,
+  PlatformConfigInitInstructionBuilder,
+  PlatformConfigSetInstructionBuilder,
+  PlatformFeeClaimInstructionBuilder,
+  PlatformMarketBindInstructionBuilder,
+  PlatformParams,
+  PlatformParamsBuilder,
+  SeatArenaV2Account,
+  SeatArenaV3Account,
   MarketSetRiskParamsInstructionBuilder,
   MarketSetVaultInstructionBuilder,
   MarketCreateInstructionBuilder,
@@ -98,9 +131,10 @@ import {
 } from './abi/thru/program/perp/types';
 
 export * from './abi/thru/program/perp/types';
+export * from './mark';
 
 /* The perp program is a copy of the spot CLOB with the base asset replaced by
-   a synthetic position (see thru-perps/README.md in the repository). Prices
+   a synthetic position. Prices
    are quote atoms per base atom; quantities are base atoms; positions and
    resting orders are stored in lots. Nothing is locked: every position and
    resting order needs a fraction of its notional at the oracle mark
@@ -128,7 +162,7 @@ export * from './abi/thru/program/perp/types';
    market without funding).
 
    A seat is margined alone (isolated, the default) or linked into a margin
-   account (cross; see thru-perps/PLAN-CROSS-MARGIN.md): the account links up
+   account (cross): the account links up
    to eight seats, one per market, in markets sharing one quote vault, a
    linked seat's quantity_quote is a signed balance, and the account is
    margined on the sums over its links (perpCrossTotals).  Positive
@@ -178,6 +212,25 @@ export const PERP_INSTRUCTION_MARKET_SET_FEES = 0x1c;
 export const PERP_INSTRUCTION_FEE_CLAIM = 0x1d;
 export const PERP_INSTRUCTION_SEAT_SET_FEE_RECEIVER = 0x1f;
 export const PERP_INSTRUCTION_SEAT_SET_BUILDER_APPROVAL = 0x20;
+/* Platform fees, signed maker fees and market fee bounds
+   (utils/platform.h). */
+export const PERP_INSTRUCTION_PLATFORM_CONFIG_INIT = 0x23;
+export const PERP_INSTRUCTION_PLATFORM_CONFIG_SET = 0x24;
+export const PERP_INSTRUCTION_PLATFORM_CONFIG_ACTIVATE = 0x25;
+export const PERP_INSTRUCTION_PLATFORM_ADMIN_PROPOSE = 0x26;
+export const PERP_INSTRUCTION_PLATFORM_ADMIN_ACCEPT = 0x27;
+export const PERP_INSTRUCTION_PLATFORM_FEE_CLAIM = 0x28;
+export const PERP_INSTRUCTION_PLATFORM_MARKET_BIND = 0x29;
+export const PERP_INSTRUCTION_MARKET_SET_FEES_V2 = 0x2a;
+export const PERP_INSTRUCTION_MARKET_CONVERT_V1 = 0x2b;
+/* Mark sources (./mark.ts) */
+export const PERP_INSTRUCTION_MARK_INIT = 0x2c;
+export const PERP_INSTRUCTION_MARK_CRANK = 0x2d;
+export const PERP_INSTRUCTION_GRADUATION_ANNOUNCE = 0x2e;
+export const PERP_INSTRUCTION_GRADUATION_CRANK = 0x2f;
+export const PERP_INSTRUCTION_SETTLE_SEAT = 0x30;
+export const PERP_INSTRUCTION_MARK_TIGHTEN = 0x31;
+export const PERP_INSTRUCTION_MARKET_SEED = 0x32;
 /** Market record slot the demo tooling uses for its single market per transaction. */
 export const PERP_DEFAULT_MARKET_RECORD_INDEX = 1;
 
@@ -222,6 +275,41 @@ export const PERP_ERR_FEE_SEAT = -232n;
 export const PERP_ERR_BUILDER_INVALID = -233n;
 /** fee_claim while the market has bad debt, or for more than its fee balance. */
 export const PERP_ERR_FEE_CLAIM_BLOCKED = -234n;
+/** Not this program's platform config (owner, address, account type or size). */
+export const PERP_ERR_PLATFORM_CONFIG_INVALID = -235n;
+/** A bound market filled or changed its fees without the platform config
+    in its record, or a platform instruction needs it and none was named. */
+export const PERP_ERR_PLATFORM_CONFIG_MISSING = -236n;
+/** The platform admin, pending admin or upgrade authority did not sign. */
+export const PERP_ERR_PLATFORM_UNAUTHORIZED = -237n;
+/** Platform fees, bounds or timelock out of range (perpPlatformParamsProblem),
+    or a change that would leave a level's rebate above its taker fee. */
+export const PERP_ERR_PLATFORM_PARAM_INVALID = -238n;
+/** platform_config_activate with nothing pending or before activation. */
+export const PERP_ERR_PLATFORM_NOT_DUE = -239n;
+/** A bound market's fee change outside the platform's bounds. */
+export const PERP_ERR_FEE_OUT_OF_BOUNDS = -240n;
+/** platform_fee_claim while the market has bad debt, for 0 or more than its platform fee balance. */
+export const PERP_ERR_PLATFORM_CLAIM_BLOCKED = -241n;
+/** market_convert_v1: platform fees held, a positive or pending maker fee,
+    or a bound market without the platform admin. */
+export const PERP_ERR_MARKET_NOT_CONVERTIBLE = -242n;
+/* Mark sources (./mark.ts) */
+export const PERP_ERR_MARK_SOURCE_INVALID = -243n;
+export const PERP_ERR_MARK_PARAM_INVALID = -244n;
+export const PERP_ERR_MARK_ACCOUNT_INVALID = -245n;
+export const PERP_ERR_MARK_MARKET_NOT_FRESH = -246n;
+export const PERP_ERR_MARK_PHASE = -247n;
+export const PERP_ERR_MARK_NOTICE = -248n;
+export const PERP_ERR_MARK_NOT_DUE = -249n;
+export const PERP_ERR_MARK_NOT_CONVERGED = -250n;
+export const PERP_ERR_MARKET_EXPIRED = -251n;
+export const PERP_ERR_REDUCE_ONLY = -252n;
+export const PERP_ERR_MARK_ISOLATED_ONLY = -253n;
+export const PERP_ERR_MARK_LOCKED = -254n;
+export const PERP_ERR_MARK_LOOSEN = -255n;
+export const PERP_ERR_SEED_INVALID = -256n;
+export const PERP_ERR_MARK_CRANK_NOT_ALONE = -257n;
 export const PERP_ERR_INSUFFICIENT_COLLATERAL = -403n;
 export const PERP_ERR_INSUFFICIENT_FUNDS_QUOTE = -401n;
 
@@ -245,6 +333,15 @@ export const PERP_EVENT_MARGIN = 17;
 export const PERP_EVENT_FEE = 18;
 export const PERP_EVENT_LOSS = 19;
 export const PERP_EVENT_INSURANCE = 20;
+export const PERP_EVENT_PLATFORM = 21;
+export const PERP_EVENT_MARK = 22;
+export const PERP_EVENT_MARK_KINDS = [
+  'init', 'crank', 'announce', 'blend_start', 'graduated', 'settle_price', 'settle_seat', 'settled', 'tighten', 'seed',
+] as const;
+export type PerpMarkEventKind = (typeof PERP_EVENT_MARK_KINDS)[number];
+/* Kinds of a PLATFORM event (process/event_emission.h). */
+export const PERP_EVENT_PLATFORM_KINDS = ['init', 'set', 'activate', 'propose', 'accept', 'claim', 'bind', 'convert'] as const;
+export type PerpPlatformEventKind = (typeof PERP_EVENT_PLATFORM_KINDS)[number];
 /* Kinds of a FEE event (utils/fees.h). */
 export const PERP_EVENT_FEE_TRADE = 0;
 export const PERP_EVENT_FEE_CLAIM = 1;
@@ -283,7 +380,7 @@ export const PERP_MODIFY_FLAG_HAS_CLIENT_ID = 1 << 1;
 export const PERP_MODIFY_FLAG_HAS_ORDER_ID = 1 << 2;
 
 /* Account discriminators (PerpProgramAccount.account_type, byte 0 of every
-   account the program owns; thru-perps/tn_perp_program/base.h).  A layout
+   account the program owns; the program's base.h).  A layout
    is never edited in place: a changed or new layout takes the next unused
    value. */
 export const PERP_ACCOUNT_TYPE_EXCHANGE_META = 1;
@@ -293,10 +390,31 @@ export const PERP_ACCOUNT_TYPE_MARGIN = 3;
 export const PERP_ACCOUNT_TYPE_ORDER_ARENA = 4;
 /** A bids or asks book. */
 export const PERP_ACCOUNT_TYPE_CBOOK = 5;
+/** A market's seat arena with the v2 header (signed maker fee, platform
+    binding, platform fee balance; utils/market.h).  v1 markets stay type
+    2 until they need v2. */
+export const PERP_ACCOUNT_TYPE_MARKET_V2 = 6;
+/** The platform config (utils/platform.h), at derivePerpPlatformConfigAddress. */
+export const PERP_ACCOUNT_TYPE_PLATFORM_CONFIG = 7;
+/** Market v3: v2 with byte 319 the mark source (./mark.ts). */
+export const PERP_ACCOUNT_TYPE_MARKET_V3 = 8;
+/** The mark account of an ema_book or dated market (./mark.ts). */
+export const PERP_ACCOUNT_TYPE_MARK = 9;
+/** platform_config_t, byte 0 its discriminator. */
+export const PERP_PLATFORM_CONFIG_ACCOUNT_SIZE = 200;
+export const PERP_PLATFORM_CONFIG_SEED = fixedSeed('platform_config');
+/** Platform raises wait the live timelock: at least 1 hour, at most 30 days
+    (the tools default to 24 hours). */
+export const PERP_PLATFORM_TIMELOCK_MIN_NS = 3_600_000_000_000n;
+export const PERP_PLATFORM_TIMELOCK_MAX_NS = 30n * 86_400_000_000_000n;
+export const PERP_PLATFORM_TIMELOCK_DEFAULT_NS = 86_400_000_000_000n;
+/* market fee_flags (v2) */
+export const PERP_MARKET_FEE_FLAG_BOUND = 1;
+export const PERP_MARKET_FEE_FLAG_PENDING_MAKER = 2;
 /** The market header (market_t, byte 0 its discriminator). */
 export const PERP_MARKET_ACCOUNT_SIZE = 512;
 
-/* Funding: mirrors thru-perps/tn_perp_program/utils/funding.h.  Rates are integer ticks of 1e-6. */
+/* Funding: mirrors the program's utils/funding.h.  Rates are integer ticks of 1e-6. */
 export const PERP_FUNDING_RATE_TICK = 1_000_000n;
 export const PERP_FUNDING_SAMPLE_NS = 60_000_000_000n;
 export const PERP_FUNDING_ROUND_NS = 3_600_000_000_000n;
@@ -306,7 +424,7 @@ export const PERP_FUNDING_PARAM_MAX = 1_000_000;
 export const PERP_FUNDING_MULTIPLIER_ONE = 100;
 export const PERP_FUNDING_PREMIUM_MAX = 1_000_000n;
 
-/* Trading fees: mirrors thru-perps/tn_perp_program/utils/fees.h.  Rates are
+/* Trading fees: mirrors the program's utils/fees.h.  Rates are
    parts per million of filled notional. */
 export const PERP_PPM_DENOMINATOR = 1_000_000n;
 /** The highest taker fee and builder fee (cap, record rate, approval): 1%. */
@@ -392,7 +510,23 @@ type PerpInstructionVariant =
   | 'seat_set_builder_approval'
   | 'insurance_deposit'
   | 'resolve_bad_debt'
-  | 'market_set_risk_params';
+  | 'market_set_risk_params'
+  | 'platform_config_init'
+  | 'platform_config_set'
+  | 'platform_config_activate'
+  | 'platform_admin_propose'
+  | 'platform_admin_accept'
+  | 'platform_fee_claim'
+  | 'platform_market_bind'
+  | 'market_set_fees_v2'
+  | 'market_convert_v1'
+  | 'mark_init'
+  | 'mark_crank'
+  | 'graduation_announce'
+  | 'graduation_crank'
+  | 'settle_seat'
+  | 'mark_tighten'
+  | 'market_seed';
 
 export type PerpOrderSide = OrderSide;
 export type PerpOrderType = OrderType;
@@ -422,6 +556,11 @@ export interface PerpMarketRecordArgs {
   builderSeatIndex?: number;
   /** At most PERP_FEE_MAX_PPM; 0 without a builder. */
   builderFeePpm?: number;
+  /** The platform config account (read-only; derivePerpPlatformConfigAddress).
+      Needed by orders that fill in a bound market, by a bound market's fee
+      changes and by the platform instructions that take a market record.
+      Absent = 0 (none; unlike the other optional indexes, not 0xffff). */
+  platformConfigAccountBytes?: Uint8Array;
 }
 
 export interface PerpMarginParams {
@@ -614,10 +753,15 @@ export interface PerpMarket {
   risk: PerpMarketRisk;
   /** Trading fee rates.  Every rate 0 charges nothing. */
   fees: PerpMarketFees;
+  /** The mark source (PERP_MARK_SOURCE_*; v1 and v2 markets are oracle).
+      ema_book and dated markets read their mark from the mark account,
+      whose address oracleFeed then holds (./mark.ts).  Absent in headers
+      built by hand: oracle. */
+  markSource?: number;
 }
 
 /** A market's trading fee rates, parts per million of filled notional
-    (thru-perps/PLAN-FEES.md, utils/fees.h).  The rates in effect at a time
+    (utils/fees.h).  The rates in effect at a time
     are perpEffectiveFeeRates: a pending increase applies once the block
     time reaches pendingActivationNs. */
 export interface PerpMarketFees extends PerpFeeParams {
@@ -627,9 +771,57 @@ export interface PerpMarketFees extends PerpFeeParams {
   pendingBuilderFeeCapPpm: number;
   /** Block time (ns) the pending increases take effect (0: nothing pending). */
   pendingActivationNs: bigint;
+  /* Signed maker fees and platform fees (market header v2).  Parsers
+     always set them (a v1 market: makerFeePpm = -makerRebatePpm, the rest
+     zero / false); they are optional so older literals still type. */
+  /** The market's signed maker fee, ppm: < 0 a rebate (-makerRebatePpm), > 0 the maker pays. */
+  makerFeePpm?: number;
+  /** A pending maker fee raise (a rebate cut counts), valid while pendingMaker. */
+  pendingMakerFeePpm?: number;
+  pendingMaker?: boolean;
+  /** The market pays platform fees (platform_market_bind): its fills need the platform config. */
+  platformBound?: boolean;
+  /** Platform fees held in the market's vault for the platform admin (platform_fee_claim). */
+  platformFeeBalance?: bigint;
+  /** 2 (v1 header) or 6 (v2 header). */
+  accountType?: number;
 }
 
-/** The loss waterfall's market state (thru-perps/PLAN-WATERFALL.md). */
+/** A level's taker fee and signed maker fee, ppm (the platform's or a market's). */
+export interface PerpFeePair {
+  takerFeePpm: number;
+  /** < 0 a rebate paid out of the same fill's taker fee at this level, > 0 the maker pays. */
+  makerFeePpm: number;
+}
+
+/** The platform's fee and bound parameters (tn_perp_platform_params_t). */
+export interface PerpPlatformParams extends PerpFeePair {
+  /** The highest taker fee a bound market may set. */
+  maxMarketTakerPpm: number;
+  /** The highest (signed) maker fee a bound market may set. */
+  maxMarketMakerPpm: number;
+  /** The lowest (signed) maker fee: the largest market rebate is -minMarketMakerPpm. */
+  minMarketMakerPpm: number;
+  /** How long a raise waits, ns (PERP_PLATFORM_TIMELOCK_MIN_NS..MAX_NS). */
+  timelockNs: bigint;
+}
+
+/** The platform config (platform_config_t). */
+export interface PerpPlatformConfig {
+  admin: string;
+  /** The proposed admin (platform_admin_propose), or null. */
+  pendingAdmin: string | null;
+  live: PerpPlatformParams;
+  /** The requested set waiting for activationNs, or null. */
+  pending: PerpPlatformParams | null;
+  /** 0 when nothing is pending. */
+  activationNs: bigint;
+  /** Platform fees claimed so far, every market. */
+  claimedTotal: bigint;
+  createdNs: bigint;
+}
+
+/** The loss waterfall's market state. */
 export interface PerpMarketRisk {
   /** Per-lot loss charge cap per 8 hour epoch, bps of a lot's notional at
       the mark (0: nothing is socialized). */
@@ -810,6 +1002,74 @@ export interface PerpFeeParams {
 
 export interface PerpMarketSetFeesArgs extends PerpFeeParams {
   marketRecordIndex: number;
+}
+
+/** market_set_fees_v2's rates: PerpFeeParams with a signed maker fee in
+    place of the rebate (-takerFeePpm <= makerFeePpm <= PERP_FEE_MAX_PPM). */
+export type PerpFeeParamsV2 = Omit<PerpFeeParams, 'makerRebatePpm'> & { makerFeePpm: number };
+
+export interface PerpMarketSetFeesV2Args extends PerpFeeParamsV2 {
+  marketRecordIndex: number;
+}
+
+export interface PerpPlatformConfigInitArgs {
+  platformConfigAccountBytes: Uint8Array;
+  /** The perp program's Manager meta account; its authority (the upgrade authority) signs. */
+  programMetaAccountBytes: Uint8Array;
+  authorityAccountBytes: Uint8Array;
+  /** The first platform admin (need not sign). */
+  adminAccountBytes: Uint8Array;
+  params: PerpPlatformParams;
+  /** State proof creating the config account. */
+  stateProof: Uint8Array;
+}
+
+export interface PerpPlatformConfigSetArgs {
+  platformConfigAccountBytes: Uint8Array;
+  adminAccountBytes: Uint8Array;
+  /** The whole requested set: cuts apply at once, raises wait the timelock. */
+  params: PerpPlatformParams;
+}
+
+export interface PerpPlatformConfigActivateArgs {
+  platformConfigAccountBytes: Uint8Array;
+}
+
+export interface PerpPlatformAdminProposeArgs {
+  platformConfigAccountBytes: Uint8Array;
+  adminAccountBytes: Uint8Array;
+  /** Proposing the admin itself cancels a proposal. */
+  newAdminAccountBytes: Uint8Array;
+}
+
+export interface PerpPlatformAdminAcceptArgs {
+  platformConfigAccountBytes: Uint8Array;
+  newAdminAccountBytes: Uint8Array;
+}
+
+export interface PerpPlatformFeeClaimArgs {
+  /** A record with the seat credited and the platform config. */
+  marketRecordIndex: number;
+  adminAccountBytes: Uint8Array;
+  /** Quote atoms moved from the market's platform fee balance into the record's seat (> 0). */
+  amount: bigint;
+}
+
+export interface PerpPlatformMarketBindArgs {
+  /** A record naming the platform config (no seat needed). */
+  marketRecordIndex: number;
+  adminAccountBytes: Uint8Array;
+  /** The admin's seat in the market: 0 (the default) creates a new one
+      (SEAT_ASSIGNED; the seat arena must be writable), otherwise an existing
+      seat of the admin (else MISMATCH_SEAT_AUTH_PUBKEY). */
+  adminSeatIndex?: number;
+}
+
+export interface PerpMarketConvertV1Args {
+  /** Unbound: a managed record (the market authority signs).  Bound: a record naming the platform config. */
+  marketRecordIndex: number;
+  /** The platform admin, the signer, for a bound market; absent = 0xffff. */
+  adminAccountBytes?: Uint8Array;
 }
 
 export interface PerpFeeClaimArgs {
@@ -1132,6 +1392,74 @@ export type ParsedPerpEvent =
       waivedFills: number[];
       /** The fills whose maker paid its order's builder (maker_fee_map). */
       makerBuilderFeeFills: number[];
+      /* Platform fees and signed maker fees (appended to the event; the
+         fields above are the market level's).  An event from before them
+         decodes with makerFeePpm = -makerRebatePpm and the rest 0. */
+      /** The market's signed maker fee applied. */
+      makerFeePpm: number;
+      platformTakerFeePpm: number;
+      /** The platform's signed maker fee applied. */
+      platformMakerFeePpm: number;
+      /** Market level fees paid by makers (makerFeePpm > 0), and waived. */
+      makerFees: bigint;
+      makerFeesWaived: bigint;
+      platformTakerFee: bigint;
+      platformTakerFeeWaived: bigint;
+      platformMakerRebates: bigint;
+      platformMakerFees: bigint;
+      platformMakerFeesWaived: bigint;
+      /** The platform's net (taker + maker fees - rebates), credited to platformFeeBalance. */
+      platformFee: bigint;
+      /** The market's platform fee balance after the event. */
+      platformFeeBalance: bigint;
+      /** The fills whose maker's level fees (both levels) were waived (maker_waived_map). */
+      makerWaivedFills: number[];
+    })
+  | (ParsedPerpEventBase & {
+      /** A mark source change (./mark.ts); fields a kind does not use are 0. */
+      variant: 'mark';
+      kind: PerpMarkEventKind;
+      markSource: number;
+      /** The mark account's phase after the change. */
+      phase: number;
+      side: number;
+      seatIndex: number;
+      market: string;
+      /** init / announce / tighten: the market authority; settle_seat: the
+          seat's authority; seed: the source token account. */
+      actor: string;
+      feed: string;
+      /** The caller's origin tag (Launchpad), 32 bytes (all zero: none). */
+      origin: Uint8Array;
+      mark: bigint;
+      ema: bigint;
+      index: bigint;
+      timeNs: bigint;
+      amount: bigint;
+      amount2: bigint;
+      pnl: bigint;
+      badDebt: bigint;
+    })
+  | (ParsedPerpEventBase & {
+      /** A change of the platform config or of a market's platform state. */
+      variant: 'platform';
+      kind: PerpPlatformEventKind;
+      /** The platform config account. */
+      config: string;
+      /** The signing admin (init: the upgrade authority; accept: the new
+          admin); zero (the system address) for the permissionless activate. */
+      signer: string;
+      /** init / accept: the new admin (accept: the old one); propose: the
+          proposed admin; claim / bind / convert: the market. */
+      subject: string;
+      /** The config's sets after the change. */
+      live: PerpPlatformParams;
+      pending: PerpPlatformParams;
+      activationNs: bigint;
+      /** claim: the amount claimed. */
+      amount: bigint;
+      /** claim / bind / convert: the market's platform fee balance after it. */
+      balance: bigint;
     })
   | (ParsedPerpEventBase & {
       variant: 'margin';
@@ -1163,6 +1491,18 @@ export function derivePerpExchangeMetaAddress(
   return deriveProgramAddress({
     programAddress: perpProgramAddress,
     seed: PERP_EXCHANGE_META_SEED,
+    ephemeral: false,
+  });
+}
+
+/** The platform config's address: the program-defined address of seed
+    "platform_config" under the perp program (as the exchange meta's). */
+export function derivePerpPlatformConfigAddress(
+  perpProgramAddress: string | Uint8Array | Pubkey = PERP_PROGRAM_ADDRESS,
+) {
+  return deriveProgramAddress({
+    programAddress: perpProgramAddress,
+    seed: PERP_PLATFORM_CONFIG_SEED,
     ephemeral: false,
   });
 }
@@ -1436,7 +1776,7 @@ export function perpFreeCollateral(
   return perpMarginEquity(market, seat, mark) - perpInitialMargin(market, seat, mark);
 }
 
-/* Cross margin (mirrors thru-perps/tn_perp_program/utils/margin.h) ***********/
+/* Cross margin (mirrors the program's utils/margin.h) ***********/
 
 /** Whether a seat's flags word marks it cross (linked into a margin account). */
 export function perpSeatIsCross(flags: bigint): boolean {
@@ -1620,7 +1960,7 @@ export function perpMaxSellLots(market: PerpMarginMarket, seat: PerpMarginSeat, 
   return seat.longLots + minBig(capacity, affordableLots(market, seat, price, mark, seat.longLots, feePerLot));
 }
 
-/* Funding (bigint exact): mirrors thru-perps/tn_perp_program/utils/funding.h */
+/* Funding (bigint exact): mirrors the program's utils/funding.h */
 
 export type PerpFundingSeat = PerpMarginSeat & Pick<PerpSeatEntry, 'fundingSnapshot' | 'fundingCarry'>;
 
@@ -1643,7 +1983,7 @@ export function perpFundingHourlyRate(
 }
 
 /** One premium sample (ticks); a zero impact price counts as the index.
-    Mirrors thru-perps/tn_perp_program/utils/funding.h. */
+    Mirrors the program's utils/funding.h. */
 export function perpFundingPremiumSample(index: bigint, impactBid: bigint, impactAsk: bigint): bigint {
   if (index <= 0n) return 0n;
   const bid = impactBid > 0n ? impactBid : index;
@@ -1753,7 +2093,7 @@ export function perpSettleFunding<T extends PerpFundingSeat>(
   return { seat: { ...seat, quantityQuote, entryNotional, fundingSnapshot: index, fundingCarry: Number(carry) }, paid, badDebt };
 }
 
-/* Trading fees (bigint exact): mirrors thru-perps/tn_perp_program/utils/fees.h */
+/* Trading fees (bigint exact): mirrors the program's utils/fees.h */
 
 /** floor(x * ppm / 1e6) for x >= 0 (perp_floor_ppm). */
 export function perpFloorPpm(x: bigint, ppm: number | bigint): bigint {
@@ -1782,14 +2122,24 @@ export function perpFeesPendingDue(fees: Pick<PerpMarketFees, 'pendingActivation
   return fees.pendingActivationNs !== 0n && nowNs >= fees.pendingActivationNs;
 }
 
+/** The market's signed maker fee as stored (market_maker_fee_ppm): a v1
+    market's rebate reads as -makerRebatePpm. */
+export function perpMarketMakerFeePpm(fees: Pick<PerpMarketFees, 'makerRebatePpm' | 'makerFeePpm'>): number {
+  return fees.makerFeePpm ?? 0 - fees.makerRebatePpm;
+}
+
 /** The rates in effect at block time nowNs (fee_taker_ppm,
-    fee_builder_cap_ppm): a pending increase replaces its rate once due. */
-export function perpEffectiveFeeRates(market: Pick<PerpMarket, 'fees'>, nowNs: bigint): PerpFeeParams {
+    fee_builder_cap_ppm, fee_maker_ppm): a pending increase replaces its
+    rate once due.  makerFeePpm is the signed maker fee; makerRebatePpm
+    max(0, -makerFeePpm), as before. */
+export function perpEffectiveFeeRates(market: Pick<PerpMarket, 'fees'>, nowNs: bigint): PerpFeeParams & { makerFeePpm: number } {
   const fees = market.fees;
   const due = perpFeesPendingDue(fees, nowNs);
+  const makerFeePpm = due && fees.pendingMaker ? (fees.pendingMakerFeePpm ?? 0) : perpMarketMakerFeePpm(fees);
   return {
     takerFeePpm: due && fees.pendingTakerFeePpm ? fees.pendingTakerFeePpm : fees.takerFeePpm,
-    makerRebatePpm: fees.makerRebatePpm,
+    makerRebatePpm: Math.max(0, -makerFeePpm),
+    makerFeePpm,
     builderFeeCapPpm: due && fees.pendingBuilderFeeCapPpm ? fees.pendingBuilderFeeCapPpm : fees.builderFeeCapPpm,
     feeInsuranceSharePpm: fees.feeInsuranceSharePpm,
     liqInsuranceSharePpm: fees.liqInsuranceSharePpm,
@@ -1812,21 +2162,60 @@ export function perpFeeParamsProblem(params: PerpFeeParams): string | null {
   return null;
 }
 
-/** The market's fee state after market_set_fees(params) at nowNs (fee_set),
-    or null when the program refuses it: an increase of the taker fee or of
-    the builder cap over the rate in effect becomes pending for
-    PERP_FEE_INCREASE_DELAY_NS (restarting the delay), a rate at or below it
-    applies at once and drops its pending increase; the rebate must not
-    exceed the taker fee in effect after the change. */
-export function perpFeesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams): PerpMarketFees | null {
-  if (perpFeeParamsProblem(params)) return null;
+/** Why market_set_fees_v2 would reject params (fee_params_valid with a
+    signed maker fee), or null: -takerFeePpm <= makerFeePpm <= PERP_FEE_MAX_PPM. */
+export function perpFeeParamsV2Problem(params: PerpFeeParamsV2): string | null {
+  const ppm = Number(PERP_PPM_DENOMINATOR);
+  for (const [label, value, max] of [
+    ['takerFeePpm', params.takerFeePpm, PERP_FEE_MAX_PPM],
+    ['builderFeeCapPpm', params.builderFeeCapPpm, PERP_FEE_MAX_PPM],
+    ['feeInsuranceSharePpm', params.feeInsuranceSharePpm, ppm],
+    ['liqInsuranceSharePpm', params.liqInsuranceSharePpm, ppm],
+  ] as const) {
+    if (!Number.isInteger(value) || value < 0 || value > max) return `${label} must be 0..${max}`;
+  }
+  const maker = params.makerFeePpm;
+  if (!Number.isInteger(maker) || maker > PERP_FEE_MAX_PPM) return `makerFeePpm must be an integer at most ${PERP_FEE_MAX_PPM}`;
+  if (maker < -params.takerFeePpm) return 'makerFeePpm must be at least -takerFeePpm (a rebate at most the taker fee)';
+  return null;
+}
+
+/** A fee request's signed maker fee: makerFeePpm (v2), or -makerRebatePpm (v1). */
+function requestedMakerFeePpm(params: PerpFeeParams | PerpFeeParamsV2): number {
+  return 'makerFeePpm' in params && params.makerFeePpm !== undefined ? params.makerFeePpm : 0 - (params as PerpFeeParams).makerRebatePpm;
+}
+
+/** The market's fee state after market_set_fees (v1 params, a rebate) or
+    market_set_fees_v2 (signed maker fee) at nowNs (fee_set), or null when
+    the program refuses it (invalid params only).  A raise of the taker fee,
+    of the builder cap or of the signed maker fee (a rebate cut is a raise)
+    over the rate in effect becomes pending for PERP_FEE_INCREASE_DELAY_NS
+    (restarting the delay); a rate at or below it applies at once and drops
+    its pending raise.  The rebate never exceeds the taker fee in effect:
+    where the request would leave it above (a taker cut while the rebate
+    cut waits, or a bigger rebate above a taker raise that waits), the live
+    rebate drops to the taker fee at once and the rest of the request waits
+    as the pending maker fee (perpFeesRebateClamped tells).  The result is v2 (accountType 6) when the market already is,
+    or when it needs it (a positive or pending maker fee).  Bounds of a
+    bound market are not checked here (perpPlatformMarketFeesProblem). */
+export function perpFeesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams | PerpFeeParamsV2): PerpMarketFees | null {
+  return feesAfterSet(current, nowNs, params)?.fees ?? null;
+}
+
+function feesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams | PerpFeeParamsV2): { fees: PerpMarketFees; clamped: boolean } | null {
+  const v2Request = 'makerFeePpm' in params && params.makerFeePpm !== undefined;
+  if (v2Request ? perpFeeParamsV2Problem(params as PerpFeeParamsV2) : perpFeeParamsProblem(params as PerpFeeParams)) return null;
+  const requestedMaker = requestedMakerFeePpm(params);
   const effective = perpEffectiveFeeRates({ fees: current }, nowNs);
   const due = perpFeesPendingDue(current, nowNs);
   let taker = effective.takerFeePpm;
   let cap = effective.builderFeeCapPpm;
+  let maker = effective.makerFeePpm;
   let pendingTaker = due ? 0 : current.pendingTakerFeePpm;
   let pendingCap = due ? 0 : current.pendingBuilderFeeCapPpm;
-  let at = pendingTaker || pendingCap ? current.pendingActivationNs : 0n;
+  let pendingMaker = due ? false : !!current.pendingMaker;
+  let pendingMakerFee = pendingMaker ? (current.pendingMakerFeePpm ?? 0) : 0;
+  let at = pendingTaker || pendingCap || pendingMaker ? current.pendingActivationNs : 0n;
   let restart = false;
   if (params.takerFeePpm <= taker) {
     taker = params.takerFeePpm;
@@ -1842,22 +2231,190 @@ export function perpFeesAfterSet(current: PerpMarketFees, nowNs: bigint, params:
     pendingCap = params.builderFeeCapPpm;
     restart = true;
   }
-  if (params.makerRebatePpm > taker) return null;
+  if (requestedMaker <= maker) {
+    maker = requestedMaker;
+    pendingMaker = false;
+    pendingMakerFee = 0;
+  } else {
+    pendingMakerFee = requestedMaker;
+    pendingMaker = true;
+    restart = true;
+  }
+  const clamped = maker < -taker;
+  if (clamped) {
+    const target = pendingMaker ? pendingMakerFee : maker;
+    maker = 0 - taker;
+    pendingMaker = target !== maker;
+    pendingMakerFee = pendingMaker ? target : 0;
+  }
   if (restart) at = nowNs + PERP_FEE_INCREASE_DELAY_NS;
-  if (!pendingTaker && !pendingCap) at = 0n;
-  return {
+  if (!pendingTaker && !pendingCap && !pendingMaker) at = 0n;
+  const v3 = current.accountType === PERP_ACCOUNT_TYPE_MARKET_V3;
+  const v2 = v3 || current.accountType === PERP_ACCOUNT_TYPE_MARKET_V2 || maker > 0 || pendingMaker;
+  const fees: PerpMarketFees = {
     takerFeePpm: taker,
-    makerRebatePpm: params.makerRebatePpm,
+    makerRebatePpm: Math.max(0, -maker),
     builderFeeCapPpm: cap,
     feeInsuranceSharePpm: params.feeInsuranceSharePpm,
     liqInsuranceSharePpm: params.liqInsuranceSharePpm,
     pendingTakerFeePpm: pendingTaker,
     pendingBuilderFeeCapPpm: pendingCap,
     pendingActivationNs: at,
+    makerFeePpm: maker,
+    pendingMakerFeePpm: pendingMakerFee,
+    pendingMaker,
+    platformBound: !!current.platformBound,
+    platformFeeBalance: current.platformFeeBalance ?? 0n,
+    accountType: v3 ? PERP_ACCOUNT_TYPE_MARKET_V3 : v2 ? PERP_ACCOUNT_TYPE_MARKET_V2 : PERP_ACCOUNT_TYPE_MARKET,
+  };
+  return { fees, clamped };
+}
+
+/** Whether market_set_fees with params at nowNs hits the rebate clamp: the
+    request's rebate is above the taker fee that would be in effect, so the
+    live rebate drops to that taker fee at once and the rest of the maker
+    fee waits as pending (perpFeesAfterSet).  False when refused. */
+export function perpFeesRebateClamped(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams | PerpFeeParamsV2): boolean {
+  return feesAfterSet(current, nowNs, params)?.clamped ?? false;
+}
+
+/* Platform fees (mirrors the program's utils/platform.h) *********/
+
+const PERP_PLATFORM_PARAM_FIELDS = [
+  'takerFeePpm',
+  'makerFeePpm',
+  'maxMarketTakerPpm',
+  'maxMarketMakerPpm',
+  'minMarketMakerPpm',
+  'timelockNs',
+] as const;
+export type PerpPlatformParamField = (typeof PERP_PLATFORM_PARAM_FIELDS)[number];
+
+/** Why the program would refuse a platform parameter set
+    (platform_params_valid), or null: every rate within 1%, the platform's
+    rebate at most its taker fee, min <= max for the market maker bound, a
+    market at the bounds pays at most 1% in total on either side, and the
+    timelock within [PERP_PLATFORM_TIMELOCK_MIN_NS, PERP_PLATFORM_TIMELOCK_MAX_NS]. */
+export function perpPlatformParamsProblem(p: PerpPlatformParams): string | null {
+  const max = PERP_FEE_MAX_PPM;
+  for (const [label, value] of [
+    ['takerFeePpm', p.takerFeePpm],
+    ['makerFeePpm', p.makerFeePpm],
+    ['maxMarketTakerPpm', p.maxMarketTakerPpm],
+    ['maxMarketMakerPpm', p.maxMarketMakerPpm],
+    ['minMarketMakerPpm', p.minMarketMakerPpm],
+  ] as const) {
+    if (!Number.isInteger(value)) return `${label} must be an integer`;
+  }
+  if (p.takerFeePpm < 0 || p.takerFeePpm > max) return `takerFeePpm must be 0..${max}`;
+  if (p.maxMarketTakerPpm < 0 || p.maxMarketTakerPpm > max) return `maxMarketTakerPpm must be 0..${max}`;
+  if (p.makerFeePpm > max) return `makerFeePpm must be at most ${max}`;
+  if (p.makerFeePpm < -p.takerFeePpm) return 'makerFeePpm must be at least -takerFeePpm (the platform rebate at most its taker fee)';
+  if (p.maxMarketMakerPpm > max) return `maxMarketMakerPpm must be at most ${max}`;
+  if (p.minMarketMakerPpm < -max) return `minMarketMakerPpm must be at least -${max}`;
+  if (p.minMarketMakerPpm > p.maxMarketMakerPpm) return 'minMarketMakerPpm must not exceed maxMarketMakerPpm';
+  if (p.takerFeePpm + p.maxMarketTakerPpm > max) return `takerFeePpm + maxMarketTakerPpm must be at most ${max}`;
+  if (p.makerFeePpm + p.maxMarketMakerPpm > max) return `makerFeePpm + maxMarketMakerPpm must be at most ${max}`;
+  if (p.timelockNs < PERP_PLATFORM_TIMELOCK_MIN_NS || p.timelockNs > PERP_PLATFORM_TIMELOCK_MAX_NS) {
+    return `timelockNs must be ${PERP_PLATFORM_TIMELOCK_MIN_NS}..${PERP_PLATFORM_TIMELOCK_MAX_NS} (1 hour to 30 days)`;
+  }
+  return null;
+}
+
+/** The fields of next that are raises over cur (platform_params_raises): a
+    higher taker or maker fee, a higher max bound (maxMarketTakerPpm,
+    maxMarketMakerPpm) or a shorter timelock.  Everything else applies at
+    once: lower fees, lower max bounds and any minMarketMakerPpm change (a
+    lower min only lets markets pay makers more out of their own taker fee). */
+export function perpPlatformParamsRaises(cur: PerpPlatformParams, next: PerpPlatformParams): PerpPlatformParamField[] {
+  const raises: PerpPlatformParamField[] = [];
+  if (next.takerFeePpm > cur.takerFeePpm) raises.push('takerFeePpm');
+  if (next.makerFeePpm > cur.makerFeePpm) raises.push('makerFeePpm');
+  if (next.maxMarketTakerPpm > cur.maxMarketTakerPpm) raises.push('maxMarketTakerPpm');
+  if (next.maxMarketMakerPpm > cur.maxMarketMakerPpm) raises.push('maxMarketMakerPpm');
+  if (next.timelockNs < cur.timelockNs) raises.push('timelockNs');
+  return raises;
+}
+
+/** The config after platform_config_set(next) at nowNs (platform_config_apply),
+    or null when the program refuses it (next invalid, or the live set the
+    cuts leave invalid, e.g. a min bound raised above a max bound whose raise
+    waits).  Cuts apply at once; the platform rebate never exceeds its taker
+    fee in effect: where the cuts would leave it above, the live rebate drops
+    to the taker fee at once (`makerClamped`) and the rest of the maker
+    change waits in the pending set (makerFeePpm is then in `raises`).  With
+    any raise, next becomes the pending set due nowNs + the timelock in
+    effect after the cuts; without one nothing stays pending. */
+export function perpPlatformConfigAfterSet(
+  config: PerpPlatformConfig,
+  next: PerpPlatformParams,
+  nowNs: bigint,
+): { config: PerpPlatformConfig; raises: PerpPlatformParamField[]; cuts: PerpPlatformParamField[]; makerClamped: boolean } | null {
+  if (perpPlatformParamsProblem(next)) return null;
+  let raises = perpPlatformParamsRaises(config.live, next);
+  const live: PerpPlatformParams = { ...config.live };
+  let cuts: PerpPlatformParamField[] = [];
+  for (const field of PERP_PLATFORM_PARAM_FIELDS) {
+    if (raises.includes(field)) continue;
+    if (live[field] !== next[field]) cuts.push(field);
+    (live as unknown as Record<string, number | bigint>)[field] = next[field];
+  }
+  let makerClamped = false;
+  if (live.makerFeePpm < -live.takerFeePpm) {
+    makerClamped = true;
+    live.makerFeePpm = 0 - live.takerFeePpm;
+    cuts = cuts.filter((field) => field !== 'makerFeePpm');
+    raises = raises.filter((field) => field !== 'makerFeePpm');
+    if (next.makerFeePpm !== live.makerFeePpm) {
+      raises.push('makerFeePpm');
+      raises = PERP_PLATFORM_PARAM_FIELDS.filter((field) => raises.includes(field));
+    }
+  }
+  if (perpPlatformParamsProblem(live)) return null;
+  return {
+    config: {
+      ...config,
+      live,
+      pending: raises.length ? { ...next } : null,
+      activationNs: raises.length ? nowNs + live.timelockNs : 0n,
+    },
+    raises,
+    cuts,
+    makerClamped,
   };
 }
 
-/* Loss waterfall (mirrors thru-perps/tn_perp_program/utils/risk.h) ************/
+/** Whether platform_config_activate would succeed at nowNs. */
+export function perpPlatformActivationDue(config: Pick<PerpPlatformConfig, 'activationNs'>, nowNs: bigint): boolean {
+  return config.activationNs !== 0n && nowNs >= config.activationNs;
+}
+
+/** Why a bound market's fee change would be refused for the platform's
+    live bounds (platform_market_fees_in_bounds, FEE_OUT_OF_BOUNDS), or
+    null (always null for an unbound market). */
+export function perpPlatformMarketFeesProblem(
+  market: { fees: Pick<PerpMarketFees, 'platformBound'> },
+  config: Pick<PerpPlatformConfig, 'live'> | null,
+  takerFeePpm: number,
+  makerFeePpm: number,
+): string | null {
+  if (!market.fees.platformBound) return null;
+  if (!config) return 'the market is bound to the platform and the platform config is missing';
+  const { maxMarketTakerPpm, maxMarketMakerPpm, minMarketMakerPpm } = config.live;
+  if (takerFeePpm > maxMarketTakerPpm) return `takerFeePpm ${takerFeePpm} is above the platform's bound ${maxMarketTakerPpm}`;
+  if (makerFeePpm > maxMarketMakerPpm) return `makerFeePpm ${makerFeePpm} is above the platform's bound ${maxMarketMakerPpm}`;
+  if (makerFeePpm < minMarketMakerPpm) return `makerFeePpm ${makerFeePpm} is below the platform's bound ${minMarketMakerPpm}`;
+  return null;
+}
+
+/** The platform's fee pair a market's fills pay: the config's live fees for
+    a bound market, zero for an unbound market or without a config. */
+export function perpPlatformFeesFor(market: { fees: Pick<PerpMarketFees, 'platformBound'> }, config: Pick<PerpPlatformConfig, 'live'> | null): PerpFeePair {
+  if (!market.fees.platformBound || !config) return { takerFeePpm: 0, makerFeePpm: 0 };
+  return { takerFeePpm: config.live.takerFeePpm, makerFeePpm: config.live.makerFeePpm };
+}
+
+/* Loss waterfall (mirrors the program's utils/risk.h) ************/
 
 /** Why market_set_risk_params would reject params on this market
     (risk_params_valid), or null.  Each value is a u16; the per-epoch
@@ -1902,90 +2459,156 @@ export function perpResolveBadDebtProblem(market: Pick<PerpMarket, 'badDebt' | '
 }
 
 /** The most one lot at price can be charged as taker (fee_per_lot):
-    ceil(lot * price * taker) + ceil(lot * price * builder), an upper bound
-    of any fill's telescoped charge per lot.  Pass it to perpMaxBuyLots /
-    perpMaxSellLots; builderFeePpm is the record's rate capped by the market
-    (0 without a builder). */
-export function perpFeePerLot(market: Pick<PerpMarket, 'lotSize'>, price: bigint, takerFeePpm: number, builderFeePpm = 0): bigint {
+    ceil(lot * price * taker) + ceil(lot * price * platformTaker) +
+    ceil(lot * price * builder), an upper bound of any fill's telescoped
+    charge per lot.  Pass it to perpMaxBuyLots / perpMaxSellLots;
+    builderFeePpm is the record's rate capped by the market (0 without a
+    builder), platformTakerFeePpm the platform's taker fee of a bound
+    market (perpPlatformFeesFor; 0 otherwise). */
+export function perpFeePerLot(market: Pick<PerpMarket, 'lotSize'>, price: bigint, takerFeePpm: number, builderFeePpm = 0, platformTakerFeePpm = 0): bigint {
   const lot = market.lotSize * price;
-  return perpCeilPpm(lot, takerFeePpm) + perpCeilPpm(lot, builderFeePpm);
+  return perpCeilPpm(lot, takerFeePpm) + perpCeilPpm(lot, platformTakerFeePpm) + perpCeilPpm(lot, builderFeePpm);
 }
 
 /** One fill of a taker fee quote. */
 export interface PerpFeeQuoteFill {
   /** The fill's notional (lots * lotSize * price). */
   notional: bigint;
-  /** Telescoped: ceil(N_i * taker) - ceil(N_{i-1} * taker). */
+  /** Market level, telescoped: ceil(N_i * taker) - ceil(N_{i-1} * taker). */
   takerFee: bigint;
   /** Telescoped: floor(N_i * builder) - floor(N_{i-1} * builder). */
   builderFee: bigint;
-  /** floor(notional * rebate), credited to the fill's maker. */
+  /** Market level rebate credited to the fill's maker (makerFeePpm < 0):
+      min(floor(notional * -makerFeePpm), takerFee), 0 when takerFee is 0. */
   makerRebate: bigint;
+  /** Market level fee the maker pays (makerFeePpm > 0): floor(notional * makerFeePpm). */
+  makerFee: bigint;
+  /** Platform level, the same rules at the platform's rates. */
+  platformTakerFee: bigint;
+  platformMakerRebate: bigint;
+  platformMakerFee: bigint;
 }
 
-/** What one create_order instruction's fills pay as taker. */
+/** What one create_order instruction's fills pay (taker) and earn or pay (makers). */
 export interface PerpTakerFeeQuote {
   /** N, the cumulative filled notional. */
   notional: bigint;
   /** The rates applied (builderFeePpm capped by the market's cap). */
   takerFeePpm: number;
+  /** max(0, -makerFeePpm), as before. */
   makerRebatePpm: number;
+  /** The market's signed maker fee. */
+  makerFeePpm: number;
   builderFeePpm: number;
+  platformTakerFeePpm: number;
+  platformMakerFeePpm: number;
   fills: PerpFeeQuoteFill[];
-  /** ceil(N * taker): the sum of the fills' taker fees. */
+  /** ceil(N * taker): the sum of the fills' market taker fees. */
   takerFee: bigint;
   /** floor(N * builder), paid to the record's builder. */
   builderFee: bigint;
   makerRebates: bigint;
-  /** floor((takerFee - makerRebates) * feeInsuranceShare), to insurance. */
+  /** Market level fees paid by makers. */
+  makerFees: bigint;
+  /** floor((takerFee + makerFees - makerRebates) * feeInsuranceShare), to insurance. */
   insurance: bigint;
-  /** takerFee - makerRebates - insurance, to the fee balance. */
+  /** takerFee + makerFees - makerRebates - insurance, to the fee balance. */
   protocolFee: bigint;
-  /** What the taker pays: takerFee + builderFee. */
+  /** ceil(N * platformTaker). */
+  platformTakerFee: bigint;
+  platformMakerRebates: bigint;
+  platformMakerFees: bigint;
+  /** platformTakerFee + platformMakerFees - platformMakerRebates, to the market's platform fee balance. */
+  platformFee: bigint;
+  /** What the taker pays: takerFee + platformTakerFee + builderFee. */
   total: bigint;
 }
 
+/** A level's maker charge on a fill of notional n whose level taker fee
+    was takerCharge: [rebate, fee]. */
+function levelMakerCharge(n: bigint, makerFeePpm: number, takerCharge: bigint): [bigint, bigint] {
+  if (makerFeePpm > 0) return [0n, perpFloorPpm(n, makerFeePpm)];
+  if (makerFeePpm < 0 && takerCharge > 0n) return [minBig(perpFloorPpm(n, -makerFeePpm), takerCharge), 0n];
+  return [0n, 0n];
+}
+
 /** Quotes the fees of one create_order instruction's fills (notionals, in
-    match order) at `rates` (perpEffectiveFeeRates at the block time) with
-    the record's builder rate (0 without a builder; capped by the market's
-    builder cap), as the program charges them when every charge is paid
-    (a strictly reducing fill the fee would put below margin waives it on
-    chain).  The totals do not depend on how the notional splits into
-    fills; each maker's rebate is floored per fill. */
-export function perpQuoteTakerFees(rates: PerpFeeParams, fillNotionals: readonly bigint[], builderFeePpm = 0): PerpTakerFeeQuote {
+    match order) at `rates` (perpEffectiveFeeRates at the block time; a
+    rates object without makerFeePpm reads its rebate as -makerRebatePpm),
+    with the record's builder rate (0 without a builder; capped by the
+    market's builder cap) and the platform's fee pair of a bound market
+    (perpPlatformFeesFor; none: zero), as the program charges them when
+    every charge is paid.  Per level: the taker pays ceil(N * t)
+    telescoped over the cumulative notional; a maker with m > 0 pays
+    floor(n * m), with m < 0 gets min(floor(n * -m), that fill's level
+    taker fee) when that fee is positive.  The market's net goes to
+    insurance (floor(net * share)) and the fee balance, the platform's to
+    the platform fee balance.  On chain a strictly reducing fill the fee
+    would put below margin waives the taker's fees (and the rebates), a
+    maker that cannot pay its level fees has them waived, and a
+    self-match pays nothing. */
+export function perpQuoteTakerFees(
+  rates: PerpFeeParams & { makerFeePpm?: number },
+  fillNotionals: readonly bigint[],
+  builderFeePpm = 0,
+  platform: PerpFeePair = { takerFeePpm: 0, makerFeePpm: 0 },
+): PerpTakerFeeQuote {
   const builder = Math.min(builderFeePpm, rates.builderFeeCapPpm);
+  const maker = rates.makerFeePpm ?? 0 - rates.makerRebatePpm;
   const fills: PerpFeeQuoteFill[] = [];
   let notional = 0n;
   let makerRebates = 0n;
+  let makerFees = 0n;
+  let platformMakerRebates = 0n;
+  let platformMakerFees = 0n;
   for (const n of fillNotionals) {
     if (n < 0n) throw new Error('a fill notional must be nonnegative');
     const next = notional + n;
-    const fill: PerpFeeQuoteFill = {
+    const takerFee = perpCeilPpm(next, rates.takerFeePpm) - perpCeilPpm(notional, rates.takerFeePpm);
+    const platformTakerFee = perpCeilPpm(next, platform.takerFeePpm) - perpCeilPpm(notional, platform.takerFeePpm);
+    const [makerRebate, makerFee] = levelMakerCharge(n, maker, takerFee);
+    const [platformMakerRebate, platformMakerFee] = levelMakerCharge(n, platform.makerFeePpm, platformTakerFee);
+    fills.push({
       notional: n,
-      takerFee: perpCeilPpm(next, rates.takerFeePpm) - perpCeilPpm(notional, rates.takerFeePpm),
+      takerFee,
       builderFee: perpFloorPpm(next, builder) - perpFloorPpm(notional, builder),
-      makerRebate: perpFloorPpm(n, rates.makerRebatePpm),
-    };
-    fills.push(fill);
-    makerRebates += fill.makerRebate;
+      makerRebate,
+      makerFee,
+      platformTakerFee,
+      platformMakerRebate,
+      platformMakerFee,
+    });
+    makerRebates += makerRebate;
+    makerFees += makerFee;
+    platformMakerRebates += platformMakerRebate;
+    platformMakerFees += platformMakerFee;
     notional = next;
   }
   const takerFee = perpCeilPpm(notional, rates.takerFeePpm);
+  const platformTakerFee = perpCeilPpm(notional, platform.takerFeePpm);
   const builderFee = perpFloorPpm(notional, builder);
-  const residual = takerFee - makerRebates;
+  const residual = takerFee + makerFees - makerRebates;
   const insurance = perpFloorPpm(residual, rates.feeInsuranceSharePpm);
   return {
     notional,
     takerFeePpm: rates.takerFeePpm,
-    makerRebatePpm: rates.makerRebatePpm,
+    makerRebatePpm: Math.max(0, -maker),
+    makerFeePpm: maker,
     builderFeePpm: builder,
+    platformTakerFeePpm: platform.takerFeePpm,
+    platformMakerFeePpm: platform.makerFeePpm,
     fills,
     takerFee,
     builderFee,
     makerRebates,
+    makerFees,
     insurance,
     protocolFee: residual - insurance,
-    total: takerFee + builderFee,
+    platformTakerFee,
+    platformMakerRebates,
+    platformMakerFees,
+    platformFee: platformTakerFee + platformMakerFees - platformMakerRebates,
+    total: takerFee + platformTakerFee + builderFee,
   };
 }
 
@@ -2207,7 +2830,7 @@ export function createPerpMarketRecordInstruction(args: PerpMarketRecordArgs): I
       .set_oracle_feed_account_idx(optionalAccountIndex(context, args.oracleFeedAccountBytes))
       .set_builder_seat_idx(builder.builderSeatIndex)
       .set_builder_fee_ppm(builder.builderFeePpm)
-      .set_reserved0([0, 0])
+      .set_platform_config_account_idx(args.platformConfigAccountBytes ? accountIndex(context, args.platformConfigAccountBytes) : 0)
       .build();
     return buildPerpInstruction('market_record', payload);
   };
@@ -2671,6 +3294,173 @@ export function createPerpMarketSetRiskParamsInstruction(args: PerpMarketSetRisk
   };
 }
 
+/* Platform fees, signed maker fees and market fee bounds ********************/
+
+/** The 32-byte tn_perp_platform_params_t of a parameter set. */
+export function encodePerpPlatformParams(params: PerpPlatformParams): Uint8Array {
+  const problem = perpPlatformParamsProblem(params);
+  if (problem) throw new Error(problem);
+  return new PlatformParamsBuilder()
+    .set_taker_fee_ppm(params.takerFeePpm)
+    .set_maker_fee_ppm(params.makerFeePpm)
+    .set_max_market_taker_ppm(params.maxMarketTakerPpm)
+    .set_max_market_maker_ppm(params.maxMarketMakerPpm)
+    .set_min_market_maker_ppm(params.minMarketMakerPpm)
+    .set_reserved0(0)
+    .set_timelock_ns(params.timelockNs)
+    .build();
+}
+
+/** The program's upgrade authority (the authority of its Manager meta
+    account) creates the platform config at derivePerpPlatformConfigAddress
+    with `admin` as its admin (it need not sign) and `params` live at once. */
+export function createPerpPlatformConfigInitInstruction(args: PerpPlatformConfigInitArgs): InstructionData {
+  const params = encodePerpPlatformParams(args.params);
+  return async (context) => {
+    const builder = new PlatformConfigInitInstructionBuilder()
+      .set_reserved0(0)
+      .set_platform_config_account_idx(accountIndex(context, args.platformConfigAccountBytes))
+      .set_program_meta_account_idx(accountIndex(context, args.programMetaAccountBytes))
+      .set_authority_account_idx(accountIndex(context, args.authorityAccountBytes))
+      .set_admin_account_idx(accountIndex(context, args.adminAccountBytes))
+      .set_reserved1(0)
+      .set_params(params);
+    builder.proof().write(args.stateProof).finish();
+    return buildPerpInstruction('platform_config_init', builder.build());
+  };
+}
+
+/** The platform admin requests a whole parameter set: cuts apply at once,
+    raises wait the live timelock (perpPlatformConfigAfterSet previews it). */
+export function createPerpPlatformConfigSetInstruction(args: PerpPlatformConfigSetArgs): InstructionData {
+  const params = encodePerpPlatformParams(args.params);
+  return async (context) => {
+    const payload = new PlatformConfigSetInstructionBuilder()
+      .set_reserved0(0)
+      .set_platform_config_account_idx(accountIndex(context, args.platformConfigAccountBytes))
+      .set_admin_account_idx(accountIndex(context, args.adminAccountBytes))
+      .set_reserved1(0)
+      .set_params(params)
+      .build();
+    return buildPerpInstruction('platform_config_set', payload);
+  };
+}
+
+/** Permissionless: makes the pending set live once activationNs is reached
+    (PLATFORM_NOT_DUE before, or with nothing pending). */
+export function createPerpPlatformConfigActivateInstruction(args: PerpPlatformConfigActivateArgs): InstructionData {
+  return async (context) => {
+    const payload = new PlatformConfigActivateInstructionBuilder()
+      .set_reserved0(0)
+      .set_platform_config_account_idx(accountIndex(context, args.platformConfigAccountBytes))
+      .set_reserved1(0)
+      .build();
+    return buildPerpInstruction('platform_config_activate', payload);
+  };
+}
+
+/** The admin proposes a new admin (proposing itself cancels). */
+export function createPerpPlatformAdminProposeInstruction(args: PerpPlatformAdminProposeArgs): InstructionData {
+  return async (context) => {
+    const payload = new PlatformAdminProposeInstructionBuilder()
+      .set_reserved0(0)
+      .set_platform_config_account_idx(accountIndex(context, args.platformConfigAccountBytes))
+      .set_admin_account_idx(accountIndex(context, args.adminAccountBytes))
+      .set_new_admin_account_idx(accountIndex(context, args.newAdminAccountBytes))
+      .build();
+    return buildPerpInstruction('platform_admin_propose', payload);
+  };
+}
+
+/** The pending admin signs and becomes the admin. */
+export function createPerpPlatformAdminAcceptInstruction(args: PerpPlatformAdminAcceptArgs): InstructionData {
+  return async (context) => {
+    const payload = new PlatformAdminAcceptInstructionBuilder()
+      .set_reserved0(0)
+      .set_platform_config_account_idx(accountIndex(context, args.platformConfigAccountBytes))
+      .set_new_admin_account_idx(accountIndex(context, args.newAdminAccountBytes))
+      .set_reserved1(0)
+      .build();
+    return buildPerpInstruction('platform_admin_accept', payload);
+  };
+}
+
+/** The admin moves `amount` of the record market's platform fee balance
+    into the record's seat (its authority signs through the record), which
+    withdraws it normally.  The record names the platform config.  Refused
+    (PLATFORM_CLAIM_BLOCKED) while the market has bad debt, for 0 or above
+    the balance. */
+export function createPerpPlatformFeeClaimInstruction(args: PerpPlatformFeeClaimArgs): InstructionData {
+  assertU64(args.amount, 'amount');
+  if (args.amount === 0n) throw new Error('amount must be positive');
+  return async (context) => {
+    const payload = new PlatformFeeClaimInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_admin_account_idx(accountIndex(context, args.adminAccountBytes))
+      .set_reserved0(0)
+      .set_amount(args.amount)
+      .build();
+    return buildPerpInstruction('platform_fee_claim', payload);
+  };
+}
+
+/** The admin binds the record's market: it pays platform fees from now on
+    (converted to v2 when needed) and the admin holds a seat in it to claim
+    them into: adminSeatIndex 0 creates one, otherwise it must be a seat of
+    the admin.  On a bound market only the seat step runs (a new admin
+    reserves its seats by binding again).  The record names the platform
+    config and needs no seat. */
+export function createPerpPlatformMarketBindInstruction(args: PerpPlatformMarketBindArgs): InstructionData {
+  return async (context) => {
+    const payload = new PlatformMarketBindInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_admin_account_idx(accountIndex(context, args.adminAccountBytes))
+      .set_admin_seat_idx(args.adminSeatIndex ? assertPerpSeatIndex(args.adminSeatIndex, 'adminSeatIndex') : 0)
+      .build();
+    return buildPerpInstruction('platform_market_bind', payload);
+  };
+}
+
+/** Market authority only: market_set_fees with a signed maker fee (< 0 a
+    rebate, > 0 the maker pays).  Raises of the taker fee, the builder cap
+    and the maker fee (a rebate cut) wait PERP_FEE_INCREASE_DELAY_NS; cuts
+    apply at once (perpFeesAfterSet).  A bound market's taker and maker fees
+    must sit in the platform's bounds (perpPlatformMarketFeesProblem) and
+    its record must name the platform config. */
+export function createPerpMarketSetFeesV2Instruction(args: PerpMarketSetFeesV2Args): InstructionData {
+  const problem = perpFeeParamsV2Problem(args);
+  if (problem) throw new Error(problem);
+  return async () => {
+    const payload = new MarketSetFeesV2InstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_reserved0(0)
+      .set_taker_fee_ppm(args.takerFeePpm)
+      .set_maker_fee_ppm(args.makerFeePpm)
+      .set_builder_fee_cap_ppm(args.builderFeeCapPpm)
+      .set_fee_insurance_share_ppm(args.feeInsuranceSharePpm)
+      .set_liq_insurance_share_ppm(args.liqInsuranceSharePpm)
+      .build();
+    return buildPerpInstruction('market_set_fees_v2', payload);
+  };
+}
+
+/** Turns a v2 market back into v1 (the rollback path), only with no
+    platform fees held, a maker fee in effect <= 0 and no maker raise still
+    waiting (MARKET_NOT_CONVERTIBLE).  One key signs: a bound market's
+    platform admin (adminAccountBytes, the record naming the platform
+    config), an unbound market's authority (its managed record; admin
+    absent = 0xffff).  A no-op on a v1 market. */
+export function createPerpMarketConvertV1Instruction(args: PerpMarketConvertV1Args): InstructionData {
+  return async (context) => {
+    const payload = new MarketConvertV1InstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_admin_account_idx(optionalAccountIndex(context, args.adminAccountBytes))
+      .set_reserved0(0)
+      .build();
+    return buildPerpInstruction('market_convert_v1', payload);
+  };
+}
+
 /** The perp entrypoint accepts several instructions concatenated in one
     payload; every trading instruction is preceded by a market_record. */
 export function concatPerpInstructions(...instructions: InstructionData[]): InstructionData {
@@ -2700,6 +3490,10 @@ const PERP_ACCOUNT_KIND: Record<number, string> = {
   [PERP_ACCOUNT_TYPE_MARGIN]: 'margin',
   [PERP_ACCOUNT_TYPE_ORDER_ARENA]: 'order arena',
   [PERP_ACCOUNT_TYPE_CBOOK]: 'cbook',
+  [PERP_ACCOUNT_TYPE_MARKET_V2]: 'market (v2)',
+  [PERP_ACCOUNT_TYPE_PLATFORM_CONFIG]: 'platform config',
+  [PERP_ACCOUNT_TYPE_MARKET_V3]: 'market (v3)',
+  [PERP_ACCOUNT_TYPE_MARK]: 'mark',
 };
 
 /** The discriminator of a perp program account (its first byte); null for
@@ -2709,8 +3503,9 @@ export function perpAccountType(accountOrData: Account | Uint8Array): number | n
   return data.length ? data[0] : null;
 }
 
-function perpPayload(data: Uint8Array, accountType: number, what: string): Uint8Array {
-  if (data[0] !== accountType) {
+function perpPayload(data: Uint8Array, accountType: number | readonly number[], what: string): Uint8Array {
+  const accepted = typeof accountType === 'number' ? [accountType] : accountType;
+  if (!accepted.includes(data[0]!)) {
     const found = data.length ? PERP_ACCOUNT_KIND[data[0]] ?? `account type ${data[0]}` : 'empty data';
     throw new Error(`account is not a perp ${what} account (${found})`);
   }
@@ -2736,13 +3531,60 @@ export function parsePerpExchangeMetaAccount(accountOrData: Account | Uint8Array
     PERP_MARKET_ACCOUNT_SIZE bytes read on their own). */
 export function parsePerpMarketAccount(accountOrData: Account | Uint8Array): PerpMarket {
   const data = accountData(accountOrData, 'perp market account');
-  const payload = perpPayload(data, PERP_ACCOUNT_TYPE_MARKET, 'market');
+  const payload = perpPayload(data, PERP_MARKET_ACCOUNT_TYPES, 'market');
   if (data.length < PERP_MARKET_ACCOUNT_SIZE) {
     throw new Error(`perp market account must be at least ${PERP_MARKET_ACCOUNT_SIZE} bytes`);
   }
-  const parsed = MarketAccountPayload.from_array(payload.subarray(0, PERP_MARKET_ACCOUNT_SIZE - 1));
+  const header = payload.subarray(0, PERP_MARKET_ACCOUNT_SIZE - 1);
+  const parsed =
+    data[0] === PERP_ACCOUNT_TYPE_MARKET_V3 ? MarketV3AccountPayload.from_array(header)
+    : data[0] === PERP_ACCOUNT_TYPE_MARKET_V2 ? MarketV2AccountPayload.from_array(header)
+    : MarketAccountPayload.from_array(header);
   if (!parsed) throw new Error('perp market account data is malformed');
   return marketFromView(parsed);
+}
+
+/** Every market header layout: v1 (2), v2 (6) and v3 (8). */
+export const PERP_MARKET_ACCOUNT_TYPES: readonly number[] = [PERP_ACCOUNT_TYPE_MARKET, PERP_ACCOUNT_TYPE_MARKET_V2, PERP_ACCOUNT_TYPE_MARKET_V3];
+
+/** Whether an account type is a market (seat arena), v1, v2 or v3. */
+export function perpIsMarketAccountType(accountType: number | null | undefined): boolean {
+  return accountType === PERP_ACCOUNT_TYPE_MARKET || accountType === PERP_ACCOUNT_TYPE_MARKET_V2 || accountType === PERP_ACCOUNT_TYPE_MARKET_V3;
+}
+
+function platformParamsFromView(view: PlatformParams): PerpPlatformParams {
+  return {
+    takerFeePpm: view.get_taker_fee_ppm(),
+    makerFeePpm: view.get_maker_fee_ppm(),
+    maxMarketTakerPpm: view.get_max_market_taker_ppm(),
+    maxMarketMakerPpm: view.get_max_market_maker_ppm(),
+    minMarketMakerPpm: view.get_min_market_maker_ppm(),
+    timelockNs: view.get_timelock_ns(),
+  };
+}
+
+const PERP_ZERO_ADDRESS = Pubkey.from(new Uint8Array(32)).toThruFmt();
+
+/** The platform config (account type 7, PERP_PLATFORM_CONFIG_ACCOUNT_SIZE bytes). */
+export function parsePerpPlatformConfigAccount(accountOrData: Account | Uint8Array): PerpPlatformConfig {
+  const data = accountData(accountOrData, 'perp platform config account');
+  const payload = perpPayload(data, PERP_ACCOUNT_TYPE_PLATFORM_CONFIG, 'platform config');
+  if (data.length !== PERP_PLATFORM_CONFIG_ACCOUNT_SIZE) {
+    throw new Error(`perp platform config account must be ${PERP_PLATFORM_CONFIG_ACCOUNT_SIZE} bytes`);
+  }
+  const view = PlatformConfigAccountPayload.from_array(payload);
+  if (!view) throw new Error('perp platform config account data is malformed');
+  const pendingAdmin = pubkeyViewToAddress(view.get_pending_admin());
+  const activationNs = view.get_activation_ns();
+  return {
+    admin: pubkeyViewToAddress(view.get_admin()),
+    pendingAdmin: pendingAdmin === PERP_ZERO_ADDRESS ? null : pendingAdmin,
+    live: platformParamsFromView(view.get_live()),
+    pending: activationNs === 0n ? null : platformParamsFromView(view.get_pending()),
+    activationNs,
+    claimedTotal: view.get_claimed_total(),
+    createdNs: view.get_created_ns(),
+  };
 }
 
 export function parsePerpMarginAccount(accountOrData: Account | Uint8Array): PerpMarginAccount {
@@ -2771,11 +3613,16 @@ export function parsePerpSeatArenaAccount(accountOrData: Account | Uint8Array): 
   seats: PerpSeatEntry[];
 } {
   const data = accountData(accountOrData, 'perp seat arena account');
-  const payload = perpPayload(data, PERP_ACCOUNT_TYPE_MARKET, 'market');
+  const payload = perpPayload(data, PERP_MARKET_ACCOUNT_TYPES, 'market');
   if (data.length < PERP_SEAT_ARENA_ENTRIES_OFFSET) {
     throw new Error(`perp seat arena must be at least ${PERP_SEAT_ARENA_ENTRIES_OFFSET} bytes`);
   }
-  const parsed = SeatArenaAccount.from_array(payload);
+  /* The market header's layout follows its account type (v1, v2 or v3), as
+     in parsePerpMarketAccount. */
+  const parsed =
+    data[0] === PERP_ACCOUNT_TYPE_MARKET_V3 ? SeatArenaV3Account.from_array(payload)
+    : data[0] === PERP_ACCOUNT_TYPE_MARKET_V2 ? SeatArenaV2Account.from_array(payload)
+    : SeatArenaAccount.from_array(payload);
   if (!parsed) throw new Error('perp seat arena account data is malformed');
   const { slots, entries: seats } = activeArenaSlots(parsed.get_entries_length(), (idx) => {
     const entry = parsed.get_entries_at(idx);
@@ -2914,7 +3761,31 @@ export function perpSeatOrders(seat: PerpSeatEntry, arena: { slots: PerpArenaSlo
   return orders;
 }
 
+/** A FEE event's size before the platform fields were appended (the u64
+    type, then 176 payload bytes), and after (104 more). */
+export const PERP_FEE_EVENT_LEGACY_SIZE = 8 + 176;
+export const PERP_FEE_EVENT_SIZE = PERP_FEE_EVENT_LEGACY_SIZE + 104;
+/** The PLATFORM event's size (tn_perp_event_platform_t). */
+export const PERP_PLATFORM_EVENT_SIZE = 200;
+
+/** A FEE event from before the platform fields, zero-extended to the
+    current layout (its makerFeePpm is then fixed up from the rebate). */
+function perpLegacyFeeEvent(data: Uint8Array): Uint8Array | null {
+  if (data.length !== PERP_FEE_EVENT_LEGACY_SIZE) return null;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  if (view.getBigUint64(0, true) !== BigInt(PERP_EVENT_FEE)) return null;
+  const out = new Uint8Array(PERP_FEE_EVENT_SIZE);
+  out.set(data);
+  return out;
+}
+
 export function parsePerpEvent(data: Uint8Array): ParsedPerpEvent {
+  const legacyFee = perpLegacyFeeEvent(data);
+  if (legacyFee) {
+    const event = parsePerpEvent(legacyFee);
+    if (event.variant !== 'fee') throw new Error('perp fee event payload is malformed');
+    return { ...event, payload: data.slice(8), makerFeePpm: 0 - event.makerRebatePpm };
+  }
   const parsed = PerpEvent.from_array(data);
   if (!parsed) throw new Error('perp event data is malformed');
   const variant = parsed.payloadVariant();
@@ -3170,6 +4041,65 @@ export function parsePerpEvent(data: Uint8Array): ParsedPerpEvent {
         insuranceBalance: event.get_insurance_balance(),
         waivedFills: fillIndexes(event.get_waived_map()),
         makerBuilderFeeFills: fillIndexes(event.get_maker_fee_map()),
+        makerFeePpm: event.get_maker_fee_ppm(),
+        platformTakerFeePpm: event.get_platform_taker_fee_ppm(),
+        platformMakerFeePpm: event.get_platform_maker_fee_ppm(),
+        makerFees: event.get_maker_fees(),
+        makerFeesWaived: event.get_maker_fees_waived(),
+        platformTakerFee: event.get_platform_taker_fee(),
+        platformTakerFeeWaived: event.get_platform_taker_fee_waived(),
+        platformMakerRebates: event.get_platform_maker_rebates(),
+        platformMakerFees: event.get_platform_maker_fees(),
+        platformMakerFeesWaived: event.get_platform_maker_fees_waived(),
+        platformFee: event.get_platform_fee(),
+        platformFeeBalance: event.get_platform_fee_balance(),
+        makerWaivedFills: fillIndexes(event.get_maker_waived_map()),
+      };
+    }
+    case 'mark': {
+      const event = payload.asMark();
+      if (!event) throw new Error('perp mark event payload is malformed');
+      const kind = PERP_EVENT_MARK_KINDS[event.get_kind()];
+      if (!kind) throw new Error(`unknown perp mark event kind ${event.get_kind()}`);
+      return {
+        ...base,
+        variant: 'mark',
+        kind,
+        markSource: event.get_mark_source(),
+        phase: event.get_phase(),
+        side: event.get_side(),
+        seatIndex: event.get_seat_idx(),
+        market: pubkeyViewToAddress(event.get_market()),
+        actor: pubkeyViewToAddress(event.get_actor()),
+        feed: pubkeyViewToAddress(event.get_feed()),
+        origin: new Uint8Array(payload.bytes().subarray(4 + 4 + 64 + 32, 4 + 4 + 64 + 64)),
+        mark: event.get_mark(),
+        ema: event.get_ema(),
+        index: event.get_index(),
+        timeNs: event.get_time_ns(),
+        amount: event.get_amount(),
+        amount2: event.get_amount2(),
+        pnl: event.get_pnl(),
+        badDebt: event.get_bad_debt(),
+      };
+    }
+    case 'platform': {
+      const event = payload.asPlatform();
+      if (!event) throw new Error('perp platform event payload is malformed');
+      const kind = PERP_EVENT_PLATFORM_KINDS[event.get_kind()];
+      if (!kind) throw new Error(`unknown perp platform event kind ${event.get_kind()}`);
+      return {
+        ...base,
+        variant: 'platform',
+        kind,
+        config: pubkeyViewToAddress(event.get_config()),
+        signer: pubkeyViewToAddress(event.get_signer()),
+        subject: pubkeyViewToAddress(event.get_subject()),
+        live: platformParamsFromView(event.get_live()),
+        pending: platformParamsFromView(event.get_pending()),
+        activationNs: event.get_activation_ns(),
+        amount: event.get_amount(),
+        balance: event.get_balance(),
       };
     }
     case 'margin': {
@@ -3426,7 +4356,12 @@ function liquidationSideFromValue(value: number): 'long' | 'short' {
 /** Every parser goes through here, so a header whose margin fields decode
     as nonsense fails to parse instead of yielding a market nothing can
     margin against. */
-function marketFromView(view: MarketAccountPayload): PerpMarket {
+function marketFromView(view: MarketAccountPayload | MarketV2AccountPayload | MarketV3AccountPayload): PerpMarket {
+  const v3 = view instanceof MarketV3AccountPayload;
+  const v2 = v3 || view instanceof MarketV2AccountPayload;
+  const makerFeePpm = v2 ? (view as MarketV2AccountPayload).get_maker_fee_ppm() : 0 - (view as MarketAccountPayload).get_maker_rebate_ppm();
+  const feeFlags = v2 ? (view as MarketV2AccountPayload).get_fee_flags() : 0;
+  const pendingMaker = (feeFlags & PERP_MARKET_FEE_FLAG_PENDING_MAKER) !== 0;
   return assertPerpMarketHeader({
     statusFlags: view.get_status_flags(),
     exchangeStatusFlags: view.get_exchange_status_flags(),
@@ -3480,14 +4415,21 @@ function marketFromView(view: MarketAccountPayload): PerpMarket {
     },
     fees: {
       takerFeePpm: view.get_taker_fee_ppm(),
-      makerRebatePpm: view.get_maker_rebate_ppm(),
       builderFeeCapPpm: view.get_builder_fee_cap_ppm(),
       feeInsuranceSharePpm: view.get_fee_insurance_share_ppm(),
       liqInsuranceSharePpm: view.get_liq_insurance_share_ppm(),
       pendingTakerFeePpm: view.get_pending_taker_fee_ppm(),
       pendingBuilderFeeCapPpm: view.get_pending_builder_fee_cap_ppm(),
       pendingActivationNs: view.get_pending_activation_ns(),
+      makerRebatePpm: Math.max(0, -makerFeePpm),
+      makerFeePpm,
+      pendingMaker,
+      pendingMakerFeePpm: v2 && pendingMaker ? (view as MarketV2AccountPayload).get_pending_maker_fee_ppm() : 0,
+      platformBound: (feeFlags & PERP_MARKET_FEE_FLAG_BOUND) !== 0,
+      platformFeeBalance: v2 ? (view as MarketV2AccountPayload).get_platform_fee_balance() : 0n,
+      accountType: v3 ? PERP_ACCOUNT_TYPE_MARKET_V3 : v2 ? PERP_ACCOUNT_TYPE_MARKET_V2 : PERP_ACCOUNT_TYPE_MARKET,
     },
+    markSource: v3 ? (view as MarketV3AccountPayload).get_mark_source() : 0,
   });
 }
 
@@ -3713,3 +4655,281 @@ function minBig(a: bigint, b: bigint): bigint {
   return a < b ? a : b;
 }
 
+
+/* Mark sources (math in ./mark.ts) ************************/
+
+/** The mark account's address: the program-defined address of seed
+    sha256( "perp_mark" || market ) under the perp program. */
+export async function derivePerpMarkAccountAddress(args: {
+  marketAddress: string;
+  perpProgramAddress?: string;
+}): Promise<{ address: string; bytes: Uint8Array; seed: Uint8Array }> {
+  const seed = await sha256(new TextEncoder().encode(PERP_MARK_SEED_PREFIX), Pubkey.from(args.marketAddress).toBytes());
+  const derived = deriveProgramAddress({ programAddress: args.perpProgramAddress ?? PERP_PROGRAM_ADDRESS, seed, ephemeral: false });
+  return { address: derived.address, bytes: derived.bytes, seed };
+}
+
+/** The mark source of a market header (oracle for v1 and v2). */
+export function getMarkSource(market: Pick<PerpMarket, 'markSource'>): PerpMarkSourceName {
+  return PERP_MARK_SOURCE_NAMES[market.markSource ?? 0] ?? 'oracle';
+}
+
+/** Whether the market reads its mark from its mark account: its records
+    then name the mark account (market.oracleFeed) where they name a feed. */
+export function perpMarketUsesMarkAccount(market: Pick<PerpMarket, 'markSource'>): boolean {
+  return market.markSource === PERP_MARK_SOURCE_EMA_BOOK || market.markSource === PERP_MARK_SOURCE_DATED;
+}
+
+export function parsePerpMarkAccount(accountOrData: Account | Uint8Array): PerpMarkState {
+  const data = accountData(accountOrData, 'perp mark account');
+  const payload = perpPayload(data, PERP_ACCOUNT_TYPE_MARK, 'mark');
+  if (data.length !== PERP_MARK_ACCOUNT_SIZE) throw new Error(`perp mark account must be ${PERP_MARK_ACCOUNT_SIZE} bytes`);
+  const v = MarkAccountPayload.from_array(payload);
+  if (!v) throw new Error('perp mark account data is malformed');
+  return {
+    markSource: v.get_mark_source(),
+    phase: v.get_phase(),
+    flags: v.get_flags(),
+    moveCapBps: v.get_move_cap_bps(),
+    basisCapBps: v.get_basis_cap_bps(),
+    market: pubkeyViewToAddress(v.get_market()),
+    creator: pubkeyViewToAddress(v.get_creator()),
+    origin: new Uint8Array(data.subarray(72, 104)),
+    feed: pubkeyViewToAddress(v.get_feed()),
+    emaWindowNs: v.get_ema_window_ns(),
+    impactNotional: v.get_impact_notional(),
+    bandMin: v.get_band_min(),
+    bandMax: v.get_band_max(),
+    mark: v.get_mark(),
+    ema: v.get_ema(),
+    emaFrac: BigInt(v.get_ema_frac()),
+    stableRangeBps: v.get_stable_range_bps(),
+    basis: v.get_basis(),
+    basisFrac: BigInt(v.get_basis_frac()),
+    lastUpdateNs: v.get_last_update_ns(),
+    lastSampleNs: v.get_last_sample_ns(),
+    index: v.get_index(),
+    minNoticeNs: v.get_min_notice_ns(),
+    blendWindowNs: v.get_blend_window_ns(),
+    stableNs: v.get_stable_ns(),
+    guardNs: v.get_guard_ns(),
+    conversionAtNs: v.get_conversion_at_ns(),
+    feedLiveSinceNs: v.get_feed_live_since_ns(),
+    feedSeenNs: v.get_feed_seen_ns(),
+    feedLo: v.get_feed_lo(),
+    feedHi: v.get_feed_hi(),
+    blendStartNs: v.get_blend_start_ns(),
+    targetMarkNum: v.get_target_mark_num(),
+    targetMarkDen: v.get_target_mark_den(),
+    targetExponent: v.get_target_exponent(),
+    settleAtNs: v.get_settle_at_ns(),
+    settleWindowNs: v.get_settle_window_ns(),
+    reduceOnlyNs: v.get_reduce_only_ns(),
+    twapSum: (v.get_twap_sum_hi() << 64n) | v.get_twap_sum_lo(),
+    twapDtNs: v.get_twap_dt_ns(),
+    twapLastNs: v.get_twap_last_ns(),
+    twapLastPx: v.get_twap_last_px(),
+    settlePrice: v.get_settle_price(),
+    settledSeats: v.get_settled_seats(),
+    settleShortLots: v.get_settle_short_lots(),
+  };
+}
+
+/** State units of mark_init (it creates the 448 byte mark account; the
+    LiteVM test test_mark.c requests exactly this). */
+export const PERP_MARK_INIT_STATE_UNITS = 1;
+
+/** Terms of mark_init (./mark.ts perpMarkTermsProblem checks them). */
+export interface PerpMarkTerms {
+  markSource: number;
+  flags?: number;
+  moveCapBps: number;
+  basisCapBps?: number;
+  maxMarkAgeNs: bigint;
+  emaWindowNs?: bigint;
+  impactNotional?: bigint;
+  bandMin?: bigint;
+  bandMax?: bigint;
+  /** ema_book: the starting EMA (and mark). */
+  initialMark?: bigint;
+  minNoticeNs?: bigint;
+  blendWindowNs?: bigint;
+  stableNs?: bigint;
+  guardNs?: bigint;
+  stableRangeBps?: number;
+  /** dated: expiry; ema_book: the no-IPO date (0: none). */
+  settleAtNs?: bigint;
+  settleWindowNs?: bigint;
+  reduceOnlyNs?: bigint;
+  /** 32-byte origin tag carried by every MARK event (Launchpad). */
+  origin?: Uint8Array;
+}
+
+export interface PerpMarkInitArgs extends PerpMarkTerms {
+  marketRecordIndex: number;
+  markAccountBytes: Uint8Array;
+  /** State proof creating the mark account. */
+  stateProof: Uint8Array;
+}
+
+/** Market authority (managed record): gives a fresh market (no order ever,
+    no open interest) its mark source and terms and creates its mark
+    account.  Send it in the market_create transaction.  A dated market's
+    record names its index feed (fresh). */
+export function createPerpMarkInitInstruction(args: PerpMarkInitArgs): InstructionData {
+  const origin = args.origin ?? new Uint8Array(32);
+  if (origin.length !== 32) throw new Error('origin must be 32 bytes');
+  return async (context) => {
+    const builder = new MarkInitInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_mark_source(assertU8(args.markSource, 'markSource'))
+      .set_flags(assertU8(args.flags ?? 0, 'flags'))
+      .set_mark_account_idx(accountIndex(context, args.markAccountBytes))
+      .set_move_cap_bps(args.moveCapBps)
+      .set_basis_cap_bps(args.basisCapBps ?? 0)
+      .set_reserved0(0)
+      .set_max_mark_age_ns(args.maxMarkAgeNs)
+      .set_ema_window_ns(args.emaWindowNs ?? 0n)
+      .set_impact_notional(args.impactNotional ?? 0n)
+      .set_band_min(args.bandMin ?? 0n)
+      .set_band_max(args.bandMax ?? 0n)
+      .set_initial_mark(args.initialMark ?? 0n)
+      .set_min_notice_ns(args.minNoticeNs ?? 0n)
+      .set_blend_window_ns(args.blendWindowNs ?? 0n)
+      .set_stable_ns(args.stableNs ?? 0n)
+      .set_guard_ns(args.guardNs ?? 0n)
+      .set_settle_at_ns(args.settleAtNs ?? 0n)
+      .set_settle_window_ns(args.settleWindowNs ?? 0n)
+      .set_reduce_only_ns(args.reduceOnlyNs ?? 0n)
+      .set_stable_range_bps(args.stableRangeBps ?? 0)
+      .set_reserved1(0)
+      .set_origin(origin);
+    builder.proof().write(args.stateProof).finish();
+    return buildPerpInstruction('mark_init', builder.build());
+  };
+}
+
+/** Permissionless, alone in its transaction (records aside) and at the top
+    level.  The record names the books and the mark account as its oracle
+    feed; feedAccountBytes is the dated index feed, or the target feed while
+    an ema_book market blends. */
+export function createPerpMarkCrankInstruction(args: { marketRecordIndex: number; feedAccountBytes?: Uint8Array }): InstructionData {
+  return async (context) => {
+    const payload = new MarkCrankInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_feed_account_idx(optionalAccountIndex(context, args.feedAccountBytes))
+      .set_reserved0(0)
+      .build();
+    return buildPerpInstruction('mark_crank', payload);
+  };
+}
+
+/** Market authority: announce (or push later) the graduation of an
+    ema_book market to the target feed at conversionAtNs. */
+export function createPerpGraduationAnnounceInstruction(args: {
+  marketRecordIndex: number;
+  targetFeedAccountBytes: Uint8Array;
+  targetExponent: number;
+  conversionAtNs: bigint;
+  targetMarkNum: bigint;
+  targetMarkDen: bigint;
+}): InstructionData {
+  assertU64(args.conversionAtNs, 'conversionAtNs');
+  if (args.targetMarkNum <= 0n || args.targetMarkDen <= 0n) throw new Error('target mark scale must be positive');
+  return async (context) => {
+    const payload = new GraduationAnnounceInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_target_feed_account_idx(accountIndex(context, args.targetFeedAccountBytes))
+      .set_target_exponent(args.targetExponent)
+      .set_conversion_at_ns(args.conversionAtNs)
+      .set_target_mark_num(args.targetMarkNum)
+      .set_target_mark_den(args.targetMarkDen)
+      .build();
+    return buildPerpInstruction('graduation_announce', payload);
+  };
+}
+
+/** Permissionless: observe the target feed, start the blend when due, and
+    finalize the switch to oracle once the blend ran and converged. */
+export function createPerpGraduationCrankInstruction(args: { marketRecordIndex: number; targetFeedAccountBytes: Uint8Array }): InstructionData {
+  return async (context) => {
+    const payload = new GraduationCrankInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_target_feed_account_idx(accountIndex(context, args.targetFeedAccountBytes))
+      .set_reserved0(0)
+      .build();
+    return buildPerpInstruction('graduation_crank', payload);
+  };
+}
+
+/** Permissionless, idempotent: after expiry close targetSeatIndex at the
+    settlement price (fee free) and cancel its orders. */
+export function createPerpSettleSeatInstruction(args: { marketRecordIndex: number; targetSeatIndex: number }): InstructionData {
+  assertU32(args.targetSeatIndex, 'targetSeatIndex');
+  return async () => {
+    const payload = new SettleSeatInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_reserved0(0)
+      .set_target_seat_idx(args.targetSeatIndex)
+      .build();
+    return buildPerpInstruction('settle_seat', payload);
+  };
+}
+
+/** Market authority: tighten the terms (every field at least as strict). */
+export function createPerpMarkTightenInstruction(args: {
+  marketRecordIndex: number;
+  moveCapBps: number;
+  basisCapBps: number;
+  stableRangeBps: number;
+  blendWindowNs: bigint;
+  minNoticeNs: bigint;
+  stableNs: bigint;
+  reduceOnlyNs: bigint;
+}): InstructionData {
+  return async () => {
+    const payload = new MarkTightenInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_move_cap_bps(args.moveCapBps)
+      .set_basis_cap_bps(args.basisCapBps)
+      .set_reserved0(0)
+      .set_stable_range_bps(args.stableRangeBps)
+      .set_reserved1(0)
+      .set_blend_window_ns(args.blendWindowNs)
+      .set_min_notice_ns(args.minNoticeNs)
+      .set_stable_ns(args.stableNs)
+      .set_reduce_only_ns(args.reduceOnlyNs)
+      .build();
+    return buildPerpInstruction('mark_tighten', payload);
+  };
+}
+
+/** Seeds a market from a token account its owner authorizes (directly or
+    through an invoking program): insuranceAmount to insurance, budgetAmount
+    to the record's seat (needs a tradable record).  The record names the
+    token program and the vault. */
+export function createPerpMarketSeedInstruction(args: {
+  marketRecordIndex: number;
+  fromAccountBytes: Uint8Array;
+  insuranceAmount: bigint;
+  budgetAmount?: bigint;
+  origin?: Uint8Array;
+}): InstructionData {
+  assertU64(args.insuranceAmount, 'insuranceAmount');
+  const budget = args.budgetAmount ?? 0n;
+  assertU64(budget, 'budgetAmount');
+  if (args.insuranceAmount + budget === 0n) throw new Error('nothing to seed');
+  const origin = args.origin ?? new Uint8Array(32);
+  if (origin.length !== 32) throw new Error('origin must be 32 bytes');
+  return async (context) => {
+    const payload = new MarketSeedInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_from_account_idx(accountIndex(context, args.fromAccountBytes))
+      .set_reserved0(0)
+      .set_insurance_amount(args.insuranceAmount)
+      .set_budget_amount(budget)
+      .set_origin(origin)
+      .build();
+    return buildPerpInstruction('market_seed', payload);
+  };
+}

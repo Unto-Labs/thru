@@ -56,6 +56,42 @@ impl BusyPolicy {
 const BUSY_GIVE_UP: &str = "the Trezor is busy with another connection; close other Trezor \
                             programs (or the previous thru command) or reconnect the device";
 
+/// X25519 Noise DH backed by `x25519-dalek` 3.x (avoids `trezor-noise-rust-crypto`'s
+/// `use-x25519` feature, which pulls in `x25519-dalek` 2.x / `curve25519-dalek` 4.x).
+pub(crate) enum X25519 {}
+
+impl trezor_thp::channel::DH for X25519 {
+    type Key = trezor_noise_rust_crypto::sensitive::Sensitive<[u8; 32]>;
+    type Pubkey = [u8; 32];
+    type Output = trezor_noise_rust_crypto::sensitive::Sensitive<[u8; 32]>;
+
+    fn name() -> &'static str {
+        "25519"
+    }
+
+    fn genkey() -> Self::Key {
+        use trezor_thp::channel::U8Array as _;
+        let mut bytes = zeroize::Zeroizing::new([0u8; 32]);
+        crate::random::fill(&mut *bytes).expect("the operating system's random source failed");
+        let secret = x25519_dalek::StaticSecret::from(*bytes);
+        Self::Key::from_slice(secret.as_bytes())
+    }
+
+    fn pubkey(k: &Self::Key) -> Self::Pubkey {
+        let secret = x25519_dalek::StaticSecret::from(**k);
+        *x25519_dalek::PublicKey::from(&secret).as_bytes()
+    }
+
+    fn dh(k: &Self::Key, pk: &Self::Pubkey) -> std::result::Result<Self::Output, ()> {
+        use trezor_thp::channel::U8Array as _;
+        let secret = x25519_dalek::StaticSecret::from(**k);
+        let pk = x25519_dalek::PublicKey::from(*pk);
+        Ok(Self::Output::from_slice(
+            secret.diffie_hellman(&pk).as_bytes(),
+        ))
+    }
+}
+
 /// Cryptography of the channel: X25519, AES-256-GCM, SHA-256 (RustCrypto).
 pub(crate) struct Crypto;
 
@@ -63,7 +99,7 @@ impl Backend for Crypto {
     // Tests run the same primitives through wrappers that script the random
     // keys and record the encryptions (`testing.rs`).
     #[cfg(not(test))]
-    type DH = trezor_noise_rust_crypto::X25519;
+    type DH = X25519;
     #[cfg(test)]
     type DH = crate::testing::Dh;
     #[cfg(not(test))]

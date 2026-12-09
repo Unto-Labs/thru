@@ -869,15 +869,9 @@ async fn get_transaction(
 
                 // Extract instruction data from body if available
                 let instruction_data_hex = if let Some(body) = &details.body {
-                    if details.instruction_data_size > 0
-                        && body.len() >= details.instruction_data_size as usize
-                    {
-                        Some(hex::encode(
-                            &body[0..details.instruction_data_size as usize],
-                        ))
-                    } else {
-                        None
-                    }
+                    Transaction::from_wire(body)
+                        .and_then(|transaction| transaction.instructions)
+                        .map(hex::encode)
                 } else {
                     None
                 };
@@ -947,21 +941,15 @@ async fn get_transaction(
 
                     // The body contains the serialized transaction data
                     // We can display the instruction data portion separately
-                    if details.instruction_data_size > 0
-                        && body.len() >= details.instruction_data_size as usize
+                    if let Some(instruction_data) = Transaction::from_wire(body)
+                        .and_then(|transaction| transaction.instructions)
                     {
-                        let instruction_data = &body[0..details.instruction_data_size as usize];
                         println!("\nInstruction Data Size: {} bytes", instruction_data.len());
-                        println!("Instruction Data (hex): {}", hex::encode(instruction_data));
+                        println!("Instruction Data (hex): {}", hex::encode(&instruction_data));
 
                         // Try to display as ASCII if printable
-                        if let Ok(ascii_str) = std::str::from_utf8(instruction_data) {
-                            if ascii_str
-                                .chars()
-                                .all(|c| c.is_ascii_graphic() || c.is_ascii_whitespace())
-                            {
-                                println!("Instruction Data (ASCII): {}", ascii_str);
-                            }
+                        if let Some(ascii_str) = printable_ascii(&instruction_data) {
+                            println!("Instruction Data (ASCII): {}", ascii_str);
                         }
                     }
                 }
@@ -1074,6 +1062,14 @@ async fn get_transaction(
     }
 }
 
+/// Instruction data as text when every character is printable ASCII or a space. A newline or
+/// carriage return from the sender would otherwise let it forge lines of this output.
+fn printable_ascii(data: &[u8]) -> Option<&str> {
+    std::str::from_utf8(data)
+        .ok()
+        .filter(|text| text.chars().all(|c| c.is_ascii_graphic() || c == ' '))
+}
+
 /// Sort public keys for transaction inclusion and output with indices
 fn sort_pubkeys(pubkeys: &[String], json_format: bool) -> Result<(), CliError> {
     // Parse all pubkeys and validate them
@@ -1160,5 +1156,13 @@ mod tests {
         let (_guard, config) = create_test_config();
         let result = resolve_program_public_key(&config, "invalid");
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn instruction_data_text_has_no_control_characters() {
+        assert_eq!(printable_ascii(b"increment 5"), Some("increment 5"));
+        assert_eq!(printable_ascii(b"memo\nExecution Result: Success"), None);
+        assert_eq!(printable_ascii(b"memo\rExecution Result: Success"), None);
+        assert_eq!(printable_ascii(b"memo\tnote"), None);
     }
 }

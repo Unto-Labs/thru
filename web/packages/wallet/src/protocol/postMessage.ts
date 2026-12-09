@@ -34,6 +34,7 @@ export const POST_MESSAGE_REQUEST_TYPES = {
   REVOKE_SIGNING_SESSION: "revokeSigningSession",
   PREPARE_DEPOSIT: "prepareDeposit",
   DEPOSIT: "deposit",
+  GET_BANK_TRANSFERS: "getBankTransfers",
 } as const;
 
 export type RequestType =
@@ -386,6 +387,26 @@ export interface DepositRequestMessage extends BaseRequest {
   payload: DepositRequestMessagePayload;
 }
 
+export interface GetBankTransfersRequestMessage extends BaseRequest {
+  type: typeof POST_MESSAGE_REQUEST_TYPES.GET_BANK_TRANSFERS;
+  /** The account the app shows. The wallet answers null for any other. */
+  payload?: { walletAddress: string };
+}
+
+/** A Brale bank deposit or cash out. Not a chain event, so it has no signature. */
+export interface BankTransfer {
+  id: string;
+  direction: "deposit" | "withdrawal";
+  /** `failed` means the bank returned it. */
+  state: "pending" | "complete" | "failed";
+  /** USD decimal as Brale gives it, e.g. "10.00". */
+  amount: string;
+  /** ISO time Brale created it. */
+  createdAt: string;
+  /** Brale's rail: "ach", "wire", "fednow_credit", ... */
+  rail?: string;
+}
+
 export interface GetNetworkRequestMessage extends BaseRequest {
   type: "getNetwork";
   payload?: undefined;
@@ -417,7 +438,8 @@ export type PostMessageRequest =
   | ConfirmSigningSessionRequestMessage
   | RevokeSigningSessionRequestMessage
   | PrepareDepositRequestMessage
-  | DepositRequestMessage;
+  | DepositRequestMessage
+  | GetBankTransfersRequestMessage;
 
 export interface DisconnectResult {
   // Empty object keeps compatibility with existing consumers expecting a success payload
@@ -502,6 +524,8 @@ type RequestResultMap = {
   [POST_MESSAGE_REQUEST_TYPES.REVOKE_SIGNING_SESSION]: RevokeSigningSessionResult;
   [POST_MESSAGE_REQUEST_TYPES.PREPARE_DEPOSIT]: DepositDestination;
   [POST_MESSAGE_REQUEST_TYPES.DEPOSIT]: DepositResult;
+  /** null: the wallet could not read them without a passkey, or bank transfers are off. */
+  [POST_MESSAGE_REQUEST_TYPES.GET_BANK_TRANSFERS]: BankTransfer[] | null;
 };
 
 interface ResponseErrorPayload {
@@ -921,6 +945,11 @@ export interface DepositRequestPayload {
   method?: DepositMethod;
   /** Temporary gate: the Bank rail is offered only when this is true. */
   braleOnboarding?: boolean;
+  /** Opens the Move funds sheet (cash out to a US bank) instead of Add funds; needs `braleOnboarding`. */
+  withdraw?: boolean;
+  /** Lists the host's `send` action on Move funds. Picking it closes the sheet
+   *  with `DepositResult.handoff` set for the host to run. */
+  handoffs?: DepositHandoff[];
   /** Account the funds should land in; must be the connected account. */
   to?: string;
   /** Suggested USD amount for the card rail (alias of `paymentAmount`). */
@@ -949,6 +978,9 @@ export type DepositRequestMessagePayload = DepositRequestPayload & {
   network?: ThruNetwork;
 };
 
+/** A host-run action offered as a row on the wallet's Move funds sheet. */
+export type DepositHandoff = "send";
+
 export interface DepositResult {
   /**
    * Terminal UX state of the deposit:
@@ -967,6 +999,8 @@ export interface DepositResult {
   signature?: string;
   /** Provider execution id, when the provider has assigned one. */
   providerDepositId?: string;
+  /** The host action picked instead of a rail; `status` is "cancelled". */
+  handoff?: DepositHandoff;
 }
 
 export interface TransactionReviewSimulation {

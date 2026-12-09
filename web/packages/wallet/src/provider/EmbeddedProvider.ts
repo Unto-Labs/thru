@@ -32,6 +32,7 @@ import {
   type AccountMenuResult,
   type WalletTheme,
   type PrepareDepositPayload,
+  type BankTransfer,
   type SelectAccountPayload,
   type ThruNetwork,
   normalizeConnectionStateResult,
@@ -495,6 +496,16 @@ export class EmbeddedProvider {
       origin: window.location.origin,
     });
 
+    return response.result;
+  }
+
+  async getBankTransfers(payload: { walletAddress: string }): Promise<BankTransfer[] | null> {
+    const response = await this.iframeManager.sendMessage({
+      id: createRequestId(),
+      type: POST_MESSAGE_REQUEST_TYPES.GET_BANK_TRANSFERS,
+      payload,
+      origin: window.location.origin,
+    });
     return response.result;
   }
 

@@ -6,7 +6,9 @@ import {
   markInlinePasskeyRefused,
   resetInlinePasskeyRefusal,
   shouldUsePasskeyPopup,
+  setPasskeyPopupReview,
 } from './capabilities';
+import type { PasskeyPopupReview } from './types';
 
 const safari = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15';
 function frame(
@@ -84,6 +86,39 @@ describe('operation-specific iframe routing', () => {
     markInlinePasskeyRefused('create', 'ancestor-restriction');
     expect(await shouldUsePasskeyPopup('create')).toBe(true);
     expect(await shouldUsePasskeyPopup('get')).toBe(false);
+  });
+});
+
+describe('approval window restriction', () => {
+  const review: PasskeyPopupReview = {
+    site: { appName: 'Meridian', origin: 'https://meridian.xyz' },
+    title: 'Approve transaction',
+    account: 'taAccount',
+    rows: [{ label: 'Program', value: 'taProgram' }],
+  };
+
+  afterEach(() => setPasskeyPopupReview?.(null));
+
+  it('requires a consent window for get in a frame without affecting create', () => {
+    setPasskeyPopupReview(review);
+    expect(getPasskeyRestriction('get')).toMatchObject({
+      action: 'get',
+      reason: 'consent-window',
+    });
+    expect(getPasskeyRestriction('create')).toBeNull();
+  });
+
+  it('removes the consent window restriction when the review is cleared', () => {
+    setPasskeyPopupReview(review);
+    expect(getPasskeyRestriction('get')?.reason).toBe('consent-window');
+    setPasskeyPopupReview(null);
+    expect(getPasskeyRestriction('get')).toBeNull();
+  });
+
+  it('keeps top-level get inline even with a review set', () => {
+    (window as any).self = window.top;
+    setPasskeyPopupReview(review);
+    expect(getPasskeyRestriction('get')).toBeNull();
   });
 });
 

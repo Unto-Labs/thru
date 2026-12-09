@@ -31,6 +31,15 @@ ulong tsys_account_transfer( ulong from_account_idx, ulong to_account_idx,
 /* TODO need a method for looking up the call shadow stack to find if an account
  * idx is authorized */
 
+/* tsys_set_anonymous_segment_sz and tsys_increment_anonymous_segment_sz
+   resize the stack or heap segment that the address names.
+
+   Stack and heap memory is not guaranteed to be zero.  A page may still
+   hold data written earlier in the same transaction, for example by a
+   callee that has returned or by an earlier callee at the same call depth.
+   Initialize memory a resize gives you before reading it, unless another
+   program wrote it there for you to read. */
+
 ulong tsys_set_anonymous_segment_sz( void * addr );
 
 ulong tsys_increment_anonymous_segment_sz( void * segment_addr, ulong delta,

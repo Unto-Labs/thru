@@ -6,6 +6,7 @@ export type {
   PasskeyMetadata,
   PasskeyClientCapabilities,
   PasskeyPopupContext,
+  PasskeyPopupReview,
   PasskeyPopupAccount,
   PasskeyStoredSigningOptions,
   PasskeyRegistrationOptions,
@@ -33,6 +34,8 @@ export {
   getPasskeyClientCapabilities,
   getCachedPasskeyClientCapabilities,
   shouldUsePasskeyPopup,
+  setPasskeyPopupReview,
+  getPasskeyPopupReview,
   isInIframe,
   type PasskeyPromptAction,
 } from './capabilities';

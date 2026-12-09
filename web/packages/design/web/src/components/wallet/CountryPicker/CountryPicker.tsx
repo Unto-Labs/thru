@@ -1,10 +1,6 @@
 import * as React from "react";
-import { RegionPicker } from "../RegionPicker/RegionPicker";
-import {
-  matchesRegion,
-  type RegionOption,
-} from "../RegionPicker/regionOptions";
-import "./CountryPicker.css";
+import { Picker } from "../Picker/Picker";
+import { matchesOption, type PickerOption } from "../Picker/options";
 
 export type CountryBlocks = Readonly<Partial<Record<string, string>>>;
 
@@ -32,8 +28,8 @@ function normalizeSearch(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-function matchesCountry(option: RegionOption, query: string): boolean {
-  return matchesRegion(
+function matchesCountry(option: PickerOption, query: string): boolean {
+  return matchesOption(
     option,
     query,
     normalizeSearch,
@@ -55,11 +51,12 @@ export function CountryPicker({
     }));
   }, [countries, blocked]);
   return (
-    <RegionPicker
+    <Picker
       {...props}
-      region="country"
+      noun="countries"
       options={options}
       matches={matchesCountry}
+      showCodes
     />
   );
 }

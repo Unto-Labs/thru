@@ -260,8 +260,8 @@ fn default_multicall_program_public_key() -> String {
 
 /// Hostnames of the official Thru RPC endpoints. This is the single source of
 /// truth for which endpoints may receive a developer API key the user did not
-/// configure for that network: the environment key (`THRU_API_KEY` /
-/// `THRU_DEVELOPERS_API_KEY`) or the key `thru auth login` provisioned.
+/// configure for that network: the environment key (`THRU_API_KEY`) or the
+/// key `thru auth login` provisioned.
 /// Matching is exact: no wildcards, no subdomains.
 pub const OFFICIAL_RPC_HOSTS: &[&str] = &["rpc.betanet.thru.org"];
 
@@ -1396,14 +1396,14 @@ mod tests {
     fn system_test_program_requires_explicit_configuration() {
         let mut config = Config::default();
         assert!(config.get_system_test_program_pubkey().is_err());
-        config.system_test_program_public_key = Some(programs::SYSTEM_TEST_PROGRAM_ADDRESS.into());
+        config.system_test_program_public_key = Some(programs::NOOP_PROGRAM_ADDRESS.into());
         assert_eq!(
             config
                 .get_system_test_program_pubkey()
                 .unwrap()
                 .to_bytes()
                 .unwrap(),
-            programs::SYSTEM_TEST_PROGRAM_BYTES
+            programs::NOOP_PROGRAM_BYTES
         );
         config.system_test_program_public_key = Some("invalid".into());
         assert!(config.get_system_test_program_pubkey().is_err());
@@ -1896,7 +1896,7 @@ mod tests {
             },
         );
         config.default_network = Some("local".into());
-        config.system_test_program_public_key = Some(programs::SYSTEM_TEST_PROGRAM_ADDRESS.into());
+        config.system_test_program_public_key = Some(programs::NOOP_PROGRAM_ADDRESS.into());
         let raw = serde_yaml::to_string(&config).unwrap();
         let (loaded, inline) = Config::parse_document(&raw).unwrap();
         assert!(inline.is_empty());

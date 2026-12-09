@@ -58,5 +58,13 @@ describe("Signature", () => {
     it("throws on invalid length", () => {
         expect(() => Signature.from(new Uint8Array(10))).toThrow("Must contain 64 bytes");
     });
+
+    it("throws on a non-ASCII character", () => {
+        const signature = Signature.from(new Uint8Array(64)).toThruFmt();
+        for (let at = 2; at < signature.length; at++) {
+            const changed = `${signature.slice(0, at)}\u0141${signature.slice(at + 1)}`;
+            expect(() => Signature.from(changed)).toThrow("Invalid signature encoding");
+        }
+    });
 });
 

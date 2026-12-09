@@ -37,6 +37,17 @@ pub async fn run() -> anyhow::Result<()> {
     // Parse command line arguments
     let cli = Cli::parse();
 
+    // The CLI no longer reads the old variable. Say so on every command, even
+    // with `--quiet` or `--json` (stderr only), so a stale CI environment does
+    // not silently lose its faucet or RPC credential.
+    if let Some(warning) = obsolete_api_key_warning(
+        std::env::var_os(OBSOLETE_API_KEY_VAR)
+            .is_some_and(|value| !value.to_string_lossy().trim().is_empty()),
+        env_api_key().is_some(),
+    ) {
+        eprintln!("{warning}");
+    }
+
     // Migration reads the raw document itself: it needs the inline seeds that
     // the normal loader drops (keeping only their alias names).
     if let Commands::Keys {
@@ -47,8 +58,17 @@ pub async fn run() -> anyhow::Result<()> {
         return finish_command(result, cli.json);
     }
 
-    // Check for newer version if not in quiet/json mode and running interactively
-    if !cli.quiet && !cli.json && version_check::is_interactive() {
+    // Check for newer version if not in quiet/json mode and running interactively.
+    // `auth keys show` only reads a local file, so it skips the crates.io request.
+    let local_read = matches!(
+        &cli.command,
+        Commands::Auth {
+            subcommand: AuthCommands::Keys {
+                subcommand: cli::AuthKeysCommands::Show
+            }
+        }
+    );
+    if !cli.quiet && !cli.json && !local_read && version_check::is_interactive() {
         version_check::check_and_notify().await;
     }
 
@@ -142,7 +162,7 @@ pub async fn run() -> anyhow::Result<()> {
         if !cli.quiet && !cli.json && !developers_only {
             if config.env_api_key_withheld() {
                 eprintln!(
-                    "warning: THRU_API_KEY/THRU_DEVELOPERS_API_KEY was not sent to {} because it is \
+                    "warning: THRU_API_KEY was not sent to {} because it is \
                      not an official Thru RPC endpoint over verified HTTPS; to authenticate, configure \
                      a token for this network with `thru network add|set <name> --auth-token <token>`.",
                     config.rpc_base_url
@@ -415,19 +435,31 @@ async fn load_config_for_auth_status(cli: &Cli) -> Config {
     config
 }
 
-/// Format a [`CliError`] as a JSON [`Value`] for structured output.
-/// Thru developer API key from the environment, used as the RPC auth token
-/// when the selected network has none configured and the endpoint is an
-/// official Thru RPC endpoint. `THRU_API_KEY` wins over
-/// `THRU_DEVELOPERS_API_KEY`; blank values count as unset.
+/// Thru developer API key shared by RPC and faucet requests. Blank values
+/// count as unset; RPC only sends the key to official verified HTTPS endpoints.
 fn env_api_key() -> Option<String> {
-    ["THRU_API_KEY", "THRU_DEVELOPERS_API_KEY"]
-        .iter()
-        .filter_map(|name| std::env::var(name).ok())
+    std::env::var("THRU_API_KEY")
+        .ok()
         .map(|value| value.trim().to_string())
-        .find(|value| !value.is_empty())
+        .filter(|value| !value.is_empty())
 }
 
+/// The API-key variable earlier CLI versions read for faucet withdrawals.
+const OBSOLETE_API_KEY_VAR: &str = "THRU_DEVELOPERS_API_KEY";
+
+/// Warning for an environment that still sets only [`OBSOLETE_API_KEY_VAR`]
+/// (nonblank). Its value is never used or printed. `None` when a nonblank
+/// `THRU_API_KEY` is set or the old variable is not.
+fn obsolete_api_key_warning(obsolete_set: bool, api_key_set: bool) -> Option<String> {
+    (obsolete_set && !api_key_set).then(|| {
+        format!(
+            "warning: {OBSOLETE_API_KEY_VAR} is no longer read and was ignored; set THRU_API_KEY \
+             to your Developers API key instead."
+        )
+    })
+}
+
+/// Format a [`CliError`] as a JSON [`Value`] for structured output.
 pub fn format_error_json(err: &CliError) -> Value {
     match err {
         CliError::TransactionFailed {
@@ -692,5 +724,20 @@ mod transaction_outcome_tests {
         assert_eq!(json["error"]["signature"], "submitted-signature");
         assert!(json["error"]["execution_result"].is_null());
         assert!(json["error"]["vm_error"].is_null());
+    }
+}
+
+#[cfg(test)]
+mod obsolete_api_key_tests {
+    use super::*;
+
+    #[test]
+    fn warns_only_when_the_old_variable_is_the_only_key() {
+        let warning = obsolete_api_key_warning(true, false).unwrap();
+        assert!(warning.contains(OBSOLETE_API_KEY_VAR));
+        assert!(warning.contains("THRU_API_KEY"));
+        assert_eq!(obsolete_api_key_warning(true, true), None);
+        assert_eq!(obsolete_api_key_warning(false, false), None);
+        assert_eq!(obsolete_api_key_warning(false, true), None);
     }
 }

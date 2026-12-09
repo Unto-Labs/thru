@@ -51,6 +51,7 @@
   flex: none;
 }
 .tds-dep__fan {
+  position: relative;
   display: inline-flex;
   border-radius: var(--radius-pill);
   box-shadow: 0 0 0 2px var(--color-surface-primary);
@@ -615,21 +616,6 @@
 }
 .tds-dep__kyc-country-note {
   margin-top: var(--space-1);
-}
-/* height, not min-height: iOS Safari ignores min-height on a native select. */
-.tds-dep__kyc-id-type .tds-field__control {
-  box-sizing: border-box;
-  height: 48px;
-  font-family: var(--font-sans);
-  font-size: 16px;
-}
-.tds-dep__kyc-id-type .tds-field__control[aria-invalid="true"] {
-  border-color: var(--color-border-danger);
-}
-/* The error style of the form's other fields (Input.css). */
-.tds-dep__kyc-id-type .tds-field__error {
-  font-family: var(--font-sans);
-  font-size: 12px;
 }
 .tds-dep__kyc-address {
   display: flex;

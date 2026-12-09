@@ -429,7 +429,15 @@ describe('perp account parsers', () => {
         pendingTakerFeePpm: 400,
         pendingBuilderFeeCapPpm: 0,
         pendingActivationNs: 7_200_000_000_000n,
+        /* A v1 market reads as v2 with the rebate as a negative maker fee. */
+        makerFeePpm: -100,
+        pendingMakerFeePpm: 0,
+        pendingMaker: false,
+        platformBound: false,
+        platformFeeBalance: 0n,
+        accountType: 2,
       },
+      markSource: 0,
     });
   });
 
@@ -1054,7 +1062,7 @@ describe('perp events', () => {
 });
 
 describe('perp funding', () => {
-  /* The vectors match thru-perps/tests/test_txn_perp_program/test_funding.c. */
+  /* The vectors match the program's LiteVM test_funding.c. */
   const params = { interestRate: 100, clampSmall: 500, clampBig: 40_000, premiumMultiplier: 100 };
 
   it('turns the premium samples into the hourly rate as Lighter does', () => {
@@ -1216,7 +1224,7 @@ describe('perp funding', () => {
 });
 
 describe('perp cross margin', () => {
-  /* Vectors match thru-perps/tests/test_txn_perp_program/test_cross.c: lot
+  /* Vectors match the program's LiteVM test_cross.c: lot
      97, 10% initial, 5% maintenance, marks in quote atoms (100 ticks = 200). */
   const market = { lotSize: 97n, initialMarginBps: 1000, maintenanceMarginBps: 500, crossUpnlHaircutBps: 0 };
   const flat = (quantityQuote: bigint): PerpMarginSeat => ({

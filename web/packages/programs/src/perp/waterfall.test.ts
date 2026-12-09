@@ -12,9 +12,9 @@ import {
 } from './index';
 import { encodePerpInstruction, insuranceDepositTx, marketSetRiskParamsTx, perpTransactionFromJSON, perpTransactionToJSON, resolveBadDebtTx, type MarketRef } from './sdk';
 
-/* The loss waterfall's instructions: thru-perps/PLAN-WATERFALL.md,
-   tn_perp_program/utils/instructions.h (the wire layouts) and
-   process/risk.c (what the program checks). */
+/* The loss waterfall's instructions, against the program's
+   utils/instructions.h (the wire layouts) and process/risk.c (what the
+   program checks). */
 
 const address = (id: number) => {
   const bytes = new Uint8Array(32);

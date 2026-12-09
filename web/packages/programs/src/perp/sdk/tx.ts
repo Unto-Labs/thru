@@ -2,6 +2,7 @@ import { Pubkey, type Account } from '@thru/sdk';
 import {
   PERP_DEFAULT_MARKET_RECORD_INDEX,
   PERP_MARGIN_MAX_RECORDS,
+  derivePerpPlatformConfigAddress,
   estimatePerpOrderStateUnits,
   parsePerpCbookHeader,
   parsePerpOrderArenaAccount,
@@ -10,14 +11,16 @@ import {
   type InstructionData,
   type PerpCbookHeader,
   type PerpFeeParams,
+  type PerpFeeParamsV2,
   type PerpFundingParams,
+  type PerpPlatformParams,
   type PerpMarginAccount,
   type PerpOrderEntry,
   type PerpOrderSide,
   type PerpOrderType,
   type PerpRiskParams,
 } from '../index';
-import { bytesToHex, encodePerpInstructions, type PerpInstructionSpec } from './instructions';
+import { bytesToHex, encodePerpInstructions, perpPlatformParamsToSpec, type PerpInstructionSpec } from './instructions';
 import { readAccount, type ReadAccountOptions, type ThruClient } from './rpc';
 
 /* Perp transactions as instruction specs plus their account lists.
@@ -37,7 +40,15 @@ import { readAccount, type ReadAccountOptions, type ThruClient } from './rpc';
    Cross margin: a seat linked into a margin account (seat.cross) needs the
    account's margin record in every transaction that takes a margin
    decision about it, and the program reads every linked market's seat
-   arena and oracle feed through it.  Pass `{ margin }` (a
+   arena and oracle feed through it.
+
+   Platform fees: a market bound to the platform (market.platformBound,
+   PerpMarketFees.platformBound) fills only when its record names the
+   platform config, so ordersTx, marketSetFeesTx and marketSetFeesV2Tx add
+   it (read-only, derivePerpPlatformConfigAddress of deployment.perpProgram,
+   or deployment.platformConfig) for a bound market; `{ platformConfig }`
+   forces it (true, or an address) or leaves it out (false).  The platform
+   admin's own transactions are at the end of this file.  Pass `{ margin }` (a
    PerpCrossAccountRef: the account and its links in link order, each with
    its market's feed; perpCrossAccountRef builds it from the parsed
    account) to ordersTx, depositTx, withdrawTx, modifyOrderTx and
@@ -48,8 +59,25 @@ import { readAccount, type ReadAccountOptions, type ThruClient } from './rpc';
    every cross transaction. */
 
 export interface MarketRef {
-  deployment: { exchangeMeta: string; tokenProgram: string };
-  market: { seatArena: string; orderArena: string; bidsCbook: string; asksCbook: string; quoteVault: string; oracleFeed: string };
+  deployment: {
+    exchangeMeta: string;
+    tokenProgram: string;
+    /** The perp program: the platform config is its program-defined address of seed "platform_config". */
+    perpProgram?: string;
+    /** The platform config's address (else derived from perpProgram). */
+    platformConfig?: string;
+  };
+  market: {
+    seatArena: string;
+    orderArena: string;
+    bidsCbook: string;
+    asksCbook: string;
+    quoteVault: string;
+    oracleFeed: string;
+    /** The market pays platform fees (PerpMarketFees.platformBound): its
+        order and fee-set transactions name the platform config. */
+    platformBound?: boolean;
+  };
 }
 
 /** The parts every perp transaction has (the tools' and the app's submit paths take this). */
@@ -120,7 +148,28 @@ export interface PerpTxOptions {
   /** ordersTx only: the builder its orders pay as taker, and that its
       resting orders carry as maker. */
   builder?: PerpBuilderCode;
+  /** Name the platform config in the market record: true (the derived
+      address) or an address forces it, false leaves it out; by default
+      ordersTx and the fee setters add it for a bound market. */
+  platformConfig?: boolean | string;
   label?: string;
+}
+
+/** The platform config's address for a deployment: deployment.platformConfig,
+    or the program-defined address of deployment.perpProgram. */
+export function perpPlatformConfigAddress(ref: Pick<MarketRef, 'deployment'>): string {
+  if (ref.deployment.platformConfig) return ref.deployment.platformConfig;
+  if (ref.deployment.perpProgram) return derivePerpPlatformConfigAddress(ref.deployment.perpProgram).address;
+  throw new Error('the platform config address is unknown: set deployment.platformConfig or deployment.perpProgram');
+}
+
+/** The platform config a market's transaction names (see PerpTxOptions.platformConfig), or undefined. */
+export function perpPlatformConfigFor(ref: MarketRef, options: Pick<PerpTxOptions, 'platformConfig'> = {}): string | undefined {
+  const force = options.platformConfig;
+  if (force === false) return undefined;
+  if (typeof force === 'string') return force;
+  if (force === true || ref.market.platformBound) return perpPlatformConfigAddress(ref);
+  return undefined;
 }
 
 /** A margin account's record shape from its parsed account
@@ -390,7 +439,8 @@ export function ordersTx(
   book?: OrderBookState,
   options: PerpTxOptions = {},
 ): PerpTransaction {
-  const record = marketRecordSpec(ref, authority, seatIndex, false);
+  const platformConfig = perpPlatformConfigFor(ref, options);
+  const record = { ...marketRecordSpec(ref, authority, seatIndex, false), ...(platformConfig ? { platformConfig } : {}) };
   const instructions: PerpInstructionSpec[] = [
     options.builder ? { ...record, builderSeatIndex: options.builder.builderSeatIndex, builderFeePpm: options.builder.feePpm } : record,
   ];
@@ -413,7 +463,8 @@ export function ordersTx(
       ...orders.map((order) => `${order.side} ${order.orderType ?? 'gtc'} ${order.quantity} @ ${order.price}`),
     ].join(', ') || 'no-op';
   const stateUnits = book ? estimatePerpOrderStateUnits({ ...book, cancels, orders }).stateUnits : undefined;
-  return crossAware(perpTransaction(label, instructions, marketAccountAddresses(ref.market), marketReadOnlyAddresses(ref), stateUnits), ref, options);
+  const readOnly = [...marketReadOnlyAddresses(ref), ...(platformConfig ? [platformConfig] : [])];
+  return crossAware(perpTransaction(label, instructions, marketAccountAddresses(ref.market), readOnly, stateUnits), ref, options);
 }
 
 function cancelSpec(cancel: CancelRequest): PerpInstructionSpec {
@@ -709,11 +760,52 @@ export function marketSetVaultTx(ref: MarketRef, exchangeAdmin: string, newVault
     increase is pending for PERP_FEE_INCREASE_DELAY_NS; perpFeesAfterSet
     previews the result.  Rejected with FEE_PARAM_INVALID (-231). */
 export function marketSetFeesTx(ref: MarketRef, marketAuthority: string, params: PerpFeeParams, options: PerpTxOptions = {}): PerpTransaction {
+  const platformConfig = perpPlatformConfigFor(ref, options);
   return perpTransaction(
     options.label ?? 'set fees',
-    [fundingRecord(ref, marketAuthority), { ix: 'market_set_fees', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, ...params }],
+    [
+      { ...fundingRecord(ref, marketAuthority), ...(platformConfig ? { platformConfig } : {}) },
+      {
+        ix: 'market_set_fees',
+        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
+        takerFeePpm: params.takerFeePpm,
+        makerRebatePpm: params.makerRebatePpm,
+        builderFeeCapPpm: params.builderFeeCapPpm,
+        feeInsuranceSharePpm: params.feeInsuranceSharePpm,
+        liqInsuranceSharePpm: params.liqInsuranceSharePpm,
+      },
+    ],
     marketAccountAddresses(ref.market),
-    marketReadOnlyAddresses(ref),
+    [...marketReadOnlyAddresses(ref), ...(platformConfig ? [platformConfig] : [])],
+  );
+}
+
+/** Market authority: set the fee rates with a signed maker fee
+    (market_set_fees_v2; < 0 a rebate, > 0 the maker pays).  Raises (a
+    rebate cut too) are pending for PERP_FEE_INCREASE_DELAY_NS
+    (perpFeesAfterSet previews the result).  A rebate above the taker fee
+    in effect is never refused: the live rebate drops to the taker fee at
+    once and the rest waits (perpFeesRebateClamped); a bound market's fees must sit
+    in the platform's bounds (FEE_OUT_OF_BOUNDS, -240;
+    perpPlatformMarketFeesProblem).  Rejected with FEE_PARAM_INVALID (-231). */
+export function marketSetFeesV2Tx(ref: MarketRef, marketAuthority: string, params: PerpFeeParamsV2, options: PerpTxOptions = {}): PerpTransaction {
+  const platformConfig = perpPlatformConfigFor(ref, options);
+  return perpTransaction(
+    options.label ?? 'set fees',
+    [
+      { ...fundingRecord(ref, marketAuthority), ...(platformConfig ? { platformConfig } : {}) },
+      {
+        ix: 'market_set_fees_v2',
+        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
+        takerFeePpm: params.takerFeePpm,
+        makerFeePpm: params.makerFeePpm,
+        builderFeeCapPpm: params.builderFeeCapPpm,
+        feeInsuranceSharePpm: params.feeInsuranceSharePpm,
+        liqInsuranceSharePpm: params.liqInsuranceSharePpm,
+      },
+    ],
+    marketAccountAddresses(ref.market),
+    [...marketReadOnlyAddresses(ref), ...(platformConfig ? [platformConfig] : [])],
   );
 }
 
@@ -822,6 +914,277 @@ export function marketSetRiskParamsTx(ref: MarketRef, marketAuthority: string, p
   );
 }
 
+/* Platform fees: the platform admin's transactions ***********************/
+
+/* Signers (the admin, the upgrade authority, a claim seat's authority)
+   are not listed: they are in the transaction as its signers (a keypair
+   signs as the fee payer).  Accounts that only need to be named are. */
+
+/** The program's upgrade authority creates the platform config (its address
+    derivePerpPlatformConfigAddress; `proof` its creation state proof) with
+    `admin` (need not sign) and `params` live. */
+export function platformConfigInitTx(args: {
+  platformConfig: string;
+  /** The perp program's Manager meta account. */
+  programMeta: string;
+  /** Its authority (the upgrade authority), the signer. */
+  authority: string;
+  admin: string;
+  params: PerpPlatformParams;
+  proof: Uint8Array;
+  label?: string;
+}): PerpTransaction {
+  return perpTransaction(
+    args.label ?? 'create platform config',
+    [
+      {
+        ix: 'platform_config_init',
+        platformConfig: args.platformConfig,
+        programMeta: args.programMeta,
+        authority: args.authority,
+        admin: args.admin,
+        params: perpPlatformParamsToSpec(args.params),
+        proof: bytesToHex(args.proof),
+      },
+    ],
+    [args.platformConfig],
+    /* The authority signs (the fee payer); the admin need not. */
+    [args.programMeta, ...(args.admin === args.authority ? [] : [args.admin])],
+    1,
+  );
+}
+
+/** The platform admin requests a whole parameter set: cuts apply at once,
+    raises (a higher taker or maker fee, a higher max bound, a shorter
+    timelock) wait the live timelock; a rebate the cuts would leave above
+    the taker fee drops to it at once, the rest waiting
+    (perpPlatformConfigAfterSet). */
+export function platformConfigSetTx(platformConfig: string, admin: string, params: PerpPlatformParams, options: { label?: string } = {}): PerpTransaction {
+  return perpTransaction(
+    options.label ?? 'set platform fees',
+    [{ ix: 'platform_config_set', platformConfig, admin, params: perpPlatformParamsToSpec(params) }],
+    [platformConfig],
+    [],
+  );
+}
+
+/** Permissionless: makes the pending platform set live once due. */
+export function platformConfigActivateTx(platformConfig: string, options: { label?: string } = {}): PerpTransaction {
+  return perpTransaction(options.label ?? 'activate platform fees', [{ ix: 'platform_config_activate', platformConfig }], [platformConfig], []);
+}
+
+/** The platform admin proposes `newAdmin` (proposing itself cancels). */
+export function platformAdminProposeTx(platformConfig: string, admin: string, newAdmin: string, options: { label?: string } = {}): PerpTransaction {
+  return perpTransaction(options.label ?? `propose platform admin ${newAdmin}`, [{ ix: 'platform_admin_propose', platformConfig, admin, newAdmin }], [platformConfig], newAdmin === admin ? [] : [newAdmin]);
+}
+
+/** The pending admin signs and becomes the platform admin. */
+export function platformAdminAcceptTx(platformConfig: string, newAdmin: string, options: { label?: string } = {}): PerpTransaction {
+  return perpTransaction(options.label ?? 'accept platform admin', [{ ix: 'platform_admin_accept', platformConfig, newAdmin }], [platformConfig], []);
+}
+
+/** One market's platform fee claim: `amount` of its platform fee balance into seat `seatIndex` of `seatAuthority`. */
+export interface PlatformClaim {
+  ref: MarketRef;
+  seatAuthority: string;
+  seatIndex: number;
+  amount: bigint;
+}
+
+/** The platform admin claims platform fees of one or more markets (one
+    market record per market, indexes 1..n, each followed by
+    platform_fee_claim) into seats whose authorities sign through the
+    records: with one signer the seats are the admin's own.  The config is
+    written (claimed_total).  Refused with PLATFORM_CLAIM_BLOCKED (-241)
+    while a market has bad debt, for 0 or beyond its balance. */
+export function platformFeeClaimTx(admin: string, claims: readonly PlatformClaim[], options: { platformConfig?: string; label?: string } = {}): PerpTransaction {
+  if (!claims.length) throw new Error('nothing to claim');
+  const platformConfig = options.platformConfig ?? perpPlatformConfigAddress(claims[0]!.ref);
+  const instructions: PerpInstructionSpec[] = [];
+  const readWrite: string[] = [platformConfig];
+  const readOnly: string[] = [];
+  claims.forEach((claim, i) => {
+    const marketRecordIndex = PERP_DEFAULT_MARKET_RECORD_INDEX + i;
+    instructions.push(
+      { ...marketRecordSpec(claim.ref, claim.seatAuthority, claim.seatIndex, false), marketRecordIndex, platformConfig },
+      { ix: 'platform_fee_claim', marketRecordIndex, admin, amount: claim.amount.toString() },
+    );
+    readWrite.push(...marketAccountAddresses(claim.ref.market));
+    readOnly.push(...marketReadOnlyAddresses(claim.ref));
+  });
+  const label = options.label ?? (claims.length === 1 ? `claim ${claims[0]!.amount} platform fees` : `claim platform fees of ${claims.length} markets`);
+  return perpTransaction(label, instructions, readWrite, readOnly);
+}
+
+/** The platform admin binds a market: it pays platform fees from now on
+    (its fills then need the platform config), and the admin holds a seat in
+    it to claim them into.  `adminSeatIndex` 0 (the default) creates a new
+    seat for the admin (SEAT_ASSIGNED), otherwise it must be an existing
+    seat of the admin (else MISMATCH_SEAT_AUTH_PUBKEY, -803).  On a bound
+    market only the seat step runs: a new admin reserves its seat this way.
+    The seat arena is always read-write (marketAccountAddresses). */
+export function platformMarketBindTx(ref: MarketRef, admin: string, options: { platformConfig?: string; label?: string; adminSeatIndex?: number } = {}): PerpTransaction {
+  const platformConfig = options.platformConfig ?? perpPlatformConfigAddress(ref);
+  const adminSeatIndex = options.adminSeatIndex ?? 0;
+  return perpTransaction(
+    options.label ?? (adminSeatIndex ? 'bind market to the platform' : "bind market to the platform (create the admin's seat)"),
+    [{ ...baseRecord(ref), platformConfig }, { ix: 'platform_market_bind', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, admin, adminSeatIndex }],
+    marketAccountAddresses(ref.market),
+    [ref.deployment.exchangeMeta, platformConfig],
+  );
+}
+
+/** market_convert_v1: turns a v2 market back into v1 (MARKET_NOT_CONVERTIBLE,
+    -242, unless it holds no platform fees, its maker fee in effect is <= 0
+    and no maker raise is still waiting; a due one is folded).  One key
+    signs: for a bound market (`{ bound: true }`) the platform admin alone
+    (the record names the platform config, admin_account_idx the signer),
+    for an unbound one the market authority alone. */
+export function marketConvertV1Tx(ref: MarketRef, signer: string, options: { bound?: boolean; platformConfig?: string; label?: string } = {}): PerpTransaction {
+  const bound = options.bound ?? !!ref.market.platformBound;
+  const platformConfig = bound ? (options.platformConfig ?? perpPlatformConfigAddress(ref)) : undefined;
+  return perpTransaction(
+    options.label ?? 'convert market to v1',
+    [
+      bound ? { ...fundingRecord(ref), platformConfig } : fundingRecord(ref, signer),
+      { ix: 'market_convert_v1', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, ...(bound ? { admin: signer } : {}) },
+    ],
+    marketAccountAddresses(ref.market),
+    [...marketReadOnlyAddresses(ref), ...(platformConfig ? [platformConfig] : [])],
+  );
+}
+
 function dedupe(addresses: string[]): string[] {
   return [...new Set(addresses)];
+}
+
+/* Mark sources (../mark.ts) ********************************/
+
+/** The mark account of an ema_book or dated market is its header's oracle
+    feed (ref.market.oracleFeed); the cranks write it. */
+
+/** mark_crank: permissionless, alone in its transaction.  `feed` is the
+    dated index feed, or the target feed while an ema_book market blends. */
+export function markCrankTx(ref: MarketRef, feed?: string): PerpTransaction {
+  return perpTransaction(
+    'mark crank',
+    [baseRecordWithFeed(ref), { ix: 'mark_crank', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, ...(feed ? { feed } : {}) }],
+    [...marketAccountAddresses(ref.market), ref.market.oracleFeed],
+    [ref.deployment.exchangeMeta, ...(feed ? [feed] : [])],
+  );
+}
+
+/** graduation_announce: the market authority announces (or pushes later)
+    the switch to `targetFeed` at conversionAtNs. */
+export function graduationAnnounceTx(
+  ref: MarketRef,
+  marketAuthority: string,
+  args: { targetFeed: string; targetExponent: number; conversionAtNs: bigint; targetMarkNum: bigint; targetMarkDen: bigint },
+): PerpTransaction {
+  return perpTransaction(
+    'announce graduation',
+    [
+      { ...baseRecordWithFeed(ref), marketAuthority },
+      {
+        ix: 'graduation_announce',
+        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
+        targetFeed: args.targetFeed,
+        targetExponent: args.targetExponent,
+        conversionAtNs: args.conversionAtNs.toString(),
+        targetMarkNum: args.targetMarkNum.toString(),
+        targetMarkDen: args.targetMarkDen.toString(),
+      },
+    ],
+    [...marketAccountAddresses(ref.market), ref.market.oracleFeed],
+    [ref.deployment.exchangeMeta, args.targetFeed],
+  );
+}
+
+/** graduation_crank: permissionless; observes the target feed, starts the
+    blend when due, switches to the oracle once converged. */
+export function graduationCrankTx(ref: MarketRef, targetFeed: string): PerpTransaction {
+  return perpTransaction(
+    'graduation crank',
+    [baseRecordWithFeed(ref), { ix: 'graduation_crank', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, targetFeed }],
+    [...marketAccountAddresses(ref.market), ref.market.oracleFeed],
+    [ref.deployment.exchangeMeta, targetFeed],
+  );
+}
+
+/** settle_seat for each seat (permissionless, idempotent) after expiry. */
+export function settleSeatsTx(ref: MarketRef, seatIndexes: number[]): PerpTransaction {
+  if (!seatIndexes.length) throw new Error('no seats to settle');
+  return perpTransaction(
+    `settle seat${seatIndexes.length > 1 ? 's' : ''} ${seatIndexes.map((s) => `#${s}`).join(', ')}`,
+    [
+      baseRecordWithFeed(ref),
+      ...seatIndexes.map((targetSeatIndex): PerpInstructionSpec => ({ ix: 'settle_seat', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, targetSeatIndex })),
+    ],
+    [...marketAccountAddresses(ref.market), ref.market.oracleFeed],
+    [ref.deployment.exchangeMeta],
+  );
+}
+
+/** mark_tighten: the market authority tightens the terms. */
+export function markTightenTx(
+  ref: MarketRef,
+  marketAuthority: string,
+  t: { moveCapBps: number; basisCapBps: number; stableRangeBps: number; blendWindowNs: bigint; minNoticeNs: bigint; stableNs: bigint; reduceOnlyNs: bigint },
+): PerpTransaction {
+  return perpTransaction(
+    'tighten mark terms',
+    [
+      { ...baseRecordWithFeed(ref), marketAuthority },
+      {
+        ix: 'mark_tighten',
+        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
+        moveCapBps: t.moveCapBps,
+        basisCapBps: t.basisCapBps,
+        stableRangeBps: t.stableRangeBps,
+        blendWindowNs: t.blendWindowNs.toString(),
+        minNoticeNs: t.minNoticeNs.toString(),
+        stableNs: t.stableNs.toString(),
+        reduceOnlyNs: t.reduceOnlyNs.toString(),
+      },
+    ],
+    [...marketAccountAddresses(ref.market), ref.market.oracleFeed],
+    [ref.deployment.exchangeMeta],
+  );
+}
+
+/** market_seed: quote from `fromWallet` (its owner signs) into insurance,
+    and an optional budget into the seat of `seatAuthority` / `seatIndex`. */
+export function marketSeedTx(
+  ref: MarketRef,
+  fromWallet: string,
+  args: { insuranceAmount: bigint; budgetAmount?: bigint; seatAuthority?: string; seatIndex?: number; origin?: string },
+): PerpTransaction {
+  const budget = args.budgetAmount ?? 0n;
+  if (budget > 0n && (args.seatAuthority === undefined || args.seatIndex === undefined)) throw new Error('a budget needs the seat it goes to');
+  const record: PerpInstructionSpec = {
+    ...baseRecord(ref),
+    tokenProgram: ref.deployment.tokenProgram,
+    quoteVault: ref.market.quoteVault,
+    ...(budget > 0n ? { seatAuthority: args.seatAuthority!, seatIndex: args.seatIndex! } : {}),
+  };
+  return perpTransaction(
+    'seed market',
+    [
+      record,
+      {
+        ix: 'market_seed',
+        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
+        from: fromWallet,
+        insuranceAmount: args.insuranceAmount.toString(),
+        ...(budget > 0n ? { budgetAmount: budget.toString() } : {}),
+        ...(args.origin ? { origin: args.origin } : {}),
+      },
+    ],
+    [...marketAccountAddresses(ref.market), ref.market.quoteVault, fromWallet],
+    [ref.deployment.exchangeMeta, ref.deployment.tokenProgram],
+  );
+}
+
+function baseRecordWithFeed(ref: MarketRef): MarketRecordSpec {
+  return { ...baseRecord(ref), oracleFeed: ref.market.oracleFeed };
 }

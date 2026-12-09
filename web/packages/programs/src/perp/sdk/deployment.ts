@@ -62,6 +62,14 @@ export interface PerpDeploymentMarket {
   markDen: string;
   /** Exponent of the oracle feed the market requires (price_usd = raw * 10^exponent). */
   oracleExponent: number;
+  /** The mark source; absent = oracle.  For ema_book
+      and dated markets `oracleFeed` is the market's mark account (what
+      every instruction names in the oracle slot), `indexFeed` the dated
+      index feed or the ema_book graduation target once announced. */
+  markSource?: 'oracle' | 'ema_book' | 'dated';
+  indexFeed?: string;
+  /** dated: expiry (block time, ns) as a decimal string. */
+  expiryNs?: string;
   /** Set in memory for markets the record does not list: found through the
       program's MARKET_CREATED events (discovery.ts) or created from the
       browser. Never written to the record. */
