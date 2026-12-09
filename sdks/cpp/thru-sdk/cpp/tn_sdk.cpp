@@ -59,7 +59,16 @@ void tsdk_printf(const char* fmt, ...) {
   va_start(args, fmt);
   int err = vsnprintf(buf, sizeof(buf), fmt, args);
   va_end(args);
-  tsys_log(buf, static_cast<ulong>(err));
+  if (err < 0) {
+    static const char msg[] = "tsdk_printf: formatting error";
+    tsys_log(msg, sizeof(msg) - 1);
+    return;
+  }
+  if (err >= static_cast<int>(sizeof(buf))) {
+    tsys_log(buf, sizeof(buf) - 1);
+  } else {
+    tsys_log(buf, static_cast<ulong>(err));
+  }
 }
 
 int tsdk_is_account_authorized_by_idx(ushort account_idx) {
