@@ -25,7 +25,12 @@ function base64ToBytes(base64: string): Uint8Array {
   }
 
   if (typeof atob === 'function') {
-    const binary = atob(base64);
+    let binary: string;
+    try {
+      binary = atob(base64);
+    } catch {
+      throw new Error('Invalid base64 string');
+    }
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
       bytes[i] = binary.charCodeAt(i);
