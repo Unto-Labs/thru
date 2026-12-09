@@ -511,7 +511,12 @@ function encodeThruAddress(bytes: Uint8Array): string {
 }
 
 function base64Decode(str: string): Uint8Array {
-  const binaryStr = atob(str);
+  let binaryStr: string;
+  try {
+    binaryStr = atob(str);
+  } catch {
+    throw new Error('Invalid base64 string');
+  }
   const bytes = new Uint8Array(binaryStr.length);
   for (let i = 0; i < binaryStr.length; i++) {
     bytes[i] = binaryStr.charCodeAt(i);
