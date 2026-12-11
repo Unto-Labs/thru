@@ -72,7 +72,12 @@ export function ChainLogo({ sourceKey, name, size = 24 }: ChainLogoProps) {
   const colors = useThemeColors();
   const logo = NETWORK_LOGO_BY_SOURCE[sourceKey];
   if (logo) {
-    return <SvgXml height={size} width={size} xml={decodeURIComponent(logo.slice(DATA_SVG.length))} />;
+    try {
+      const xml = decodeURIComponent(logo.slice(DATA_SVG.length));
+      return <SvgXml height={size} width={size} xml={xml} />;
+    } catch {
+      // Fall back to the lettered disc when the SVG data URI is malformed.
+    }
   }
   return (
     <View
