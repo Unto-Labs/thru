@@ -439,7 +439,22 @@ function parseDepositNetworkConfigs(
   const normalizedJson = json?.trim();
   if (!normalizedJson) return new Map();
 
-  const parsed = JSON.parse(normalizedJson) as RawNetworkConfig;
+  let parsed: RawNetworkConfig;
+  try {
+    const raw: unknown = JSON.parse(normalizedJson);
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      throw new Error("Deposit network config must be a JSON object");
+    }
+    parsed = raw as RawNetworkConfig;
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      err.message === "Deposit network config must be a JSON object"
+    ) {
+      throw err;
+    }
+    throw new Error("Deposit network config must be valid JSON");
+  }
   return new Map(
     Object.entries(parsed).map(([network, value]) => {
       if (!value.rpc_url) {
