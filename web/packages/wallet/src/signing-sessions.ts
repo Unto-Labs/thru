@@ -259,6 +259,8 @@ export class SigningSessionDescriptorStore {
     try {
       const parsed = JSON.parse(raw) as Partial<SigningSessionStorePayload>;
       if (
+        typeof parsed !== "object" ||
+        parsed === null ||
         parsed.version !== STORAGE_VERSION ||
         !Array.isArray(parsed.sessions)
       ) {
