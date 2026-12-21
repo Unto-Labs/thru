@@ -23,6 +23,7 @@ import {
   DepositTarget,
   ThruNetwork,
   type BankTransfer,
+  type CryptoDeposit,
   type DepositDestination,
   type DepositRequestPayload,
   type DepositResult,
@@ -250,6 +251,13 @@ export interface DepositsApi {
       bank transfers are off, or `walletAddress` is no longer the connected account. An empty
       list once the user has signed out, so rows already shown can be dropped. */
   getBankTransfers(params: { walletAddress: string }): Promise<BankTransfer[] | null>;
+  /** The connected account's crypto deposits among `ids` (Unifold execution ids, 1 to 10), newest
+      first. Never prompts or signs. Null when the read fails, off the
+      deposit network, or when `walletAddress` is no longer the connected account. */
+  getCryptoDeposits(params: {
+    walletAddress: string;
+    ids: string[];
+  }): Promise<CryptoDeposit[] | null>;
 }
 
 export interface DepositsApiDelegate {
@@ -261,6 +269,7 @@ export interface DepositsApiDelegate {
   waitForDeposit: DepositsApi["waitForDeposit"];
   formatAmount: DepositsApi["formatAmount"];
   getBankTransfers: DepositsApi["getBankTransfers"];
+  getCryptoDeposits: DepositsApi["getCryptoDeposits"];
 }
 
 /** Construct the canonical deposit surface shared by every SDK transport. */
@@ -276,6 +285,7 @@ export function createDepositsApi(delegate: DepositsApiDelegate): DepositsApi {
     waitForDeposit: delegate.waitForDeposit.bind(delegate),
     formatAmount: delegate.formatAmount.bind(delegate),
     getBankTransfers: delegate.getBankTransfers.bind(delegate),
+    getCryptoDeposits: delegate.getCryptoDeposits.bind(delegate),
   };
 }
 

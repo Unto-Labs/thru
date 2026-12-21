@@ -402,6 +402,11 @@ export class ProjectionWriter {
       VALUES(${id},${reason},${Buffer.from(payload)})
       ON CONFLICT(id) DO UPDATE SET reason=excluded.reason`;
   }
+  /** The ids among `ids` that are quarantined. */
+  async quarantined(sql: TransactionSql, ids: string[]) {
+    if (!this.contexts.has(sql)) throw new Error('Quarantine read requires an owned transaction');
+    return (await sql`SELECT id FROM indexer_quarantine WHERE id=ANY(${ids}::text[])`).map(r => r.id as string);
+  }
   async progress(lane: string) {
     return this.transaction(async ({tx: {sql}}) => {
       const [row] = await sql`SELECT slot::text,event_id,live FROM indexer_projection_progress WHERE lane=${lane}`;

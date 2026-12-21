@@ -105,17 +105,57 @@ fn decode_program_abi_error(code: u64) -> String {
 }
 
 /// An account's data, or None when it doesn't exist.
-async fn fetch_account(
+pub(crate) async fn fetch_account(
     client: &RpcClient,
     address: &Pubkey,
 ) -> Result<Option<(u64, Vec<u8>)>, CliError> {
-    let info = client
+    Ok(fetch_account_at(client, address, None).await?.0)
+}
+
+/// The account as it stands now, or as it stood at the end of `slot`. That
+/// is the account that stands now unless it was written after `slot`: only
+/// then is it read from the node's history, which is slower and waits when
+/// the slot is near the head. An account that no longer exists is not
+/// looked up in history. The second is the account as it stands now when it
+/// did not exist at the end of `slot`, read with no further request.
+pub(crate) async fn fetch_account_at(
+    client: &RpcClient,
+    address: &Pubkey,
+    slot: Option<u64>,
+) -> Result<(Option<(u64, Vec<u8>)>, Option<(u64, Vec<u8>)>), CliError> {
+    let failed = |e| CliError::Generic {
+        message: format!("Failed to fetch account {}: {}", address, e),
+    };
+    let now = client
         .get_account_info(address, None, None)
         .await
-        .map_err(|e| CliError::Generic {
-            message: format!("Failed to fetch account {}: {}", address, e),
-        })?;
-    match info {
+        .map_err(failed)?;
+    match (slot, &now) {
+        /* A node that does not say when the account was written gets the
+        history read too. */
+        (Some(slot), Some(account)) if account.slot.is_none_or(|written| written > slot) => {
+            let then = client
+                .get_account_at_slot(address, slot)
+                .await
+                .map_err(failed)?;
+            let then = account_data(address, then)?;
+            let later = match then {
+                Some(_) => None,
+                None => account_data(address, now)?,
+            };
+            Ok((then, later))
+        }
+        _ => Ok((account_data(address, now)?, None)),
+    }
+}
+
+/// The size and data of an account that exists, decoded from the node's
+/// base64.
+fn account_data(
+    address: &Pubkey,
+    account: Option<thru_client::Account>,
+) -> Result<Option<(u64, Vec<u8>)>, CliError> {
+    match account {
         Some(account) if !account.is_deleted => {
             let data = match &account.data {
                 Some(b64) => {

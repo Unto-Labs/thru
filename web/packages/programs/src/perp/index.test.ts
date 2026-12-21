@@ -11,7 +11,6 @@ import {
   PERP_INSTRUCTION_LIQUIDATE,
   PERP_INSTRUCTION_MARKET_CREATE,
   PERP_INSTRUCTION_MARKET_RECORD,
-  PERP_INSTRUCTION_MARKET_SET_ORACLE,
   PERP_MARKET_ACCOUNT_SIZE,
   PERP_ACCOUNT_TYPE_CBOOK,
   PERP_ACCOUNT_TYPE_MARKET,
@@ -25,14 +24,11 @@ import {
   PERP_SEAT_MANAGER_RESERVED_SIZE,
   createPerpFundingUpdateInstruction,
   createPerpLiquidateInstruction,
-  createPerpMarketSetFundingInstruction,
   createPerpSettleFundingInstruction,
   createPerpMarketCreateInstruction,
   createPerpMarketRecordInstruction,
-  createPerpMarketSetOracleInstruction,
   derivePerpMarketAccounts,
   parsePerpEvent,
-  perpFundingHourlyRate,
   perpFundingParamsProblem,
   perpFundingPremiumSample,
   perpFundingRoundDue,
@@ -42,7 +38,6 @@ import {
   perpSettleFunding,
   PERP_EVENT_FUNDING_ROUND,
   PERP_INSTRUCTION_FUNDING_UPDATE,
-  PERP_INSTRUCTION_MARKET_SET_FUNDING,
   PERP_INSTRUCTION_SETTLE_FUNDING,
   type PerpFunding,
   parsePerpMarketAccount,
@@ -87,7 +82,6 @@ import {
   PERP_INSTRUCTION_MARGIN_RECORD,
   PERP_INSTRUCTION_MARGIN_TRANSFER,
   PERP_INSTRUCTION_MARGIN_UNLINK,
-  PERP_INSTRUCTION_MARKET_SET_CROSS,
   PERP_INSTRUCTION_MARKET_SET_VAULT,
   PERP_MARGIN_ACCOUNT_SIZE,
   PERP_ACCOUNT_TYPE_MARGIN,
@@ -101,7 +95,6 @@ import {
   createPerpMarginRecordInstruction,
   createPerpMarginTransferInstruction,
   createPerpMarginUnlinkInstruction,
-  createPerpMarketSetCrossInstruction,
   createPerpMarketSetVaultInstruction,
   derivePerpMarginAccountAddress,
   parsePerpMarginAccount,
@@ -117,6 +110,74 @@ import {
   perpMarginEquity,
   perpSeatIsCross,
 } from './index';
+import {
+  ConfigBounds,
+  MarketConfigAccountPayload,
+  MarketConfigBundle,
+  MarketConfigEvent,
+  PERP_ACCOUNT_TYPE_MARKET_CONFIG,
+  PERP_ACCOUNT_TYPE_PLATFORM_CONFIG,
+  PERP_CONFIG_FUNDING,
+  PERP_CONFIG_INSURANCE,
+  PERP_CONFIG_LEVERAGE,
+  PERP_CONFIG_MAX_MARK_AGE,
+  PERP_CONFIG_OI_CAP,
+  PERP_CONFIG_ORACLE,
+  PERP_CONFIG_POSITION_CAP,
+  PERP_CONFIG_PRICE_CAP,
+  PERP_CONFIG_PROPOSE_FLAG_EMERGENCY,
+  PERP_CONFIG_PROPOSE_FLAG_GRADUATION,
+  PERP_CONFIG_STATUS_PENDING,
+  PERP_EVENT_MARKET_CONFIG,
+  PERP_EVENT_SEAT_CLOSED,
+  PERP_EVENT_MARKET_CONFIG_PROPOSED,
+  PERP_FUNDING_ROUND_NS,
+  PERP_MARKET_CONFIG_FLAG_GRAD_BUNDLE,
+  PERP_INSTRUCTION_MARKET_CONFIG_PROPOSE,
+  PERP_MARK_PHASE_ANNOUNCED,
+  PERP_MARK_SOURCE_DATED,
+  PERP_MARK_SOURCE_EMA_BOOK,
+  PERP_MARKET_CONFIG_ACCOUNT_SIZE,
+  PERP_CONFIG_BUNDLE_SIZE,
+  PERP_PLATFORM_CONFIG_ACCOUNT_SIZE,
+  PerpInstruction,
+  PerpProgramAccount,
+  createPerpExchangeConfigSetInstruction,
+  createPerpGraduationCrankInstruction,
+  createPerpMarketAuthorityAcceptInstruction,
+  createPerpMarketAuthorityProposeInstruction,
+  createPerpMarketConfigApplyInstruction,
+  createPerpMarketConfigCancelInstruction,
+  createPerpMarketConfigProposeInstruction,
+  createPerpPlatformBoundsSetInstruction,
+  derivePerpMarketConfigAddress,
+  encodePerpConfigBounds,
+  encodePerpConfigBundle,
+  parsePerpConfigBundle,
+  parsePerpMarketConfigAccount,
+  parsePerpPlatformConfigAccount,
+  perpConfigBundle,
+  perpConfigBundleDiff,
+  perpConfigBundleZero,
+  perpConfigProposePreview,
+  perpConfigStage,
+  perpLiquidationReducesLiquidator,
+  perpAuthorityProposeProblem,
+  perpConfigTimelocked,
+  perpEffectiveConfigBounds,
+  perpExchangeConfigSetProblem,
+  perpFundingIntervalProblem,
+  perpFundingRoundRate,
+  perpMarketAt,
+  perpMarketMmBps,
+  perpDurationText,
+  perpFundingRoundsPerYear,
+  perpOracleBandMove,
+  perpOracleSwitchProblems,
+  perpPlatformBoundsAfterSet,
+  type PerpConfigBundle,
+} from './index';
+import { graduationAnnounceTx, graduationCrankTx, marketConfigProposeTx } from './sdk';
 
 /* Fixtures ******************************************************************/
 
@@ -144,7 +205,7 @@ function context(indexes: Array<[Uint8Array, number]>) {
   };
 }
 
-/** Writes the 320 byte market_t at its documented offsets. */
+/** Writes the market_t header at its documented offsets. */
 
 function marketBytes(): Uint8Array {
   const data = new Uint8Array(PERP_MARKET_ACCOUNT_SIZE);
@@ -201,13 +262,18 @@ function marketBytes(): Uint8Array {
   view.setUint32(480, 61_351, true); /* epoch_id */
   /* trading fees */
   view.setUint32(296, 300, true); /* taker_fee_ppm */
-  view.setUint32(300, 100, true); /* maker_rebate_ppm */
+  view.setInt32(300, -100, true); /* maker_fee_ppm: a rebate of 100 */
   view.setUint32(304, 50, true); /* builder_fee_cap_ppm */
   view.setUint32(308, 250_000, true); /* fee_insurance_share_ppm */
   view.setUint32(312, 500_000, true); /* liq_insurance_share_ppm */
   view.setUint32(488, 400, true); /* pending_taker_fee_ppm */
   view.setUint32(492, 0, true); /* pending_builder_fee_cap_ppm */
   view.setBigUint64(496, 7_200_000_000_000n, true); /* pending_activation_ns */
+  /* seat limits */
+  view.setBigUint64(640, 5_000_000n, true); /* seat_bond */
+  view.setUint32(648, 256, true); /* max_orders_per_seat */
+  view.setBigUint64(656, 777n, true); /* funding_forfeit */
+  view.setBigUint64(664, 15_000_000n, true); /* seat_bond_balance */
   return data;
 }
 
@@ -303,11 +369,17 @@ const ZERO_FUNDING: PerpFunding = {
 };
 const ZERO_RISK: PerpMarket['risk'] = {
   socializeCapBps: 0, ifEpochBudgetBps: 0, bankruptLiqRewardBps: 0, feeBalance: 0n, insuranceBalance: 0n, epochId: 0,
-  epochIfDrawn: 0n, epochSocTicks: 0n, badDebtBoth: 0n, lossOffsetLong: 0n, lossOffsetShort: 0n,
+  epochIfDrawn: 0n, epochSocTicks: 0n, badDebtBoth: 0n, lossOffsetLong: 0n, lossOffsetShort: 0n, ifLiqCapBps: 0,
 };
 const ZERO_FEES: PerpMarket['fees'] = {
-  takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
+  takerFeePpm: 0, makerFeePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
   pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n,
+  pendingMakerFeePpm: 0, pendingMaker: false, platformBound: false, platformFeeBalance: 0n,
+};
+/* A market's config fields, all zero (no MM ramp, no OI cap, the default funding interval). */
+const ZERO_CONFIG = {
+  markSource: 0, mmRampFromBps: 0, mmRampStartNs: 0n, mmRampEndNs: 0n, configFlags: 0, maxOpenInterestLots: 0n, positionBoundLots: 0n,
+  fundingRoundNs: 0n, fundingSampleNs: 0n, oracleCooldownUntilNs: 0n, pendingAuthority: null, pendingAuthorityProposer: null, seatBond: 0n, maxOrdersPerSeat: 256, fundingForfeit: 0n, seatBondBalance: 0n,
 };
 
 /* Worked example: 20x market (IM 500 bps, MM 250 bps), long 10 lots bought
@@ -339,6 +411,7 @@ const MARKET: PerpMarket = {
   crossUpnlHaircutBps: 0,
   risk: ZERO_RISK,
   fees: ZERO_FEES,
+  ...ZERO_CONFIG,
 };
 
 const ENTRY = 85_000_000n;
@@ -419,31 +492,32 @@ describe('perp account parsers', () => {
         badDebtBoth: 23n,
         lossOffsetLong: 142_857_143n,
         lossOffsetShort: -71_428_572n,
+        ifLiqCapBps: 0,
       },
       fees: {
         takerFeePpm: 300,
-        makerRebatePpm: 100,
+        makerFeePpm: -100,
         builderFeeCapPpm: 50,
         feeInsuranceSharePpm: 250_000,
         liqInsuranceSharePpm: 500_000,
         pendingTakerFeePpm: 400,
         pendingBuilderFeeCapPpm: 0,
         pendingActivationNs: 7_200_000_000_000n,
-        /* A v1 market reads as v2 with the rebate as a negative maker fee. */
-        makerFeePpm: -100,
         pendingMakerFeePpm: 0,
         pendingMaker: false,
         platformBound: false,
         platformFeeBalance: 0n,
-        accountType: 2,
       },
-      markSource: 0,
+      ...ZERO_CONFIG,
+      seatBond: 5_000_000n,
+      fundingForfeit: 777n,
+      seatBondBalance: 15_000_000n,
     });
   });
 
   it('rejects a short (224 byte) market', () => {
-    expect(() => parsePerpMarketAccount(marketBytes().subarray(0, 224))).toThrow(/512 bytes/);
-    expect(() => parsePerpMarketAccount(new Uint8Array(512))).toThrow(/not a perp market/);
+    expect(() => parsePerpMarketAccount(marketBytes().subarray(0, 224))).toThrow(/768 bytes/);
+    expect(() => parsePerpMarketAccount(new Uint8Array(768))).toThrow(/not a perp market/);
   });
 
   it('parses the 88 byte exchange meta account', () => {
@@ -453,7 +527,13 @@ describe('perp account parsers', () => {
     data[1] = 0x05; /* status_flags */
     data.set(key(40), 8); /* token_program_pubkey */
     data.set(key(41), 40); /* exchange_admin_pubkey */
-    expect(parsePerpExchangeMetaAccount(data)).toEqual({ statusFlags: 5, tokenProgram: address(40), exchangeAdmin: address(41) });
+    expect(parsePerpExchangeMetaAccount(data)).toEqual({
+      statusFlags: 5,
+      tokenProgram: address(40),
+      exchangeAdmin: address(41),
+      /* v1: the loosest market config bounds. */
+      configBounds: { timelockNs: 0n, oracleBandBps: 0, minImBps: 0 },
+    });
     expect(() => parsePerpExchangeMetaAccount(data.subarray(0, 87))).toThrow(/88 bytes/);
     data[0] = PERP_ACCOUNT_TYPE_MARKET;
     expect(() => parsePerpExchangeMetaAccount(data)).toThrow(/not a perp exchange metadata account \(market\)/);
@@ -497,9 +577,9 @@ describe('perp account parsers', () => {
   });
 
 
-  it('parses seats starting at byte 640 of the arena with the notional fields', () => {
-    expect(PERP_SEAT_MANAGER_RESERVED_SIZE).toBe(512);
-    expect(PERP_SEAT_ARENA_ENTRIES_OFFSET).toBe(640);
+  it('parses seats starting at byte 896 of the arena with the notional fields', () => {
+    expect(PERP_SEAT_MANAGER_RESERVED_SIZE).toBe(768);
+    expect(PERP_SEAT_ARENA_ENTRIES_OFFSET).toBe(896);
     const arena = parsePerpSeatArenaAccount(
       seatArenaBytes([
         seatBytes({
@@ -557,6 +637,7 @@ describe('perp account parsers', () => {
         fundingSnapshot: -4_000_000n,
         fundingCarry: 123,
         cross: false,
+        openOrders: 0,
       },
     ]);
   });
@@ -567,7 +648,7 @@ describe('perp account parsers', () => {
     const bytes = seatArenaBytes([
       seatBytes({ ...active, authority: key(11), active: false }),
       seatBytes({ ...active, active: true }),
-      seatBytes({ ...active, quantityQuote: -5_000_000n, flags: 3n, active: true }),
+      seatBytes({ ...active, quantityQuote: -5_000_000n, flags: 3n | (5n << 48n), active: true }),
     ]);
     expect(perpSeatEntryOffset(1)).toBe(PERP_SEAT_ARENA_ENTRIES_OFFSET);
     const slice = (seatIndex: number) =>
@@ -575,7 +656,7 @@ describe('perp account parsers', () => {
     const arena = parsePerpSeatArenaAccount(bytes);
     expect(parsePerpSeatEntry(slice(2), 2)).toEqual(arena.seats[0]);
     expect(parsePerpSeatEntry(slice(3), 3)).toEqual(arena.seats[1]);
-    expect(arena.seats[1]).toMatchObject({ cross: true, quantityQuote: -5_000_000n });
+    expect(arena.seats[1]).toMatchObject({ cross: true, quantityQuote: -5_000_000n, openOrders: 5 });
     expect(arena.seats[0]!.seatIndex).toBe(2);
     expect(parsePerpSeatEntry(slice(1), 1)).toBeNull();
     expect(() => parsePerpSeatEntry(bytes.subarray(0, 64), 1)).toThrow(/128 bytes/);
@@ -887,30 +968,7 @@ describe('perp instruction builders', () => {
     await expect(createPerpLiquidateInstruction({ marketRecordIndex: 1, targetSeatIndex: 0 })(ctx)).rejects.toThrow(/targetSeatIndex/);
   });
 
-  it('market set oracle is 40 bytes', async () => {
-    const args = {
-      marketRecordIndex: 1,
-      oracleFeedAccountBytes: oracle,
-      oracleExponent: -8,
-      markNum: 1n,
-      markDen: 100_000n,
-      maxMarkAgeNs: 5n,
-    };
-    await expect(createPerpMarketSetOracleInstruction({ ...args, markNum: 0n })(ctx)).rejects.toThrow(/markNum/);
-    const bytes = await createPerpMarketSetOracleInstruction(args)(ctx);
-    expect(bytes.length).toBe(40);
-    expect(bytes[0]).toBe(PERP_INSTRUCTION_MARKET_SET_ORACLE);
-    expect(bytes[1]).toBe(1);
-    const view = new DataView(bytes.buffer, bytes.byteOffset);
-    expect(view.getUint16(2, true)).toBe(7);
-    expect(view.getInt32(4, true)).toBe(-8);
-    expect(view.getBigUint64(8, true)).toBe(1n);
-    expect(view.getBigUint64(16, true)).toBe(100_000n);
-    expect(view.getBigUint64(24, true)).toBe(5n);
-    expect(view.getBigUint64(32, true)).toBe(0n);
-  });
-
-  it('market create is 112 bytes plus proofs with the margin params at offset 72', async () => {
+  it('market create is 120 bytes plus proofs with the margin params at offset 72 and the seat limits at 100 / 112', async () => {
     const tokenProgram = key(30);
     const quoteMint = key(31);
     const quoteVault = key(32);
@@ -954,9 +1012,10 @@ describe('perp instruction builders', () => {
       bidsCbookStateProof: Uint8Array.of(5, 6),
       asksCbookStateProof: new Uint8Array(0),
       quoteVaultStateProof: Uint8Array.of(7),
+      seatBond: 0n,
     };
     const bytes = await createPerpMarketCreateInstruction(args)(createCtx);
-    expect(bytes.length).toBe(112 + 3 + 1 + 2 + 0 + 1);
+    expect(bytes.length).toBe(120 + 3 + 1 + 2 + 0 + 1);
     expect(bytes[0]).toBe(PERP_INSTRUCTION_MARKET_CREATE);
     const view = new DataView(bytes.buffer, bytes.byteOffset);
     expect(view.getUint16(72, true)).toBe(10); /* oracle_feed_account_idx */
@@ -966,12 +1025,23 @@ describe('perp instruction builders', () => {
     expect(view.getBigUint64(80, true)).toBe(1n);
     expect(view.getBigUint64(88, true)).toBe(100_000n);
     expect(view.getInt32(96, true)).toBe(-8);
-    expect(view.getUint32(100, true)).toBe(0);
+    expect(view.getUint32(100, true)).toBe(0); /* max_orders_per_seat: 0 = the default */
     expect(view.getBigUint64(104, true)).toBe(0n);
-    expect([...bytes.subarray(112)]).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(view.getBigUint64(112, true)).toBe(0n); /* seat_bond */
+    expect([...bytes.subarray(120)]).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    const limited = new DataView((await createPerpMarketCreateInstruction({ ...args, maxOrdersPerSeat: 64, seatBond: 5_000_000n })(createCtx)).buffer);
+    expect(limited.getUint32(100, true)).toBe(64);
+    expect(limited.getBigUint64(112, true)).toBe(5_000_000n);
+    await expect(createPerpMarketCreateInstruction({ ...args, maxOrdersPerSeat: 4097 })(createCtx)).rejects.toThrow(/maxOrdersPerSeat/);
+    /* The book spans at most 2^19 ticks: 1_000 * 2^19 is the highest cap at this tick. */
+    await expect(createPerpMarketCreateInstruction({ ...args, priceCap: 1_000n * (1n << 19n) })(createCtx)).resolves.toBeInstanceOf(Uint8Array);
+    await expect(createPerpMarketCreateInstruction({ ...args, priceCap: 1_000n * ((1n << 19n) + 1n) })(createCtx)).rejects.toThrow(/levels/);
     await expect(createPerpMarketCreateInstruction({ ...args, maintenanceMarginBps: 250 })(createCtx)).rejects.toThrow(/maintenance/);
     await expect(createPerpMarketCreateInstruction({ ...args, markNum: 0n })(createCtx)).rejects.toThrow(/markNum/);
     await expect(createPerpMarketCreateInstruction({ ...args, markDen: 0n })(createCtx)).rejects.toThrow(/markDen/);
+    /* No silent default: a caller that leaves the bond out is refused (0n opts out). */
+    const { seatBond: _bond, ...withoutBond } = args;
+    await expect(createPerpMarketCreateInstruction(withoutBond as unknown as typeof args)(createCtx)).rejects.toThrow(/seatBond is required/);
   });
 });
 
@@ -1064,6 +1134,8 @@ describe('perp events', () => {
 describe('perp funding', () => {
   /* The vectors match the program's LiteVM test_funding.c. */
   const params = { interestRate: 100, clampSmall: 500, clampBig: 40_000, premiumMultiplier: 100 };
+  /* The default intervals: an hour of one-minute samples. */
+  const perpFundingHourlyRate = (sum: bigint, p: typeof params) => perpFundingRoundRate(sum, p, PERP_FUNDING_ROUND_NS, 60_000_000_000n);
 
   it('turns the premium samples into the hourly rate as Lighter does', () => {
     expect(perpFundingHourlyRate(0n, params)).toBe(12n);
@@ -1088,8 +1160,8 @@ describe('perp funding', () => {
     expect(perpFundingPremiumSample(0n, 4n, 5n)).toBe(0n);
   });
 
-  it('validates parameters like market_set_funding', () => {
-    const margins = { initialMarginBps: 1000, maintenanceMarginBps: 500 };
+  it('validates funding parameters against the margin gap per round', () => {
+    const margins = { initialMarginBps: 1000, maintenanceMarginBps: 500, fundingRoundNs: 0n, fundingSampleNs: 0n };
     const ok = { interestRate: 100, clampSmall: 500, clampBig: 400_000, premiumMultiplier: 100, impactNotional: 1n };
     expect(perpFundingParamsProblem(margins, ok)).toBeNull();
     expect(perpFundingParamsProblem(margins, { ...ok, clampBig: 400_008 })).toMatch(/margin gap/);
@@ -1101,7 +1173,7 @@ describe('perp funding', () => {
 
   it('schedules rounds on UTC hours and samples on UTC minutes', () => {
     const t0 = 1_767_225_600_000_000_000n; /* an exact UTC hour */
-    const funding = { lastRoundNs: t0 + 30_000_000_000n, lastSampleNs: t0 + 30_000_000_000n };
+    const funding = { funding: { lastRoundNs: t0 + 30_000_000_000n, lastSampleNs: t0 + 30_000_000_000n }, fundingRoundNs: 0n, fundingSampleNs: 0n };
     expect(perpNextFundingRoundNs(funding)).toBe(t0 + 3_600_000_000_000n);
     expect(perpFundingRoundDue(funding, t0 + 3_599_999_999_999n)).toBe(false);
     expect(perpFundingRoundDue(funding, t0 + 3_600_000_000_000n)).toBe(true);
@@ -1154,7 +1226,7 @@ describe('perp funding', () => {
        up), shorts untouched. */
     const risk = {
       socializeCapBps: 500, ifEpochBudgetBps: 0, bankruptLiqRewardBps: 0, feeBalance: 0n, insuranceBalance: 0n, epochId: 0,
-      epochIfDrawn: 0n, epochSocTicks: 142_857_143n, badDebtBoth: 0n, lossOffsetLong: 142_857_143n, lossOffsetShort: 0n,
+      epochIfDrawn: 0n, epochSocTicks: 142_857_143n, badDebtBoth: 0n, lossOffsetLong: 142_857_143n, lossOffsetShort: 0n, ifLiqCapBps: 0,
     };
     const market = { funding, risk };
     const long3 = seat({ quantityQuote: 10_000n, longLots: 3n, shortLots: 0n });
@@ -1173,28 +1245,13 @@ describe('perp funding', () => {
     expect(perpSettleFunding({ funding, risk: ZERO_RISK }, long3).paid).toBe(0n);
   });
 
-  it('funding update is 8 bytes; market set funding is 32', async () => {
+  it('funding update and settle funding are 8 bytes', async () => {
     const ctx = { getAccountIndex: () => 0 } as never;
     expect([...(await createPerpFundingUpdateInstruction({ marketRecordIndex: 1 })(ctx))]).toEqual([PERP_INSTRUCTION_FUNDING_UPDATE, 1, 0, 0, 0, 0, 0, 0]);
-    const bytes = await createPerpMarketSetFundingInstruction({
-      marketRecordIndex: 1, interestRate: 100, clampSmall: 500, clampBig: 40_000, premiumMultiplier: 100, impactNotional: 19_400n,
-    })(ctx);
-    expect(bytes.length).toBe(32);
-    const view = new DataView(bytes.buffer, bytes.byteOffset);
-    expect(bytes[0]).toBe(PERP_INSTRUCTION_MARKET_SET_FUNDING);
-    expect(bytes[1]).toBe(1);
-    expect(view.getUint32(4, true)).toBe(100);
-    expect(view.getUint32(8, true)).toBe(500);
-    expect(view.getUint32(12, true)).toBe(40_000);
-    expect(view.getUint32(16, true)).toBe(100);
-    expect(view.getBigUint64(24, true)).toBe(19_400n);
     expect([...(await createPerpSettleFundingInstruction({ marketRecordIndex: 1, targetSeatIndex: 42 })(ctx))]).toEqual([
       PERP_INSTRUCTION_SETTLE_FUNDING, 1, 0, 0, 42, 0, 0, 0,
     ]);
     expect(() => createPerpSettleFundingInstruction({ marketRecordIndex: 1, targetSeatIndex: 0 })).toThrow(/targetSeatIndex/);
-    expect(() => createPerpMarketSetFundingInstruction({
-      marketRecordIndex: 1, interestRate: -1, clampSmall: 0, clampBig: 0, premiumMultiplier: 0, impactNotional: 0n,
-    })).toThrow(/interestRate/);
   });
 
   it('parses the funding round event (type 16)', () => {
@@ -1413,7 +1470,7 @@ describe('perp cross margin', () => {
     expect(() => createPerpMarginRecordInstruction({ marginRecordIndex: 4, marginAccountBytes: marginAccount, exchangeMetaAccountBytes: exchangeMeta, entries: [] })).toThrow(/marginRecordIndex/);
   });
 
-  it('margin link, unlink, transfer, set vault and set cross layouts', async () => {
+  it('margin link, unlink, transfer and set vault layouts', async () => {
     expect([...(await createPerpMarginLinkInstruction({ marginRecordIndex: 1, marketRecordIndex: 3 })(ctx))]).toEqual([
       PERP_INSTRUCTION_MARGIN_LINK, 1, 3, 0, 0, 0, 0, 0,
     ]);
@@ -1424,13 +1481,9 @@ describe('perp cross margin', () => {
     expect(transfer.length).toBe(16);
     expect([...transfer.subarray(0, 8)]).toEqual([PERP_INSTRUCTION_MARGIN_TRANSFER, 0, 0, 2, 5, 0, 0, 0]);
     expect(new DataView(transfer.buffer, transfer.byteOffset).getBigUint64(8, true)).toBe(3_880n);
-    expect([...(await createPerpMarketSetVaultInstruction({ marketRecordIndex: 4, exchangeAdminAccountBytes: owner, newVaultAccountBytes: newVault })(ctx))]).toEqual([
-      PERP_INSTRUCTION_MARKET_SET_VAULT, 4, 5, 0, 7, 0, 0, 0,
+    expect([...(await createPerpMarketSetVaultInstruction({ marketRecordIndex: 4, exchangeAdminAccountBytes: owner, newVaultAccountBytes: newVault, donorArenaAccountBytes: arenaB })(ctx))]).toEqual([
+      PERP_INSTRUCTION_MARKET_SET_VAULT, 4, 5, 0, 7, 0, 2, 0,
     ]);
-    expect([...(await createPerpMarketSetCrossInstruction({ marketRecordIndex: 1, crossUpnlHaircutBps: 5_000 })(ctx))]).toEqual([
-      PERP_INSTRUCTION_MARKET_SET_CROSS, 1, 0, 0, 0x88, 0x13, 0, 0,
-    ]);
-    expect(() => createPerpMarketSetCrossInstruction({ marketRecordIndex: 1, crossUpnlHaircutBps: 10_001 })).toThrow(/crossUpnlHaircutBps/);
   });
 
   it('margin account create carries the proof after a 16 byte header', async () => {
@@ -1469,5 +1522,555 @@ describe('perp cross margin', () => {
       variant: 'margin', action: 'transfer', linkCount: 2, seatIndex: 4, toSeatIndex: 6, accountId: 1, amount: 3_880n,
       marginAccount: address(70), owner: address(71), market: address(72), toMarket: address(73),
     });
+  });
+});
+
+
+/* Market config (utils/config.h) **********************************************/
+
+/** The market config fields of a header (market_t from byte 512; if_liq_cap_bps at 486). */
+type ConfigFields = Pick<PerpMarket, 'mmRampFromBps' | 'mmRampStartNs' | 'mmRampEndNs' | 'configFlags' | 'maxOpenInterestLots' | 'positionBoundLots' |
+  'fundingRoundNs' | 'fundingSampleNs' | 'oracleCooldownUntilNs' | 'pendingAuthority' | 'pendingAuthorityProposer' | 'seatBond' | 'maxOrdersPerSeat' | 'fundingForfeit' | 'seatBondBalance'> & { ifLiqCapBps: number };
+
+/** A market header with its config fields set: the arena's first PERP_SEAT_ARENA_ENTRIES_OFFSET bytes. */
+function configMarketBytes(fields: Partial<ConfigFields> = {}): Uint8Array {
+  const data = new Uint8Array(PERP_SEAT_ARENA_ENTRIES_OFFSET);
+  data.set(marketBytes(), 0);
+  const v = new DataView(data.buffer);
+  const x: ConfigFields = { ...ZERO_CONFIG, ifLiqCapBps: 0, ...fields };
+  v.setUint16(486, x.ifLiqCapBps, true);
+  v.setUint32(512, x.mmRampFromBps, true);
+  data[516] = x.configFlags;
+  v.setBigUint64(520, x.mmRampStartNs, true);
+  v.setBigUint64(528, x.mmRampEndNs, true);
+  v.setBigUint64(536, x.maxOpenInterestLots, true);
+  v.setBigUint64(544, x.positionBoundLots, true);
+  v.setBigUint64(552, x.fundingRoundNs, true);
+  v.setBigUint64(560, x.fundingSampleNs, true);
+  v.setBigUint64(568, x.oracleCooldownUntilNs, true);
+  if (x.pendingAuthority) data.set(Pubkey.from(x.pendingAuthority).toBytes(), 576);
+  if (x.pendingAuthorityProposer) data.set(Pubkey.from(x.pendingAuthorityProposer).toBytes(), 608);
+  v.setBigUint64(640, x.seatBond, true);
+  v.setUint32(648, x.maxOrdersPerSeat, true);
+  v.setBigUint64(656, x.fundingForfeit, true);
+  v.setBigUint64(664, x.seatBondBalance, true);
+  /* The arena header's own fields after its reserved bytes. */
+  v.setUint32(PERP_SEAT_MANAGER_RESERVED_SIZE + 116, 1, true);
+  return data;
+}
+
+const RISK = { socializeCapBps: 100, ifEpochBudgetBps: 2_000, bankruptLiqRewardBps: 50 };
+/** 20x (IM 500, MM 250, fee 100), insurance caps set, OI cap 1000 lots, max mark age 60s. */
+const CFG_MARKET: PerpMarket = { ...MARKET, maxMarkAgeNs: 60_000_000_000n, maxOpenInterestLots: 1_000n, crossUpnlHaircutBps: 2_000, seatBond: 1_000_000n, maxOrdersPerSeat: 256, risk: { ...ZERO_RISK, ...RISK, ifLiqCapBps: 3_000 } };
+const NO_BOUNDS = { timelockNs: 0n, oracleBandBps: 0, minImBps: 0 };
+const DAY = 86_400_000_000_000n;
+
+describe('perp market config: layouts', () => {
+  it('matches the generated sizes: bundle 168, config payload 263, bounds 16, market header 768', () => {
+    expect(MarketConfigBundle.footprint()).toBe(168);
+    expect(PERP_CONFIG_BUNDLE_SIZE).toBe(168);
+    expect(MarketConfigAccountPayload.footprint()).toBe(263);
+    expect(PERP_MARKET_CONFIG_ACCOUNT_SIZE).toBe(264);
+    expect(ConfigBounds.footprint()).toBe(16);
+    expect(MarketConfigEvent.footprint()).toBe(120 + 168);
+    expect(PERP_MARKET_ACCOUNT_SIZE).toBe(768);
+    expect(PERP_SEAT_ARENA_ENTRIES_OFFSET).toBe(896);
+  });
+
+  it('round-trips a bundle at the C offsets', () => {
+    const bundle = perpConfigBundle({
+      leverage: { initialMarginBps: 600, maintenanceMarginBps: 300, liquidationFeeBps: 150, mmRampNs: 7_200_000_000_000n },
+      maxPositionLots: 5_000n,
+      maxOpenInterestLots: 9_000n,
+      funding: { interestRate: 100, clampSmall: 500, clampBig: 4_000, premiumMultiplier: 100, impactNotional: 19_400n },
+      fundingInterval: { roundNs: 8n * 3_600_000_000_000n, sampleNs: 60_000_000_000n },
+      oracle: { feed: address(9), markNum: 3n, markDen: 7n, oracleExponent: -8 },
+      maxMarkAgeNs: 30_000_000_000n,
+      priceCap: 400_000_000n,
+      insurance: { socializeCapBps: 10, ifEpochBudgetBps: 20, bankruptLiqRewardBps: 30, ifLiqCapBps: 40 },
+      crossUpnlHaircutBps: 2_500,
+      seats: { maxOrdersPerSeat: 64 },
+    });
+    expect(bundle.present).toBe(0x7ff);
+    const bytes = encodePerpConfigBundle(bundle);
+    expect(bytes.length).toBe(168);
+    const v = new DataView(bytes.buffer, bytes.byteOffset);
+    expect(v.getUint32(0, true)).toBe(0x7ff);
+    expect(v.getUint32(4, true)).toBe(600);
+    expect(v.getBigUint64(16, true)).toBe(7_200_000_000_000n); /* mm_ramp_ns */
+    expect(v.getBigUint64(32, true)).toBe(9_000n); /* max_open_interest_lots */
+    expect(v.getBigUint64(64, true)).toBe(8n * 3_600_000_000_000n); /* funding_round_ns */
+    expect(Pubkey.from(bytes.subarray(80, 112)).toThruFmt()).toBe(address(9)); /* oracle_feed at 80 */
+    expect(v.getInt32(128, true)).toBe(-8);
+    expect(v.getBigUint64(144, true)).toBe(400_000_000n); /* price_cap */
+    expect(v.getUint16(152, true)).toBe(10); /* socialize_cap_bps at 152 */
+    expect(v.getUint16(158, true)).toBe(40); /* if_liq_cap_bps */
+    expect(v.getUint32(160, true)).toBe(2_500); /* cross_upnl_haircut_bps */
+    expect(v.getUint32(164, true)).toBe(64); /* max_orders_per_seat, the bundle's last field */
+    expect(parsePerpConfigBundle(bytes)).toEqual(bundle);
+    expect(MarketConfigBundle.from_array(bytes)!.get_funding_clamp_big()).toBe(4_000);
+    expect(() => encodePerpConfigBundle({ ...bundle, present: 0x800 })).toThrow(/present/);
+    expect(() => encodePerpConfigBundle({ ...bundle, ifLiqCapBps: 70_000 })).toThrow(/ifLiqCapBps/);
+    expect(encodePerpConfigBounds({ timelockNs: DAY, oracleBandBps: 150, minImBps: 400 })).toEqual(
+      Uint8Array.from([0, 0, 0x4f, 0x91, 0x94, 0x4e, 0, 0, 150, 0, 0x90, 1, 0, 0, 0, 0]), /* 86400e9 = 0x4e94914f0000 */
+    );
+    expect(() => encodePerpConfigBounds({ timelockNs: 31n * DAY, oracleBandBps: 0, minImBps: 0 })).toThrow(/timelock/);
+  });
+
+  it('decodes the market config fields of the header, alone and through the seat arena', () => {
+    const fields: ConfigFields = {
+      mmRampFromBps: 125, ifLiqCapBps: 2_500, configFlags: 1, mmRampStartNs: 1_000n, mmRampEndNs: 5_000n, maxOpenInterestLots: 777n,
+      positionBoundLots: 2_000_000n, fundingRoundNs: 8n * 3_600_000_000_000n, fundingSampleNs: 30_000_000_000n,
+      oracleCooldownUntilNs: 9_999n, pendingAuthority: address(44), pendingAuthorityProposer: address(45), seatBond: 2_000_000n, maxOrdersPerSeat: 64, fundingForfeit: 5n, seatBondBalance: 6_000_000n,
+    };
+    const header = configMarketBytes(fields);
+    const root = PerpProgramAccount.from_array(header)!;
+    expect(root.get_account_type()).toBe(PERP_ACCOUNT_TYPE_MARKET);
+    expect(root.payload().asMarketV1()!.get_market().get_max_open_interest_lots()).toBe(777n);
+    const market = parsePerpMarketAccount(header);
+    const { ifLiqCapBps, ...config } = fields;
+    expect(market).toMatchObject(config);
+    expect(market.risk.ifLiqCapBps).toBe(ifLiqCapBps);
+    expect(market.initialMarginBps).toBe(250);
+    /* The whole arena decodes the same, seats and all; the header alone too. */
+    const arena = new Uint8Array(PERP_SEAT_ARENA_ENTRIES_OFFSET + PERP_SEAT_ENTRY_SIZE);
+    arena.set(header, 0);
+    arena.set(
+      seatBytes({ authority: key(7), quantityQuote: 5n, longLots: 0n, shortLots: 0n, openBidLots: 0n, openAskLots: 0n, headOrderEntryIndex: 0, entryNotional: 0n, openBidNotional: 0n, openAskNotional: 0n, active: true }),
+      PERP_SEAT_ARENA_ENTRIES_OFFSET,
+    );
+    new DataView(arena.buffer).setUint32(PERP_SEAT_MANAGER_RESERVED_SIZE + 116, 2, true);
+    const parsed = parsePerpSeatArenaAccount(arena);
+    expect(parsed.market).toEqual(market);
+    expect(parsed.seats.map((seat) => seat.seatAuthority)).toEqual([address(7)]);
+    expect(parsed.header.nextEntryIndex).toBe(2);
+    expect(parsePerpMarketAccount(header.subarray(0, PERP_MARKET_ACCOUNT_SIZE))).toEqual(market);
+    /* A zero config is the defaults. */
+    expect(parsePerpMarketAccount(configMarketBytes())).toMatchObject(ZERO_CONFIG);
+  });
+
+  it('decodes the config account, exchange meta v2 and platform config v2', () => {
+    const data = new Uint8Array(PERP_MARKET_CONFIG_ACCOUNT_SIZE);
+    const v = new DataView(data.buffer);
+    data[0] = PERP_ACCOUNT_TYPE_MARKET_CONFIG;
+    data[1] = PERP_CONFIG_STATUS_PENDING;
+    data.set(key(20), 8);
+    data.set(key(21), 40);
+    v.setBigUint64(72, 100n, true);
+    v.setBigUint64(80, 200n, true);
+    v.setBigUint64(88, 3n, true);
+    const bundle = perpConfigBundle({ maxOpenInterestLots: 5n, oracle: { feed: address(22), markNum: 1n, markDen: 2n, oracleExponent: -6 } });
+    data.set(encodePerpConfigBundle(bundle), 96);
+    expect(PerpProgramAccount.from_array(data)!.payload().asMarketConfigV1()!.get_seq()).toBe(3n);
+    expect(parsePerpMarketConfigAccount(data)).toEqual({
+      status: 1, statusName: 'pending', market: address(20), proposer: address(21), proposedNs: 100n, effectiveNs: 200n, seq: 3n, bundle,
+    });
+    expect(() => parsePerpMarketConfigAccount(data.subarray(0, 263))).toThrow(/264 bytes/);
+
+    const meta = new Uint8Array(PERP_EXCHANGE_META_ACCOUNT_SIZE);
+    meta[0] = PERP_ACCOUNT_TYPE_EXCHANGE_META;
+    meta.set(key(40), 8);
+    meta.set(key(41), 40);
+    meta.set(encodePerpConfigBounds({ timelockNs: DAY, oracleBandBps: 150, minImBps: 400 }), 72);
+    expect(parsePerpExchangeMetaAccount(meta)).toMatchObject({ exchangeAdmin: address(41), configBounds: { timelockNs: DAY, oracleBandBps: 150, minImBps: 400 } });
+
+    const cfg = new Uint8Array(PERP_PLATFORM_CONFIG_ACCOUNT_SIZE);
+    const cv = new DataView(cfg.buffer);
+    cfg[0] = PERP_ACCOUNT_TYPE_PLATFORM_CONFIG;
+    cfg.set(key(50), 8);
+    cv.setBigUint64(72 + 24, DAY, true); /* live.timelock_ns */
+    cfg.set(encodePerpConfigBounds({ timelockNs: DAY, oracleBandBps: 100, minImBps: 0 }), 160);
+    cfg.set(encodePerpConfigBounds({ timelockNs: 0n, oracleBandBps: 300, minImBps: 0 }), 176);
+    cv.setBigUint64(192, 5_000n, true);
+    const platform = parsePerpPlatformConfigAccount(cfg);
+    expect(platform).toMatchObject({
+      admin: address(50), bounds: { timelockNs: DAY, oracleBandBps: 100, minImBps: 0 },
+      pendingBounds: { timelockNs: 0n, oracleBandBps: 300, minImBps: 0 }, boundsActivationNs: 5_000n,
+    });
+    expect(PerpProgramAccount.from_array(cfg)!.payload().asPlatformConfigV1()!.get_bounds_activation_ns()).toBe(5_000n);
+
+    /* Effective bounds: the venue's, stricter by the platform's (in effect) for a bound market. */
+    const venue = { timelockNs: 3_600_000_000_000n, oracleBandBps: 0, minImBps: 300 };
+    expect(perpEffectiveConfigBounds(venue, null, false, 0n)).toEqual(venue);
+    expect(() => perpEffectiveConfigBounds(venue, null, true, 0n)).toThrow(/platform config/);
+    expect(perpEffectiveConfigBounds(venue, platform, true, 4_999n)).toEqual({ timelockNs: DAY, oracleBandBps: 100, minImBps: 300 });
+    /* Once due, the pending (looser) platform set is in effect: 300 bps is wider than the venue's default 200. */
+    expect(perpEffectiveConfigBounds(venue, platform, true, 5_000n)).toEqual({ timelockNs: 3_600_000_000_000n, oracleBandBps: 0, minImBps: 300 });
+    expect(perpExchangeConfigSetProblem(venue, { ...venue, minImBps: 200 })).toMatch(/only tighten/);
+    expect(perpExchangeConfigSetProblem(venue, { ...venue, oracleBandBps: 250 })).toMatch(/only tighten/);
+    expect(perpExchangeConfigSetProblem(venue, { ...venue, oracleBandBps: 150, timelockNs: DAY })).toBeNull();
+    /* platform_bounds_set: tightening at once, a loosening waits the platform's fee timelock. */
+    const after = perpPlatformBoundsAfterSet({ ...platform, boundsActivationNs: 0n, pendingBounds: null }, { timelockNs: 2n * DAY, oracleBandBps: 300, minImBps: 0 }, 10n);
+    expect(after).toEqual({ bounds: { timelockNs: 2n * DAY, oracleBandBps: 100, minImBps: 0 }, pendingBounds: { timelockNs: 2n * DAY, oracleBandBps: 300, minImBps: 0 }, boundsActivationNs: 10n + DAY });
+  });
+
+  it('derives the config account address deterministically from sha256("perp_config" || market)', async () => {
+    const market = address(30);
+    const a = await derivePerpMarketConfigAddress({ marketAddress: market, perpProgramAddress: PERP_PROGRAM_ADDRESS });
+    const b = await derivePerpMarketConfigAddress({ marketAddress: market });
+    expect(a).toEqual(b);
+    const seed = createHash('sha256').update('perp_config').update(key(30)).digest();
+    expect(Buffer.from(a.seed).equals(seed)).toBe(true);
+    expect(a.address).toBe(deriveProgramAddress({ programAddress: PERP_PROGRAM_ADDRESS, seed: new Uint8Array(seed), ephemeral: false }).address);
+    expect((await derivePerpMarketConfigAddress({ marketAddress: address(31) })).address).not.toBe(a.address);
+  });
+});
+
+describe('perp market config: classes and checks', () => {
+  const lev = (im: number, mm: number, fee: number) => perpConfigBundle({ leverage: { initialMarginBps: im, maintenanceMarginBps: mm, liquidationFeeBps: fee } });
+  const insurance = (over: Partial<{ socializeCapBps: number; ifEpochBudgetBps: number; bankruptLiqRewardBps: number; ifLiqCapBps: number }>) =>
+    perpConfigBundle({ insurance: { ...RISK, ifLiqCapBps: CFG_MARKET.risk.ifLiqCapBps, ...over } });
+  const cases: Array<[string, PerpConfigBundle, boolean]> = [
+    ['IM up', lev(600, 250, 100), false],
+    ['IM down', lev(400, 250, 100), true],
+    ['MM up (ramps)', lev(500, 300, 100), false],
+    ['MM down', lev(500, 200, 100), true],
+    ['liquidation fee up', lev(500, 250, 120), true],
+    ['liquidation fee down', lev(500, 250, 80), true],
+    ['position cap down', perpConfigBundle({ maxPositionLots: 10n }), false],
+    ['position cap up', perpConfigBundle({ maxPositionLots: 2_000_000n }), true],
+    ['OI cap lower', perpConfigBundle({ maxOpenInterestLots: 500n }), false],
+    ['OI cap raise', perpConfigBundle({ maxOpenInterestLots: 1_500n }), true],
+    ['OI cap removed', perpConfigBundle({ maxOpenInterestLots: 0n }), true],
+    ['max mark age tighter', perpConfigBundle({ maxMarkAgeNs: 30_000_000_000n }), false],
+    ['max mark age looser', perpConfigBundle({ maxMarkAgeNs: 90_000_000_000n }), true],
+    ["max mark age 0 (the feed's own)", perpConfigBundle({ maxMarkAgeNs: 0n }), true],
+    ['price cap raise', perpConfigBundle({ priceCap: 300_000_000n }), true],
+    ['price cap same', perpConfigBundle({ priceCap: 200_000_000n }), false],
+    ['funding (any)', perpConfigBundle({ funding: MARKET.funding }), true],
+    ['funding interval (any)', perpConfigBundle({ fundingInterval: { roundNs: 0n, sampleNs: 0n } }), true],
+    ['oracle (any)', perpConfigBundle({ oracle: { feed: MARKET.oracleFeed, markNum: 1_000n, markDen: 1n, oracleExponent: -8 } }), true],
+    ['insurance unchanged', insurance({}), false],
+    ['socialize cap up', insurance({ socializeCapBps: 101 }), true],
+    ['socialize cap down', insurance({ socializeCapBps: 99 }), false],
+    ['bankrupt reward up', insurance({ bankruptLiqRewardBps: 60 }), true],
+    ['epoch budget lower', insurance({ ifEpochBudgetBps: 1_000 }), false],
+    ['epoch budget raise', insurance({ ifEpochBudgetBps: 3_000 }), true],
+    ['epoch budget removed', insurance({ ifEpochBudgetBps: 0 }), true],
+    ['per-liquidation cap lower', insurance({ ifLiqCapBps: 1_000 }), false],
+    ['per-liquidation cap removed', insurance({ ifLiqCapBps: 0 }), true],
+    ['cross haircut raise', perpConfigBundle({ crossUpnlHaircutBps: 2_500 }), false],
+    ['cross haircut same', perpConfigBundle({ crossUpnlHaircutBps: 2_000 }), false],
+    ['cross haircut lower', perpConfigBundle({ crossUpnlHaircutBps: 1_500 }), true],
+    ['seats unchanged', perpConfigBundle({ seats: { maxOrdersPerSeat: 256 } }), false],
+    ['seats: fewer orders per seat', perpConfigBundle({ seats: { maxOrdersPerSeat: 64 } }), false],
+    ['seats: more orders per seat', perpConfigBundle({ seats: { maxOrdersPerSeat: 512 } }), true],
+  ];
+  it.each(cases)('%s: timelocked %s', (_name, bundle, timelocked) => {
+    expect(perpConfigTimelocked(CFG_MARKET, bundle)).toBe(timelocked);
+    /* The per-field diff says the same: some row is timelocked exactly then. */
+    expect(perpConfigBundleDiff(CFG_MARKET, bundle).some((row) => row.class === 'timelocked')).toBe(timelocked);
+  });
+
+  it('sets a cap where there was none at once', () => {
+    const uncapped = { ...CFG_MARKET, maxOpenInterestLots: 0n, risk: { ...CFG_MARKET.risk, ifLiqCapBps: 0 } };
+    expect(perpConfigTimelocked(uncapped, perpConfigBundle({ maxOpenInterestLots: 10n }))).toBe(false);
+    expect(perpConfigTimelocked(uncapped, insurance({ ifLiqCapBps: 500 }))).toBe(false);
+  });
+
+  it('never slows a running MM ramp at once (config_mm_slower)', () => {
+    const H = 3_600_000_000_000n;
+    /* 200 -> 300 bps over [0, 2h]; at 30 minutes 225 bps is in effect. */
+    const ramping = { ...CFG_MARKET, maintenanceMarginBps: 300, mmRampFromBps: 200, mmRampStartNs: 0n, mmRampEndNs: 2n * H };
+    const now = H / 2n;
+    const mm = (target: number, rampNs: bigint) =>
+      perpConfigBundle({ leverage: { initialMarginBps: 500, maintenanceMarginBps: target, liquidationFeeBps: 100, mmRampNs: rampNs } });
+    expect(perpConfigTimelocked(ramping, mm(300, 30n * DAY), now)).toBe(false); /* the same target keeps the ramp */
+    expect(perpConfigTimelocked(ramping, mm(310, 30n * DAY), now)).toBe(true); /* behind the ramp at its end */
+    expect(perpConfigTimelocked(ramping, mm(310, H), now)).toBe(false); /* ends before it */
+    expect(perpConfigTimelocked(ramping, mm(310, 2n * H), now)).toBe(true); /* 225 + 85 * 1.5 / 2 < 300 at its end */
+    expect(perpConfigTimelocked(ramping, mm(400, 2n * H), now)).toBe(false); /* 225 + 175 * 0.75 = 356 >= 300 */
+    expect(perpConfigTimelocked(ramping, mm(310, 30n * DAY), 2n * H)).toBe(false); /* the ramp is over */
+    expect(perpConfigTimelocked(ramping, mm(310, H))).toBe(true); /* no time: any raise during a recorded ramp */
+    const note = perpConfigBundleDiff(ramping, mm(300, 30n * DAY), now).find((r) => r.field === 'maintenanceMarginBps')?.note;
+    expect(note).toBe('keeps the ramp in progress (225 bps in effect now)');
+  });
+
+  it("waits to move a mark age off the feed's own limit", () => {
+    expect(perpConfigTimelocked({ ...CFG_MARKET, maxMarkAgeNs: 0n }, perpConfigBundle({ maxMarkAgeNs: 20_000_000_000n }))).toBe(true);
+    expect(perpConfigTimelocked({ ...CFG_MARKET, maxMarkAgeNs: 0n }, perpConfigBundle({ maxMarkAgeNs: 0n }))).toBe(false);
+  });
+
+  it('diffs field by field with each class and the MM ramp', () => {
+    const bundle = perpConfigBundle({ leverage: { initialMarginBps: 400, maintenanceMarginBps: 300, liquidationFeeBps: 100 }, maxOpenInterestLots: 0n });
+    const rows = perpConfigBundleDiff(CFG_MARKET, bundle, 0n);
+    expect(rows.map((r) => [r.field, r.current, r.proposed, r.class, r.changed])).toEqual([
+      ['initialMarginBps', 500, 400, 'timelocked', true],
+      ['maintenanceMarginBps', 250, 300, 'immediate', true],
+      ['liquidationFeeBps', 100, 100, 'immediate', false],
+      ['mmRampNs', null, 0n, 'immediate', true],
+      ['maxOpenInterestLots', 1_000n, 0n, 'timelocked', true],
+    ]);
+    expect(rows[1]!.note).toBe('ramps in from 250 bps over 1d');
+  });
+
+  it('interpolates the MM linearly during a ramp (market_mm_bps)', () => {
+    const none = { maintenanceMarginBps: 400, mmRampFromBps: 0, mmRampStartNs: 0n, mmRampEndNs: 0n };
+    const ramp = { ...none, mmRampFromBps: 200, mmRampStartNs: 1_000n, mmRampEndNs: 2_000n };
+    expect(perpMarketMmBps(none, 5n)).toBe(400);
+    expect(perpMarketMmBps(ramp, 500n)).toBe(200);
+    expect(perpMarketMmBps(ramp, 1_000n)).toBe(200);
+    expect(perpMarketMmBps(ramp, 1_250n)).toBe(250);
+    expect(perpMarketMmBps(ramp, 1_999n)).toBe(399); /* floor: 200 + 200 * 999 / 1000 */
+    expect(perpMarketMmBps(ramp, 2_000n)).toBe(400);
+    expect(perpMarketMmBps(ramp, 9_000n)).toBe(400);
+    expect(perpMarketAt(none, 5n)).toBe(none);
+    expect(perpMarketAt(ramp, 1_250n)).toEqual({ ...ramp, maintenanceMarginBps: 250 });
+    expect(perpMarketAt(ramp, 2_000n)).toBe(ramp);
+  });
+
+  it('formats durations and counts funding rounds per year', () => {
+    expect([0n, 30n, 900n, 28_800n, 604_800n].map((s) => perpDurationText(s * 1_000_000_000n))).toEqual(['0s', '30s', '15m', '8h', '7d']);
+    expect(perpDurationText(1_500_000_000n)).toBe('1500000000ns');
+    expect(perpFundingRoundsPerYear({ fundingRoundNs: 0n, fundingSampleNs: 0n })).toBe(8_760n);
+    expect(perpFundingRoundsPerYear({ fundingRoundNs: 8n * PERP_FUNDING_ROUND_NS, fundingSampleNs: 0n })).toBe(1_095n);
+  });
+
+  it('checks an oracle switch once per refusal', () => {
+    expect(perpOracleBandMove(10_000n, 9_800n, 0)).toEqual({ moveBps: 200, within: true });
+    expect(perpOracleBandMove(10_000n, 10_201n, 0)).toEqual({ moveBps: 201, within: false });
+    expect(perpOracleBandMove(0n, 1n, 0)).toEqual({ moveBps: null, within: false });
+    const fresh = { current: 10_000n, next: 10_100n };
+    expect(perpOracleSwitchProblems(fresh, 0, false)).toEqual([]);
+    expect(perpOracleSwitchProblems({ ...fresh, next: 11_000n }, 0, false)).toEqual([expect.stringMatching(/ORACLE_DISCONTINUOUS/)]);
+    expect(perpOracleSwitchProblems({ ...fresh, currentFresh: false }, 0, false)).toEqual([expect.stringMatching(/current feed is stale/)]);
+    expect(perpOracleSwitchProblems({ ...fresh, next: 20_000n }, 0, true)).toEqual([expect.stringMatching(/CONFIG_EMERGENCY/)]);
+    expect(perpOracleSwitchProblems({ ...fresh, next: 20_000n, currentFresh: false }, 0, true)).toEqual([]);
+    expect(perpOracleSwitchProblems({ ...fresh, next: null, nextFresh: false, nextProblem: 'has exponent -6, not -8' }, 0, false)).toEqual([expect.stringMatching(/ORACLE_INVALID/)]);
+  });
+
+  it('stages a bundle as config_stage checks it', () => {
+    const problems = (bundle: PerpConfigBundle, bounds = NO_BOUNDS, market = CFG_MARKET) => perpConfigStage(market, bundle, bounds).problems;
+    expect(problems(lev(600, 300, 100))).toEqual([]);
+    expect(problems(perpConfigBundleZero())).toEqual(['the bundle names no family']);
+    expect(problems(lev(300, 300, 100)).join()).toMatch(/1 <= MM < IM/);
+    /* The liquidation fee stays below the MM. */
+    expect(problems(lev(600, 300, 300)).join()).toMatch(/liquidation fee below the MM/);
+    expect(problems(lev(600, 300, 299))).toEqual([]);
+    expect(problems(lev(600, 300, 100), { ...NO_BOUNDS, minImBps: 700 }).join()).toMatch(/below the minimum initial margin bound 700/);
+    expect(problems(perpConfigBundle({ leverage: { initialMarginBps: 600, maintenanceMarginBps: 300, liquidationFeeBps: 100, mmRampNs: 60_000_000_000n } })).join()).toMatch(/ramp/);
+    expect(problems(perpConfigBundle({ priceCap: 100_000_000n })).join()).toMatch(/only be raised/);
+    expect(problems(perpConfigBundle({ priceCap: 200_000_500n })).join()).toMatch(/multiple of the tick size/);
+    expect(problems(perpConfigBundle({ maxMarkAgeNs: 5_000_000_000n })).join()).toMatch(/at least 10s/);
+    expect(problems(perpConfigBundle({ fundingInterval: { roundNs: 9n * 3_600_000_000_000n, sampleNs: 0n } })).join()).toMatch(/at most 8 hours/);
+    expect(problems(perpConfigBundle({ fundingInterval: { roundNs: 0n, sampleNs: 7_000_000_000n } })).join()).toMatch(/at least 10s/);
+    expect(problems(perpConfigBundle({ maxPositionLots: 0n })).join()).toMatch(/positive/);
+    expect(problems(perpConfigBundle({ maxPositionLots: 1n << 62n })).join()).toMatch(/exceeds 2\^62/);
+    expect(problems(insurance({ ifLiqCapBps: 10_001 })).join()).toMatch(/at most 10000/);
+    expect(problems(perpConfigBundle({ crossUpnlHaircutBps: 10_001 })).join()).toMatch(/cross: the haircut must be at most 10000/);
+    /* The result as a whole: a narrower margin gap than the staged socialize cap. */
+    expect(problems(lev(500, 450, 100)).join()).toMatch(/insurance \(as staged\)/);
+    /* Funding clamp vs the gap (250 bps = 25000 ticks): 30000 / 8 an hour fits, 30000 an 8 hour round does not. */
+    const funded = { ...CFG_MARKET, funding: { ...ZERO_FUNDING, interestRate: 10, clampSmall: 10, clampBig: 30_000, premiumMultiplier: 100, impactNotional: 1n } };
+    expect(problems(perpConfigBundle({ fundingInterval: { roundNs: 0n, sampleNs: 0n } }), NO_BOUNDS, funded)).toEqual([]);
+    expect(problems(perpConfigBundle({ fundingInterval: { roundNs: 8n * PERP_FUNDING_ROUND_NS, sampleNs: 0n } }), NO_BOUNDS, funded).join()).toMatch(/funding \(as staged\)/);
+    /* A lowered position cap keeps the bound positions were admitted under. */
+    const staged = perpConfigStage(CFG_MARKET, perpConfigBundle({ maxPositionLots: 10n }), NO_BOUNDS);
+    expect([staged.market.maxPositionLots, staged.market.positionBoundLots]).toEqual([10n, 1_000_000n]);
+  });
+
+  it('previews a proposal: applies now, waits the timelock, or is refused', () => {
+    const now = 1_000n * DAY;
+    const bounds = { timelockNs: DAY, oracleBandBps: 0, minImBps: 0 };
+    const base = { market: CFG_MARKET, bounds, nowNs: now, signer: { marketAuthority: true, venueAdmin: false } };
+    expect(perpConfigProposePreview({ ...base, bundle: lev(600, 300, 100) })).toMatchObject({ outcome: 'now', timelocked: false, effectiveNs: null, problems: [] });
+    expect(perpConfigProposePreview({ ...base, bundle: lev(400, 250, 100) })).toMatchObject({ outcome: 'stored', timelocked: true, effectiveNs: now + DAY, problems: [] });
+    expect(perpConfigProposePreview({ ...base, bounds: NO_BOUNDS, bundle: lev(400, 250, 100) })).toMatchObject({ outcome: 'now', timelocked: true });
+    expect(perpConfigProposePreview({ ...base, bundle: lev(400, 250, 100), configStatus: PERP_CONFIG_STATUS_PENDING }).problems.join()).toMatch(/CONFIG_PENDING/);
+    expect(perpConfigProposePreview({ ...base, signer: { marketAuthority: false, venueAdmin: false }, bundle: lev(600, 300, 100) }).problems.join()).toMatch(/CONFIG_UNAUTHORIZED/);
+    /* An MM raise ramps in from the MM in effect (250): a fee of 260 (below the target 300) is refused. */
+    expect(perpConfigProposePreview({ ...base, bounds: NO_BOUNDS, bundle: lev(600, 300, 260) }).problems.join()).toMatch(/below the MM in effect \(250 bps\)/);
+    expect(perpConfigProposePreview({ ...base, bounds: NO_BOUNDS, bundle: lev(600, 300, 240) }).problems).toEqual([]);
+    /* A price cap raise of an oracle market: the mark under the new cap within the band. */
+    const cap = perpConfigBundle({ priceCap: 2n * CFG_MARKET.priceCap });
+    expect(perpConfigProposePreview({ ...base, bounds: NO_BOUNDS, bundle: cap, marks: { current: 10_000n, next: 10_500n } }).problems.join()).toMatch(/ORACLE_DISCONTINUOUS/);
+    expect(perpConfigProposePreview({ ...base, bounds: NO_BOUNDS, bundle: cap, marks: { current: 10_000n, next: 10_100n } }).problems).toEqual([]);
+    expect(perpConfigProposePreview({ ...base, bounds: NO_BOUNDS, bundle: cap, marks: { current: 10_000n, next: 10_000n, currentFresh: false } }).problems.join()).toMatch(/ORACLE_STALE/);
+    /* The oracle band, when both marks are known. */
+    const oracle = perpConfigBundle({ oracle: { feed: address(9), markNum: 1_000n, markDen: 1n, oracleExponent: -8 } });
+    expect(perpConfigProposePreview({ ...base, bounds: NO_BOUNDS, bundle: oracle, marks: { current: 10_000n, next: 10_200n } }).problems).toEqual([]);
+    expect(perpConfigProposePreview({ ...base, bounds: NO_BOUNDS, bundle: oracle, marks: { current: 10_000n, next: 10_201n } }).problems.join()).toMatch(/ORACLE_DISCONTINUOUS/);
+    /* Emergency: the venue admin, the oracle family only. */
+    const venue = { marketAuthority: false, venueAdmin: true };
+    expect(perpConfigProposePreview({ ...base, signer: venue, flags: PERP_CONFIG_PROPOSE_FLAG_EMERGENCY, bundle: oracle })).toMatchObject({ outcome: 'emergency', problems: [] });
+    expect(perpConfigProposePreview({ ...base, flags: PERP_CONFIG_PROPOSE_FLAG_EMERGENCY, bundle: oracle }).problems.join()).toMatch(/needs the venue admin/);
+    expect(perpConfigProposePreview({ ...base, signer: venue, flags: PERP_CONFIG_PROPOSE_FLAG_EMERGENCY, bundle: { ...oracle, present: PERP_CONFIG_ORACLE | PERP_CONFIG_OI_CAP } }).problems.join()).toMatch(/oracle family only/);
+    /* A funding change on a market with funding needs a round boundary. */
+    /* The round started at `now` and has 5 samples: 10 minutes in, no round is due. */
+    const funded = { ...CFG_MARKET, funding: { ...ZERO_FUNDING, premiumMultiplier: 100, impactNotional: 1n, lastRoundNs: now, sampleCount: 5 } };
+    const fundingBundle = perpConfigBundle({ funding: { interestRate: 0, clampSmall: 0, clampBig: 0, premiumMultiplier: 100, impactNotional: 1n } });
+    expect(perpConfigProposePreview({ ...base, nowNs: now + 600_000_000_000n, market: funded, bounds: NO_BOUNDS, bundle: fundingBundle }).problems.join()).toMatch(/FUNDING_NOT_AT_ROUND/);
+    expect(perpConfigProposePreview({ ...base, nowNs: now + PERP_FUNDING_ROUND_NS, market: funded, bounds: NO_BOUNDS, bundle: fundingBundle }).problems).toEqual([]);
+    expect(perpConfigProposePreview({ ...base, market: funded, bundle: fundingBundle }).notes.join()).toMatch(/round boundary/);
+    /* ema_book: no oracle or funding change before the graduation; a graduation bundle counts its timelock to the conversion. */
+    const ema = { ...CFG_MARKET, markSource: PERP_MARK_SOURCE_EMA_BOOK };
+    expect(perpConfigProposePreview({ ...base, market: ema, bundle: fundingBundle }).problems.join()).toMatch(/MARK_LOCKED/);
+    const grad = { ...base, market: ema, bundle: fundingBundle, flags: PERP_CONFIG_PROPOSE_FLAG_GRADUATION };
+    expect(perpConfigProposePreview({ ...grad, markState: { phase: PERP_MARK_PHASE_ANNOUNCED, conversionAtNs: now + 2n * DAY } })).toMatchObject({ outcome: 'graduation', effectiveNs: now + 2n * DAY, problems: [] });
+    expect(perpConfigProposePreview({ ...grad, markState: { phase: PERP_MARK_PHASE_ANNOUNCED, conversionAtNs: now + DAY / 2n } }).problems.join()).toMatch(/CONFIG_TIMELOCKED/);
+    expect(perpConfigProposePreview({ ...grad, bundle: oracle, markState: { phase: PERP_MARK_PHASE_ANNOUNCED, conversionAtNs: now + 2n * DAY } }).problems.join()).toMatch(/MARK_LOCKED/);
+    /* A mark account market's age stays within (0, 1h], a graduation bundle's too; an oracle market may take a day or 0. */
+    const age = (ns: bigint) => perpConfigBundle({ maxMarkAgeNs: ns });
+    expect(perpConfigStage(ema, age(3_600_000_000_000n), NO_BOUNDS).problems).toEqual([]);
+    expect(perpConfigStage(ema, age(3_600_000_000_001n), NO_BOUNDS).problems.join()).toMatch(/within 1h/);
+    expect(perpConfigStage(ema, age(0n), NO_BOUNDS).problems.join()).toMatch(/within 1h/);
+    expect(perpConfigProposePreview({ ...grad, bundle: age(2n * 3_600_000_000_000n), markState: { phase: PERP_MARK_PHASE_ANNOUNCED, conversionAtNs: now + 2n * DAY } }).problems.join()).toMatch(/within 1h/);
+    expect(perpConfigStage(CFG_MARKET, age(24n * 3_600_000_000_000n), NO_BOUNDS).problems).toEqual([]);
+    expect(perpConfigStage(CFG_MARKET, age(0n), NO_BOUNDS).problems).toEqual([]);
+    /* A funding change that closes the due round goes alone in its transaction. */
+    expect(perpConfigProposePreview({ ...base, nowNs: now + PERP_FUNDING_ROUND_NS, market: funded, bounds: NO_BOUNDS, bundle: fundingBundle }).notes.join()).toMatch(/FUNDING_UPDATE_NOT_ALONE/);
+  });
+
+  it('keeps a venue nomination from the market authority', () => {
+    const venue = 'venue-admin';
+    const ma = { marketAuthority: true, venueAdmin: false };
+    expect(perpAuthorityProposeProblem({ pendingAuthority: 'k', pendingAuthorityProposer: venue }, venue, ma)).toMatch(/CONFIG_UNAUTHORIZED/);
+    expect(perpAuthorityProposeProblem({ pendingAuthority: 'k', pendingAuthorityProposer: venue }, venue, { marketAuthority: false, venueAdmin: true })).toBeNull();
+    expect(perpAuthorityProposeProblem({ pendingAuthority: 'k', pendingAuthorityProposer: 'former-venue' }, venue, ma)).toBeNull();
+    expect(perpAuthorityProposeProblem({ pendingAuthority: null, pendingAuthorityProposer: null }, venue, ma)).toBeNull();
+    expect(perpAuthorityProposeProblem({ pendingAuthority: null, pendingAuthorityProposer: null }, venue, { marketAuthority: false, venueAdmin: false })).toMatch(/neither/);
+  });
+
+  it('lets a reduce-only period liquidate only into a covering liquidator', () => {
+    const seat = (longLots: bigint, shortLots: bigint, openBidLots = 0n, openAskLots = 0n) => ({ longLots, shortLots, openBidLots, openAskLots });
+    expect(perpLiquidationReducesLiquidator(seat(0n, 0n), seat(10n, 0n))).toBe(false);
+    expect(perpLiquidationReducesLiquidator(seat(0n, 10n), seat(10n, 0n))).toBe(true);
+    expect(perpLiquidationReducesLiquidator(seat(0n, 10n, 1n), seat(10n, 0n))).toBe(false);
+    expect(perpLiquidationReducesLiquidator(seat(0n, 12n, 1n, 5n), seat(10n, 0n))).toBe(true);
+    expect(perpLiquidationReducesLiquidator(seat(4n, 0n), seat(0n, 5n))).toBe(false);
+    expect(perpLiquidationReducesLiquidator(seat(5n, 0n), seat(0n, 5n))).toBe(true);
+    expect(perpLiquidationReducesLiquidator(seat(0n, 0n), seat(0n, 0n))).toBe(true);
+  });
+
+  it('checks funding intervals and scales the round rate', () => {
+    expect(perpFundingIntervalProblem(0n, 0n)).toBeNull();
+    expect(perpFundingIntervalProblem(8n * PERP_FUNDING_ROUND_NS, 60_000_000_000n)).toBeNull();
+    expect(perpFundingIntervalProblem(90_000_000_000n, 60_000_000_000n)).toMatch(/whole number/);
+    /* At least 8 samples a round: one 8 hour snapshot cannot set the premium. */
+    expect(perpFundingIntervalProblem(8n * PERP_FUNDING_ROUND_NS, 8n * PERP_FUNDING_ROUND_NS)).toMatch(/at least 8 samples/);
+    expect(perpFundingIntervalProblem(8n * PERP_FUNDING_ROUND_NS, 2n * PERP_FUNDING_ROUND_NS)).toMatch(/at least 8 samples/);
+    expect(perpFundingIntervalProblem(8n * PERP_FUNDING_ROUND_NS, PERP_FUNDING_ROUND_NS)).toBeNull();
+    expect(perpFundingIntervalProblem(0n, 450_000_000_000n)).toBeNull();
+    const params = { interestRate: 100, clampSmall: 500, clampBig: 40_000, premiumMultiplier: 100 };
+    /* An hour of one-minute samples: clampBig scaled from 8 hours, rounded toward zero. */
+    expect(perpFundingRoundRate(60n * 2_000n, params, PERP_FUNDING_ROUND_NS, 60_000_000_000n)).toBe(187n);
+    /* An 8 hour round of 480 one-minute samples: the 8 hour rate itself. */
+    expect(perpFundingRoundRate(0n, params, 8n * PERP_FUNDING_ROUND_NS, 60_000_000_000n)).toBe(100n);
+    expect(perpFundingRoundDue({ funding: { lastRoundNs: 3_600_000_000_000n }, fundingRoundNs: 8n * PERP_FUNDING_ROUND_NS, fundingSampleNs: 0n }, 7_200_000_000_000n)).toBe(false);
+  });
+});
+
+describe('perp market config: instructions and events', () => {
+  const ctx = context([[key(1), 1], [key(2), 2], [key(3), 3], [key(4), 4], [key(5), 5]]);
+  const bundle = perpConfigBundle({ maxOpenInterestLots: 42n, maxMarkAgeNs: 20_000_000_000n });
+
+  it('builds propose (with and without a proof), apply, cancel, the bounds setters and the authority transfer', async () => {
+    const withProof = await createPerpMarketConfigProposeInstruction({
+      marketRecordIndex: 1, signerAccountBytes: key(2), configAccountBytes: key(3), flags: PERP_CONFIG_PROPOSE_FLAG_GRADUATION, bundle, stateProof: Uint8Array.of(9, 8, 7),
+    })(ctx);
+    expect(withProof.length).toBe(184 + 3);
+    expect(withProof[0]).toBe(PERP_INSTRUCTION_MARKET_CONFIG_PROPOSE);
+    const p = PerpInstruction.from_array(withProof)!.payload().asMarketConfigPropose()!;
+    expect([p.get_market_record_idx(), p.get_flags(), p.get_signer_account_idx(), p.get_config_account_idx(), p.get_oracle_feed_account_idx(), p.get_proof_sz()]).toEqual([1, 2, 2, 3, PERP_NULL_ACCOUNT_INDEX, 3]);
+    expect(p.get_proof()).toEqual([9, 8, 7]);
+    expect(withProof.subarray(16, 184)).toEqual(encodePerpConfigBundle(bundle)); /* the C struct's bundle at byte 16 */
+    const bare = await createPerpMarketConfigProposeInstruction({ marketRecordIndex: 1, signerAccountBytes: key(2), oracleFeedAccountBytes: key(4), bundle })(ctx);
+    expect(bare.length).toBe(184);
+    expect(PerpInstruction.from_array(bare)!.payload().asMarketConfigPropose()!.get_oracle_feed_account_idx()).toBe(4);
+    expect(() => createPerpMarketConfigProposeInstruction({ marketRecordIndex: 1, signerAccountBytes: key(2), bundle, flags: 4 })).toThrow(/flags/);
+
+    const apply = await createPerpMarketConfigApplyInstruction({ marketRecordIndex: 1, configAccountBytes: key(3), oracleFeedAccountBytes: key(4) })(ctx);
+    expect(Array.from(apply)).toEqual([0x34, 1, 3, 0, 4, 0, 0, 0]);
+    const cancel = await createPerpMarketConfigCancelInstruction({ marketRecordIndex: 1, signerAccountBytes: key(2), configAccountBytes: key(3) })(ctx);
+    expect(Array.from(cancel)).toEqual([0x35, 1, 2, 0, 3, 0, 0, 0]);
+    const bounds = { timelockNs: DAY, oracleBandBps: 150, minImBps: 400 };
+    const venue = await createPerpExchangeConfigSetInstruction({ exchangeMetaAccountBytes: key(3), exchangeAdminAccountBytes: key(2), bounds })(ctx);
+    expect(venue.length).toBe(24);
+    expect(Array.from(venue.subarray(0, 8))).toEqual([0x36, 0, 3, 0, 2, 0, 0, 0]);
+    expect(venue.subarray(8)).toEqual(encodePerpConfigBounds(bounds));
+    const platform = await createPerpPlatformBoundsSetInstruction({ platformConfigAccountBytes: key(5), adminAccountBytes: key(2), bounds })(ctx);
+    expect(PerpInstruction.from_array(platform)!.payload().asPlatformBoundsSet()!.get_platform_config_account_idx()).toBe(5);
+    expect(() => createPerpExchangeConfigSetInstruction({ exchangeMetaAccountBytes: key(3), exchangeAdminAccountBytes: key(2), bounds: { ...bounds, minImBps: 10_001 } })).toThrow(/minImBps/);
+    const propose = await createPerpMarketAuthorityProposeInstruction({ marketRecordIndex: 1, signerAccountBytes: key(2), newAuthority: key(44) })(ctx);
+    expect(propose.length).toBe(40);
+    expect(Array.from(propose.subarray(0, 8))).toEqual([0x38, 1, 2, 0, 0, 0, 0, 0]);
+    expect(propose.subarray(8)).toEqual(key(44));
+    const accept = await createPerpMarketAuthorityAcceptInstruction({ marketRecordIndex: 1, newAuthorityAccountBytes: key(5) })(ctx);
+    expect(Array.from(accept)).toEqual([0x39, 1, 5, 0, 0, 0, 0, 0]);
+    /* graduation_crank: config_account_idx where reserved0 was (0 = none). */
+    const crank = await createPerpGraduationCrankInstruction({ marketRecordIndex: 1, targetFeedAccountBytes: key(4) })(ctx);
+    expect(Array.from(crank)).toEqual([0x2f, 1, 4, 0, 0, 0, 0, 0]);
+    const crankWithConfig = await createPerpGraduationCrankInstruction({ marketRecordIndex: 1, targetFeedAccountBytes: key(4), configAccountBytes: key(3) })(ctx);
+    expect(Array.from(crankWithConfig)).toEqual([0x2f, 1, 4, 0, 3, 0, 0, 0]);
+  });
+
+  it('lists the config account and the new feed, and the platform config of a bound market', () => {
+    const ref = {
+      deployment: { exchangeMeta: address(60), tokenProgram: address(61), platformConfig: address(62) },
+      market: { seatArena: address(63), orderArena: address(64), bidsCbook: address(65), asksCbook: address(66), quoteVault: address(67), oracleFeed: address(68), platformBound: true },
+    };
+    const oracle = perpConfigBundle({ oracle: { feed: address(69), markNum: 1n, markDen: 1n, oracleExponent: -8 } });
+    const tx = marketConfigProposeTx(ref, address(70), oracle, { config: address(71), proof: Uint8Array.of(1) });
+    expect(tx.readWrite).toContain(address(71));
+    expect(tx.readOnly).toEqual(expect.arrayContaining([address(60), address(68), address(69), address(62)]));
+    expect(tx.stateUnits).toBe(1);
+    expect(tx.instructions[0]).toMatchObject({ ix: 'market_record', oracleFeed: address(68), platformConfig: address(62) });
+    expect(tx.instructions[1]).toMatchObject({ ix: 'market_config_propose', signer: address(70), config: address(71), feed: address(69), proof: '01' });
+    expect(marketConfigProposeTx({ ...ref, market: { ...ref.market, platformBound: false } }, address(70), oracle, { config: address(71) }).readOnly).not.toContain(address(62));
+    /* The announce and its graduation bundle in one transaction, one record. */
+    const announce = graduationAnnounceTx(ref, address(70), { targetFeed: address(72), targetExponent: -8, conversionAtNs: 5n, targetMarkNum: 1n, targetMarkDen: 1n }, {
+      bundle: perpConfigBundle({ maxOpenInterestLots: 10n }), config: address(71), proof: Uint8Array.of(1),
+    });
+    expect(announce.instructions.map((ix) => ix.ix)).toEqual(['market_record', 'graduation_announce', 'market_config_propose']);
+    expect(announce.instructions[0]).toMatchObject({ marketAuthority: address(70), platformConfig: address(62) });
+    expect(announce.instructions[2]).toMatchObject({ flags: PERP_CONFIG_PROPOSE_FLAG_GRADUATION, config: address(71) });
+    expect([announce.readWrite.includes(address(71)), announce.stateUnits]).toEqual([true, 1]);
+    expect(() => graduationAnnounceTx(ref, address(70), { targetFeed: address(72), targetExponent: -8, conversionAtNs: 5n, targetMarkNum: 1n, targetMarkDen: 1n }, { bundle: perpConfigBundle({ maxOpenInterestLots: 10n }) })).toThrow(/config account/);
+    const crank = graduationCrankTx(ref, address(72), { config: address(71) });
+    expect(crank.instructions[1]).toMatchObject({ ix: 'graduation_crank', config: address(71) });
+    expect(crank.readWrite).toContain(address(71));
+    /* The switch meets the platform's oracle band for a bound market: its
+       record names the platform config with or without a bundle. */
+    const unbound = { ...ref, market: { ...ref.market, platformBound: false } };
+    expect(graduationCrankTx(ref, address(72)).instructions[0]).toMatchObject({ platformConfig: address(62) });
+    expect(graduationCrankTx(unbound, address(72)).instructions[0]).not.toHaveProperty('platformConfig');
+    /* With the header, it decides: no waiting bundle names no config account; a bound market names the platform config. */
+    const header = (configFlags: number, platformBound: boolean) => ({ configFlags, fees: { platformBound } }) as unknown as Pick<PerpMarket, 'configFlags' | 'fees'>;
+    const noBundle = graduationCrankTx(unbound, address(72), { config: address(71), header: header(0, true) });
+    expect([noBundle.readWrite.includes(address(71)), noBundle.readOnly.includes(address(62))]).toEqual([false, true]);
+    expect(graduationCrankTx(ref, address(72), { header: header(0, false) }).readOnly).not.toContain(address(62));
+    const fromHeader = graduationCrankTx(unbound, address(72), { config: address(71), header: header(PERP_MARKET_CONFIG_FLAG_GRAD_BUNDLE, true) });
+    expect([fromHeader.readWrite.includes(address(71)), fromHeader.readOnly.includes(address(62))]).toEqual([true, true]);
+  });
+
+  it('decodes the MARKET_CONFIG event (23) through parsePerpEvent', () => {
+    const data = new Uint8Array(8 + 120 + 168);
+    const v = new DataView(data.buffer);
+    v.setBigUint64(0, BigInt(PERP_EVENT_MARKET_CONFIG), true);
+    data[8] = PERP_EVENT_MARKET_CONFIG_PROPOSED;
+    data[9] = PERP_CONFIG_STATUS_PENDING;
+    data.set(key(80), 16);
+    data.set(key(81), 48);
+    v.setBigUint64(8 + 104, 123n, true);
+    v.setBigUint64(8 + 112, 4n, true);
+    data.set(encodePerpConfigBundle(bundle), 8 + 120);
+    const event = parsePerpEvent(data);
+    expect(event).toMatchObject({
+      variant: 'market_config', kind: 'proposed', status: 1, market: address(80), actor: address(81), effectiveNs: 123n, seq: 4n, bundle,
+    });
+    data[8] = 7;
+    expect(parsePerpEvent(data)).toMatchObject({ kind: 'authority_accepted' });
+    data[8] = 0;
+    expect(() => parsePerpEvent(data)).toThrow(/unknown perp market config event kind 0/);
+  });
+
+  it('decodes the SEAT_CLOSED event (24): the seat assigned layout', () => {
+    const data = new Uint8Array(8 + 4 + 32 + 32);
+    const v = new DataView(data.buffer);
+    v.setBigUint64(0, BigInt(PERP_EVENT_SEAT_CLOSED), true);
+    v.setUint32(8, 17, true);
+    data.set(key(82), 12);
+    data.set(key(83), 44);
+    expect(parsePerpEvent(data)).toMatchObject({ variant: 'seat_closed', seatIndex: 17, seatAuthority: address(82), market: address(83) });
   });
 });

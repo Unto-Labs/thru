@@ -33,6 +33,7 @@ import {
   type WalletTheme,
   type PrepareDepositPayload,
   type BankTransfer,
+  type CryptoDeposit,
   type SelectAccountPayload,
   type ThruNetwork,
   normalizeConnectionStateResult,
@@ -503,6 +504,19 @@ export class EmbeddedProvider {
     const response = await this.iframeManager.sendMessage({
       id: createRequestId(),
       type: POST_MESSAGE_REQUEST_TYPES.GET_BANK_TRANSFERS,
+      payload,
+      origin: window.location.origin,
+    });
+    return response.result;
+  }
+
+  async getCryptoDeposits(payload: {
+    walletAddress: string;
+    ids: string[];
+  }): Promise<CryptoDeposit[] | null> {
+    const response = await this.iframeManager.sendMessage({
+      id: createRequestId(),
+      type: POST_MESSAGE_REQUEST_TYPES.GET_CRYPTO_DEPOSITS,
       payload,
       origin: window.location.origin,
     });

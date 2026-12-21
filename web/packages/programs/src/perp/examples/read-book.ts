@@ -23,7 +23,7 @@ for (const { symbol } of perps.deployment.markets) {
     console.log(`  funding rate ${funding.funding.rate} ticks of 1e-6 per hour (positive: longs pay), next round ${new Date(Number(funding.nextRoundNs! / 1_000_000n)).toISOString()}`);
   }
   const { rates } = await perps.getFees(symbol);
-  console.log(`  fees (ppm): taker ${rates.takerFeePpm}, maker rebate ${rates.makerRebatePpm}, builder cap ${rates.builderFeeCapPpm}`);
+  console.log(`  fees (ppm): taker ${rates.takerFeePpm}, maker ${rates.makerFeePpm} (signed: < 0 a rebate), builder cap ${rates.builderFeeCapPpm}`);
   const book = await perps.getBook(symbol, depth);
   for (const level of [...book.asks].reverse()) console.log(`  ask ${formatPerpPrice(level.price, record).padStart(14)}  ${level.lots} lot(s), ${level.orderCount} order(s)`);
   console.log('  ' + '-'.repeat(40));

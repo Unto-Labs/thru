@@ -39,3 +39,6 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   utf-8-validate: true
+# Hash peer-dependency suffixes longer than 100 chars in lockfile keys. Same
+# resolutions, ~160 KB smaller pnpm-lock.yaml; GitHub rejects blobs over 1 MiB.
+peersSuffixMaxLength: 100

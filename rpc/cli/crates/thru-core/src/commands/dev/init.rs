@@ -125,10 +125,7 @@ pub async fn init_c_project(
         println!("\n{}", "Next steps:".cyan().bold());
         println!("  1. cd {}", project_name);
         println!("  2. make -j");
-        println!(
-            "  3. Deploy with: thru uploader upload <seed> build/thruvm/bin/{}_c.bin",
-            program_name
-        );
+        println!("  3. Deploy: see Deploying in README.md");
     }
 
     Ok(())

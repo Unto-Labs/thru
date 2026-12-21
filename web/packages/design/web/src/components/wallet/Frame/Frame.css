@@ -11,9 +11,15 @@
   box-shadow: var(--shadow-lg);
   border-radius: var(--radius-none);
   font-family: var(--font-sans);
+  --tds-frame-settle-duration: 0ms;
 }
 .tds-frame--full {
   width: 440px;
+}
+
+.tds-frame--settling {
+  --tds-frame-settle-duration: 200ms;
+  transition: transform var(--tds-frame-settle-duration) ease-out;
 }
 
 /* Content swaps inside a mounted frame (`animateResize`): the box eases to
@@ -23,10 +29,12 @@
 .tds-frame--resize {
   transition:
     height 280ms var(--ease-standard),
-    width 280ms var(--ease-standard);
+    width 280ms var(--ease-standard),
+    transform var(--tds-frame-settle-duration) ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tds-frame--resize {
+  .tds-frame--resize,
+  .tds-frame--settling {
     transition: none;
   }
 }
@@ -125,9 +133,13 @@
     color var(--duration-fast) var(--ease-standard),
     background-color var(--duration-fast) var(--ease-standard);
 }
-.tds-frame__close:hover {
+.tds-frame__close:hover:not(:disabled) {
   color: var(--color-text-primary);
   background: var(--color-surface-primary);
+}
+.tds-frame__close:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .tds-frame__close:focus-visible {
   outline: 2px solid var(--color-border-brand);

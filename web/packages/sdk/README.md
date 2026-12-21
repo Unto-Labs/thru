@@ -60,6 +60,8 @@ const { rawTransaction } = await thru.transactions.buildAndSign({
     privateKey: feePayerSecretKeyBytes,
   },
   program: programIdentifierBytes,
+  // The three units default to 0, and a program call with a budget of 0 fails.
+  header: { computeUnits: 100_000, stateUnits: 10, memoryUnits: 10 },
 });
 
 // Submit and track with one RPC so no live tracking update can be missed.
@@ -111,7 +113,7 @@ const thru = createThruClient({
 
 ### Rate limits
 
-When the Thru edge rate-limits a call, the SDK rejects it (or ends the stream) with a `ThruRateLimitError` instead of the raw `ConnectError`. This applies to the SDK-built transport and to a `transport` you supply. Requests without an API key share a low per-IP limit. Get a free key with higher limits at `err.getKeyUrl` and pass it as `apiKey`:
+When the Thru edge rate-limits a call, the SDK rejects it (or ends the stream) with a `ThruRateLimitError` instead of the raw `ConnectError`. This applies to the SDK-built transport and to a `transport` you supply. Requests without an API key share a low per-IP limit. For that limit, `err.message` ends with how to pass a key and where to get one (`err.getKeyUrl`, a `https://dev.thru.org/keys?ref=…` page):
 
 ```ts
 import { isThruRateLimitError } from "@thru/sdk";
@@ -123,13 +125,13 @@ try {
     // err.keyed: false for the shared limit on requests without an API key
     // err.retryAfterSeconds: from the retry-after header, when visible
     // err.cause: the original ConnectError (code RESOURCE_EXHAUSTED)
-    console.error(`${err.message}\nGet a free API key at ${err.getKeyUrl}`);
+    console.error(err.message);
   }
   throw err;
 }
 ```
 
-`toThruRateLimitError(err)` converts a `ConnectError` you caught elsewhere (for example, from your own `createClient`). It returns `undefined` for any other error.
+`toThruRateLimitError(err)` converts a `ConnectError` you caught elsewhere. It returns `undefined` for any other error. To get these errors from your own `createClient`, wrap its transport with `withThruRateLimitErrors(transport)`; `ChainClient` in `@thru/replay` does.
 
 ### Legacy transaction signing
 

@@ -186,7 +186,8 @@ import tokenAccounts from "./account-streams/token-accounts";
 
 const indexer = new Indexer({
   db,
-  clientFactory: () => new ChainClient({ baseUrl: process.env.CHAIN_RPC_URL! }),
+  clientFactory: () =>
+    new ChainClient({ baseUrl: process.env.CHAIN_RPC_URL!, apiKey: process.env.THRU_API_KEY }),
   eventStreams: [transfers],
   accountStreams: [tokenAccounts],
   defaultStartSlot: 0n,
@@ -202,6 +203,8 @@ indexer.start().then((result) => {
   console.log("Indexer finished:", result);
 });
 ```
+
+Set `THRU_API_KEY` before you run an indexer against a public Thru RPC endpoint. Requests without a key share a limit of 10 weighted requests per second per IP, and a backfill reaches it within seconds. Get a free key at https://dev.thru.org/keys. `ChainClient` sends the key as an `Authorization` header on every call, so use an `https://` URL for `CHAIN_RPC_URL`.
 
 ### 5. Create API Server
 
@@ -403,7 +406,7 @@ Enable `validateParse` to validate parse function output at runtime using Zod sc
 ```typescript
 const indexer = new Indexer({
   db,
-  clientFactory: () => new ChainClient({ baseUrl: RPC_URL }),
+  clientFactory: () => new ChainClient({ baseUrl: RPC_URL, apiKey: process.env.THRU_API_KEY }),
   eventStreams: [transfers],
   validateParse: process.env.NODE_ENV !== "production",  // Enable in dev
 });

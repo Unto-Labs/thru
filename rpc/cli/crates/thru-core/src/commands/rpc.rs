@@ -6,6 +6,7 @@ use std::time::Duration;
 use thru_base::tn_tools::Pubkey;
 use tonic_health::pb::health_check_response::ServingStatus;
 
+use crate::api_key_hints::is_rpc_scope_denial;
 use crate::config::Config;
 use crate::error::CliError;
 use crate::output;
@@ -305,8 +306,9 @@ pub async fn get_account_info(
             }
             Err(CliError::Reported)
         }
-        /* A rate limit goes to the shared handler, which adds the API key hint. */
-        Err(e) if e.is_rate_limited() => Err(e.into()),
+        /* A rate limit or an API key scope denial goes to the shared handler,
+        which adds the API key hint. */
+        Err(e) if e.is_rate_limited() || is_rpc_scope_denial(&e.to_string()) => Err(e.into()),
         Err(e) => {
             let error_msg = format!("Failed to get account info: {}", e);
             if json_format {
@@ -509,7 +511,7 @@ fn create_rpc_client(config: &Config) -> Result<Client, CliError> {
         .insecure(config.insecure)
         .http_endpoint(rpc_url)
         .timeout(timeout)
-        .auth_token(config.rpc_auth_token())
+        .auth_token(config.rpc_auth_token()?)
         .build()
         .map_err(|e| e.into())
 }

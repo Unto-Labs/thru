@@ -59,7 +59,11 @@ export function DocumentCapture({
   const rejected = rejection?.for === value ? rejection.error : undefined;
   const shownError =
     rejected ?? (checked && !checked.ok ? checked.error : undefined) ?? error;
-  const describedBy = shownError ? `${hintId} ${errorId}` : hintId;
+  const showHint = !accepted || !!shownError;
+  const describedBy =
+    [showHint ? hintId : undefined, shownError ? errorId : undefined]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   React.useEffect(() => {
     if (!value || !isImage) {
@@ -115,11 +119,11 @@ export function DocumentCapture({
               className="tds-doc-capture__pick"
               tabIndex={-1}
               disabled={disabled}
+              aria-label="Add a photo or a file"
               aria-describedby={describedBy}
               onClick={() => fileRef.current?.click()}
             >
               <DocumentIcon />
-              <span>Add a photo or a file</span>
             </button>
           ) : isImage ? (
             url && (
@@ -139,9 +143,11 @@ export function DocumentCapture({
             </div>
           )}
         </div>
-        <Field.Description id={hintId} className="tds-field__desc">
-          PDF, PNG or JPG, up to 25 MB
-        </Field.Description>
+        {showHint && (
+          <Field.Description id={hintId} className="tds-field__desc">
+            PDF, PNG or JPG, up to 25 MB
+          </Field.Description>
+        )}
         <div className="tds-doc-capture__actions">
           <Button
             id={id}

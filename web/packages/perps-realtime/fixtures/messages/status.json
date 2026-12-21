@@ -1,0 +1,14 @@
+[
+  {
+    "epoch": "3",
+    "batch": "1046",
+    "network": {
+      "chainId": 1,
+      "finalized": "13949396",
+      "locallyExecuted": "13949396",
+      "clusterExecuted": "13949396",
+      "chainTimeNs": "1790117179407421786",
+      "observedAtMs": 1790117180297
+    }
+  }
+]

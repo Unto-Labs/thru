@@ -23,14 +23,22 @@ export const PERP_MARK_FLAG_GUARD_REDUCE_ONLY = 1;
 export const PERP_MARK_FLAG_FALLBACK_SETTLE = 2;
 
 export const PERP_MARK_SEED_PREFIX = 'perp_mark';
-export const PERP_MARK_ACCOUNT_SIZE = 448;
+export const PERP_MARK_ACCOUNT_SIZE = 440;
 
 /** Program limits on the terms; a venue may only choose stricter ones. */
 export const PERP_MARK_LIMITS = {
   emaWindowMinNs: 300_000_000_000n,
   emaWindowMaxNs: 2_592_000_000_000_000n,
+  /** The move cap is bps of the mark per minute since the last update,
+      counting at least a minute (one cap per update) and at most an hour. */
   moveCapMaxBps: 500,
+  moveUnitNs: 60_000_000_000n,
+  moveDtMaxNs: 3_600_000_000_000n,
   basisCapMaxBps: 5000,
+  /** dated: the basis moves at most this many bps of the index per minute
+      (0 at mark_init takes the default). */
+  basisRateDefaultBps: 5,
+  basisRateMaxBps: 100,
   noticeMinNs: 600_000_000_000n,
   blendMinNs: 300_000_000_000n,
   blendMaxNs: 604_800_000_000_000n,
@@ -43,6 +51,12 @@ export const PERP_MARK_LIMITS = {
 
 const Q32 = 1n << 32n;
 const BPS = 10_000n;
+const U64_MAX = (1n << 64n) - 1n;
+
+/** Seats the settlement scan values per settle_seat. */
+export const PERP_MARK_SETTLE_SCAN_SEATS = 1024;
+/** settleCursor once the settlement scan is complete. */
+export const PERP_MARK_SCAN_DONE = 0xffff_ffff;
 
 /** The mark account (utils/mark.h mark_state_t), parsed. */
 export interface PerpMarkState {
@@ -51,6 +65,8 @@ export interface PerpMarkState {
   flags: number;
   moveCapBps: number;
   basisCapBps: number;
+  /** dated: the largest basis change per minute, bps of the index (0: the default). */
+  basisRateBps: number;
   market: string;
   creator: string;
   origin: Uint8Array;
@@ -91,6 +107,13 @@ export interface PerpMarkState {
   settlePrice: bigint;
   settledSeats: bigint;
   settleShortLots: bigint;
+  /** The settlement scan: 0 none, n the next seat, PERP_MARK_SCAN_DONE. */
+  settleCursor: number;
+  /** The winners' settlement profit the scan found. */
+  settleProfit: bigint;
+  /** During the scan the shortfalls found; then what the winners' haircut
+      covers (what insurance cannot). */
+  settleHaircut: bigint;
 }
 
 /** dt / ( dt + window ) in 2^-32 units, dt clamped to a year. */
@@ -105,10 +128,22 @@ export function perpMarkCapAtoms(price: bigint, capBps: number | bigint): bigint
   return cap > 0n ? cap : 1n;
 }
 
-/** old moved toward target by at most one cap (old 0: target). */
-export function perpMarkStep(old: bigint, target: bigint, capBps: number | bigint): bigint {
+/** The most the published mark may move from price in an update dtNs
+    after the previous one (mark_move_atoms): capBps of price per minute of
+    dtNs, dtNs counted as at least a minute (one cap) and at most an hour;
+    at least 1. */
+export function perpMarkMoveAtoms(price: bigint, capBps: number | bigint, dtNs: bigint): bigint {
+  const { moveUnitNs, moveDtMaxNs } = PERP_MARK_LIMITS;
+  const d = dtNs < moveUnitNs ? moveUnitNs : dtNs < moveDtMaxNs ? dtNs : moveDtMaxNs;
+  const cap = (price * BigInt(capBps) * d) / (BPS * moveUnitNs);
+  if (cap <= 0n) return 1n;
+  return cap > U64_MAX ? U64_MAX : cap;
+}
+
+/** old moved toward target by at most cap atoms (the published mark:
+    perpMarkMoveAtoms; a TWAP sample: perpMarkCapAtoms; old 0: target). */
+export function perpMarkStep(old: bigint, target: bigint, cap: bigint): bigint {
   if (old === 0n) return target;
-  const cap = perpMarkCapAtoms(old, capBps);
   if (target > old) return target - old > cap ? old + cap : target;
   return old - target > cap ? old - cap : target;
 }
@@ -141,12 +176,39 @@ export function perpMarkEmaUpdate(
   return [next >> 32n, next & (Q32 - 1n)];
 }
 
+/** The dated basis rate in bps of the index per minute (0: the default). */
+export function perpMarkBasisRate(ms: Pick<PerpMarkState, 'basisRateBps'>): number {
+  return ms.basisRateBps || PERP_MARK_LIMITS.basisRateDefaultBps;
+}
+
+/** The most the basis may move in one update, in 2^-32 atoms
+    (mark_basis_step_q32): index * rateBps / 10000 per minute of dt, dt
+    capped at the EMA window and counted in whole milliseconds. */
+export function perpMarkBasisStepQ32(index: bigint, rateBps: number | bigint, dt: bigint, window: bigint): bigint {
+  const d = (dt < window ? dt : window) / 1_000_000n;
+  const perMin = ((index * BigInt(rateBps)) << 32n) / BPS;
+  return (perMin * d) / 60_000n;
+}
+
 /** One basis update (mark_basis_update): returns the new [basis, frac],
-    frac the fraction above the floor. */
-export function perpMarkBasisUpdate(basis: bigint, frac: bigint, sample: bigint, dt: bigint, window: bigint, cap: bigint): [bigint, bigint] {
+    frac the fraction above the floor.  stepQ32 (perpMarkBasisStepQ32)
+    caps the step; without it the step is not capped. */
+export function perpMarkBasisUpdate(
+  basis: bigint,
+  frac: bigint,
+  sample: bigint,
+  dt: bigint,
+  window: bigint,
+  cap: bigint,
+  stepQ32?: bigint,
+): [bigint, bigint] {
   const cur = basis * Q32 + frac;
   const diff = sample * Q32 - cur;
-  const delta = divTrunc(diff * perpMarkAlphaQ32(dt, window), Q32);
+  let delta = divTrunc(diff * perpMarkAlphaQ32(dt, window), Q32);
+  if (stepQ32 !== undefined) {
+    if (delta > stepQ32) delta = stepQ32;
+    if (delta < -stepQ32) delta = -stepQ32;
+  }
   let next = cur + delta;
   if (next > cap * Q32) next = cap * Q32;
   if (next < -cap * Q32) next = -cap * Q32;
@@ -187,7 +249,7 @@ function twapAccrue(ms: PerpMarkState, until: bigint): PerpMarkState {
 
 function twapSample(ms: PerpMarkState, px: bigint, now: bigint): PerpMarkState {
   const a = twapAccrue(ms, now);
-  return { ...a, twapLastPx: perpMarkStep(a.twapLastPx, px, a.moveCapBps), twapLastNs: now };
+  return { ...a, twapLastPx: perpMarkStep(a.twapLastPx, px, perpMarkCapAtoms(a.twapLastPx, a.moveCapBps)), twapLastNs: now };
 }
 
 /** Settlement applies to the market (dated; ema_book with the fallback
@@ -206,6 +268,14 @@ export function perpMarkSettlementApplies(ms: Pick<PerpMarkState, 'settleAtNs' |
 export function perpMarkExpired(ms: PerpMarkState, nowNs: bigint): boolean {
   if (ms.phase === PERP_MARK_PHASE_SETTLING || ms.phase === PERP_MARK_PHASE_SETTLED) return true;
   return perpMarkSettlementApplies(ms) && nowNs >= ms.settleAtNs;
+}
+
+/** Why resolve_bad_debt is refused (MARK_PHASE) on a market with this
+    mark account now, or null: from expiry until every position is closed
+    the settlement's own waterfall covers the shortfall, so the generic
+    resolver waits (it would pay the same shortfall from fees again). */
+export function perpMarkResolveBadDebtProblem(ms: PerpMarkState, nowNs: bigint): string | null {
+  return perpMarkSettlementPending(ms, nowNs) ? 'the market is settling at expiry: resolve_bad_debt waits until every seat is settled' : null;
 }
 
 /** The settlement time has passed (or the price is fixed) and not every
@@ -244,9 +314,13 @@ export interface PerpMarkCrankInput {
   /** The book's impact bid and ask at impactNotional (0: the side cannot fill it). */
   impactBid: bigint;
   impactAsk: bigint;
-  /** dated: the index mark; ema_book while blending: the target oracle mark. */
+  /** dated: the index mark; ema_book while blending: the target oracle mark.
+      Never used to fix a settlement price. */
   oracleMark?: bigint;
   priceCap: bigint;
+  /** The market's max_mark_age_ns: the settlement price needs a sample this
+      fresh at settleAtNs (perpMarkSettlementFix). */
+  maxMarkAgeNs: bigint;
   /** open interest at the call (fixes settle_short_lots when it fixes the price). */
   openInterestLots?: bigint;
 }
@@ -256,8 +330,12 @@ export interface PerpMarkCrankInput {
     refuses (settling, a missing oracle mark). */
 export function perpMarkCrank(ms: PerpMarkState, input: PerpMarkCrankInput): PerpMarkState {
   if (ms.phase === PERP_MARK_PHASE_SETTLING || ms.phase === PERP_MARK_PHASE_SETTLED) throw new Error('mark account is settling');
-  const fixed = perpMarkSettlementFix(ms, input.nowNs, input.openInterestLots ?? 0n);
-  if (fixed) return fixed;
+  if (perpMarkSettlementDue(ms, input.nowNs)) {
+    /* The price comes from the account alone, never a reading the caller
+       sends (perpMarkSettlementLatePx), the same as settle_seat. */
+    const late = perpMarkSettlementLatePx(ms, input.maxMarkAgeNs);
+    return perpMarkSettlementFix(ms, input.nowNs, input.openInterestLots ?? 0n, input.maxMarkAgeNs, late)!;
+  }
   if (input.nowNs <= ms.lastUpdateNs) return ms;
   /* No book sample in a reduce-only window (its depth is not executable). */
   const mid = input.impactBid > 0n && input.impactAsk > 0n && !perpMarkReduceOnly(ms, input.nowNs) ? (input.impactBid + input.impactAsk) / 2n : 0n;
@@ -280,7 +358,15 @@ export function perpMarkCrank(ms: PerpMarkState, input: PerpMarkCrankInput): Per
     if (input.oracleMark === undefined) throw new Error('a dated crank needs the index mark');
     const index = input.oracleMark;
     if (mid > 0n) {
-      const [basis, frac] = perpMarkBasisUpdate(s.basis, s.basisFrac, mid - index, dt, s.emaWindowNs, perpMarkCapAtoms(index, s.basisCapBps));
+      const [basis, frac] = perpMarkBasisUpdate(
+        s.basis,
+        s.basisFrac,
+        mid - index,
+        dt,
+        s.emaWindowNs,
+        perpMarkCapAtoms(index, s.basisCapBps),
+        perpMarkBasisStepQ32(index, perpMarkBasisRate(s), dt, s.emaWindowNs),
+      );
       s = { ...s, basis, basisFrac: frac, lastSampleNs: input.nowNs };
     }
     /* The cap follows the current index on every crank (mark_basis_clamp). */
@@ -294,17 +380,69 @@ export function perpMarkCrank(ms: PerpMarkState, input: PerpMarkCrankInput): Per
   } else {
     throw new Error('the market has no mark account');
   }
-  return { ...s, mark: perpMarkStep(s.mark, target, s.moveCapBps), lastUpdateNs: input.nowNs };
+  return { ...s, mark: perpMarkStep(s.mark, target, perpMarkMoveAtoms(s.mark, s.moveCapBps, input.nowNs - ms.lastUpdateNs)), lastUpdateNs: input.nowNs };
+}
+
+/** The settlement price can be fixed now (mark_settlement_due). */
+export function perpMarkSettlementDue(ms: PerpMarkState, nowNs: bigint): boolean {
+  return ms.phase !== PERP_MARK_PHASE_SETTLING && ms.phase !== PERP_MARK_PHASE_SETTLED && perpMarkSettlementApplies(ms) && nowNs >= ms.settleAtNs;
+}
+
+/** The last TWAP sample is within maxAgeNs of settleAtNs
+    (mark_settlement_fresh). */
+export function perpMarkSettlementFresh(ms: Pick<PerpMarkState, 'twapLastNs' | 'settleAtNs'>, maxAgeNs: bigint): boolean {
+  if (ms.twapLastNs === 0n) return false;
+  return ms.twapLastNs >= ms.settleAtNs || ms.settleAtNs - ms.twapLastNs <= maxAgeNs;
+}
+
+/** The latePx every entry point (mark_crank and settle_seat) passes to
+    perpMarkSettlementFix (mark_settlement_late_px): 0 while the last sample
+    is fresh and for a dated market, an ema_book market's EMA otherwise. */
+export function perpMarkSettlementLatePx(ms: Pick<PerpMarkState, 'twapLastNs' | 'settleAtNs' | 'markSource' | 'ema'>, maxAgeNs: bigint): bigint {
+  return !perpMarkSettlementFresh(ms, maxAgeNs) && ms.markSource !== PERP_MARK_SOURCE_DATED ? ms.ema : 0n;
 }
 
 /** The account after the settlement price is fixed, or null when it is not
-    due (mark_settlement_fix). */
-export function perpMarkSettlementFix(ms: PerpMarkState, nowNs: bigint, openInterestLots: bigint): PerpMarkState | null {
-  if (ms.phase === PERP_MARK_PHASE_SETTLING || ms.phase === PERP_MARK_PHASE_SETTLED) return null;
-  if (!perpMarkSettlementApplies(ms) || nowNs < ms.settleAtNs) return null;
-  const a = { ...twapAccrue(ms, ms.settleAtNs), twapLastNs: ms.settleAtNs };
+    due (mark_settlement_fix).  With a last sample older than maxAgeNs at
+    settleAtNs, it counts only while fresh and latePx
+    (perpMarkSettlementLatePx: an ema_book market's EMA; 0 for a dated
+    market) stands for the rest of the window.
+    Without latePx (0) it throws until settleAtNs + maxAgeNs, as the program
+    refuses (ORACLE_STALE); after that the price is the TWAP of the fresh
+    part of the window alone (the held sample when it is empty). */
+export function perpMarkSettlementFix(
+  ms: PerpMarkState,
+  nowNs: bigint,
+  openInterestLots: bigint,
+  maxAgeNs: bigint,
+  latePx = 0n,
+): PerpMarkState | null {
+  if (!perpMarkSettlementDue(ms, nowNs)) return null;
+  let s = ms;
+  let trimmed = false;
+  if (!perpMarkSettlementFresh(s, maxAgeNs)) {
+    if (latePx === 0n && nowNs - s.settleAtNs <= maxAgeNs) throw new Error('the settlement needs a reading within the max mark age');
+    if (s.twapLastNs !== 0n) {
+      const freshUntil = s.twapLastNs + maxAgeNs;
+      s = { ...twapAccrue(s, freshUntil), twapLastNs: freshUntil };
+    }
+    if (latePx !== 0n) s = { ...s, twapLastPx: latePx };
+    else trimmed = true; /* the stale tail does not count */
+  }
+  const a = { ...(trimmed ? s : twapAccrue(s, s.settleAtNs)), twapLastNs: s.settleAtNs };
   const price = perpMarkTwapRunning(a, a.mark);
   return { ...a, settlePrice: price > 0n ? price : 1n, settleShortLots: openInterestLots, phase: PERP_MARK_PHASE_SETTLING };
+}
+
+/** What a winner closing with profit pays towards the shortfall the
+    winners cover (mark_settle_haircut): profit * min( haircut, total ) /
+    total rounded up, at most profit (haircut = settleHaircut, total =
+    settleProfit). */
+export function perpMarkSettleHaircut(profit: bigint, haircut: bigint, total: bigint): bigint {
+  if (profit <= 0n || haircut <= 0n || total <= 0n) return 0n;
+  const cover = haircut < total ? haircut : total;
+  const h = (profit * cover + total - 1n) / total;
+  return h < profit ? h : profit;
 }
 
 /** The published mark a reader gets now, or why it gets none. */
@@ -394,7 +532,7 @@ export function perpMarkTermsProblem(
     PerpMarkState,
     | 'markSource' | 'flags' | 'moveCapBps' | 'basisCapBps' | 'emaWindowNs' | 'impactNotional' | 'bandMin' | 'bandMax' | 'ema'
     | 'minNoticeNs' | 'blendWindowNs' | 'stableNs' | 'stableRangeBps' | 'guardNs' | 'settleAtNs' | 'settleWindowNs' | 'reduceOnlyNs'
-  > & { maxMarkAgeNs: bigint; initialMarginBps: number; priceCap: bigint; nowNs: bigint },
+  > & { maxMarkAgeNs: bigint; initialMarginBps: number; priceCap: bigint; nowNs: bigint; basisRateBps?: number },
 ): string | null {
   const L = PERP_MARK_LIMITS;
   if (t.flags & ~3) return 'unknown flags';
@@ -425,5 +563,6 @@ export function perpMarkTermsProblem(
   if (t.settleAtNs === 0n) return 'a dated market needs an expiry';
   if (t.flags !== 0) return 'dated markets take no flags';
   if (t.basisCapBps < 1 || t.basisCapBps > L.basisCapMaxBps) return `basis cap must be 1..${L.basisCapMaxBps} bps`;
+  if ((t.basisRateBps ?? 0) > L.basisRateMaxBps) return `basis rate must be 1..${L.basisRateMaxBps} bps a minute (0: the default)`;
   return null;
 }

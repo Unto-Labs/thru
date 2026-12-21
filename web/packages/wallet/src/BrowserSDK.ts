@@ -318,6 +318,10 @@ export class BrowserSDK implements WalletSDK {
       if (!this.initialized) await this.initialize();
       return this.provider.getBankTransfers(params);
     },
+    getCryptoDeposits: async (params) => {
+      if (!this.initialized) await this.initialize();
+      return this.provider.getCryptoDeposits(params);
+    },
   });
 
   private readonly iframeUrl: string;

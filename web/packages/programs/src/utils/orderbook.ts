@@ -170,7 +170,8 @@ export function bytesFromView(value: unknown): Uint8Array {
 }
 
 export function pubkeyViewToAddress(value: unknown): string {
-  return encodeAddress(bytesFromView(value));
+  const bytes = value instanceof Uint8Array ? value : (value as { buffer?: Uint8Array }).buffer;
+  return encodeAddress(bytes instanceof Uint8Array && bytes.length === 32 ? bytes : bytesFromView(value));
 }
 
 export function cbookLevelFromView(

@@ -69,3 +69,13 @@ it("draws Move funds with a US bank transfer row, and Send when the host offers 
   await act(async () => rowNamed("Send")?.click());
   expect(onSend).toHaveBeenCalledTimes(1);
 });
+
+it("draws a pending footer only when it has a note or a Close", async () => {
+  await act(async () => root.render(<WalletSheet.DepositPending method="bank" title="Checking your details" note={null} />));
+  expect(container.querySelector(".tds-dep__pending-foot")).toBeNull();
+  expect(container.querySelector("button")).toBeNull();
+
+  const onClose = vi.fn();
+  await act(async () => root.render(<WalletSheet.DepositPending method="crypto" onClose={onClose} />));
+  expect(container.querySelector(".tds-dep__pending-foot")?.textContent).toBe("Safe to close. We’ll notify you when it lands.Close");
+});

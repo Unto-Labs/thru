@@ -3,6 +3,7 @@ import { cn } from "../../../utils";
 import { Button } from "../../Button/Button";
 import "../island.css";
 import "./Frame.css";
+import { useFrameDrag } from "./useFrameDrag";
 
 const Check = (p: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 16 16" fill="none" aria-hidden {...p}>
@@ -153,8 +154,11 @@ export interface FrameProps {
   mode?: "dialog" | "full";
   /** Site identity shown in the top bar; omit to leave it out. */
   site?: FrameSite;
-  /** Close handler — the X button. */
+  /** Close handler — the X button, and on phones a downward drag. */
   onClose?: () => void;
+  /** Let a downward drag on the phone layout call `onClose` (default true).
+   *  Turn it off where closing does more than cancel. */
+  dragToClose?: boolean;
   /** Back handler: a back button on the left of the top bar, in place of
    *  the site identity. */
   onBack?: () => void;
@@ -185,6 +189,7 @@ export const Frame = React.forwardRef<HTMLDivElement, FrameProps>(
       mode = "dialog",
       site,
       onClose,
+      dragToClose = true,
       onBack,
       backLabel = "Back",
       holdBack = false,
@@ -208,6 +213,7 @@ export const Frame = React.forwardRef<HTMLDivElement, FrameProps>(
       [ref],
     );
     useAnimatedResize(frameRef, contentRef, animateResize);
+    useFrameDrag(frameRef, dragToClose ? onClose : undefined);
     return (
       <div
         ref={setFrameRef}
@@ -267,7 +273,13 @@ export const Frame = React.forwardRef<HTMLDivElement, FrameProps>(
               <ChevronLeft width={16} height={16} />
             </Button>
           ) : null}
-          <button type="button" className="tds-frame__close" aria-label="Close" onClick={onClose}>
+          <button
+            type="button"
+            className="tds-frame__close"
+            aria-label="Close"
+            onClick={onClose}
+            disabled={!onClose}
+          >
             <X width={14} height={14} />
           </button>
         </div>

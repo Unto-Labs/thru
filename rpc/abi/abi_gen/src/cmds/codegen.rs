@@ -335,13 +335,14 @@ fn generate_code(
                 ts_ir_cache.insert(ty.name.clone(), Some(type_ir));
             }
 
-            /* Generate code for each package in its own directory */
+            /* Generate every package first, so an error (such as an import
+            cycle between type files) writes nothing; then write each package
+            in its own directory. */
+            let mut generated = Vec::with_capacity(types_by_package.len());
             for (package, package_types) in &types_by_package {
                 /* e.g. "thru.common.primitives" -> "thru/common/primitives" */
                 let package_dir = paths[package].join("/");
                 let full_output_dir = output_dir.join(&package_dir);
-
-                std::fs::create_dir_all(&full_output_dir)?;
 
                 if verbose {
                     println!(
@@ -386,22 +387,35 @@ fn generate_code(
                     generator.emit_code(&package_types_with_ir, Some(&resolved_types))
                 }));
                 std::panic::set_hook(previous_hook);
-                let generated_code = emitted.map_err(|panic| {
-                    let message = panic
-                        .downcast_ref::<String>()
-                        .cloned()
-                        .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
-                        .unwrap_or_else(|| "unsupported layout".to_string());
-                    anyhow::anyhow!(
-                        "TypeScript codegen failed for package '{}': {}",
-                        package,
-                        message
-                    )
-                })?;
+                let generated_code = emitted
+                    .map_err(|panic| {
+                        panic
+                            .downcast_ref::<String>()
+                            .cloned()
+                            .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
+                            .unwrap_or_else(|| "unsupported layout".to_string())
+                    })
+                    .and_then(|result| result)
+                    .map_err(|message| {
+                        anyhow::anyhow!(
+                            "TypeScript codegen failed for package '{}': {}",
+                            package,
+                            message
+                        )
+                    })?;
+                generated.push((full_output_dir, generated_code));
+            }
 
-                /* Write the generated TypeScript code to types.ts */
-                let types_file = full_output_dir.join("types.ts");
-                std::fs::write(&types_file, generated_code)?;
+            for (full_output_dir, generated_code) in generated {
+                std::fs::create_dir_all(&full_output_dir)?;
+                /* Generated files of types this run no longer emits are
+                removed first. */
+                let emitted: Vec<&str> = generated_code.iter().map(|f| f.name.as_str()).collect();
+                /* Writes go to the resolved directory that was checked. */
+                let package_dir = remove_stale_ts_files(&output_dir, &full_output_dir, &emitted)?;
+                for file in generated_code {
+                    write_generated_file(&package_dir, &file.name, &file.contents)?;
+                }
             }
 
             if verbose {
@@ -563,6 +577,207 @@ pub fn is_valid_package_name(package: &str) -> bool {
                 .chars()
                 .all(|c| c == '_' || c == '-' || c.is_ascii_alphanumeric())
     })
+}
+
+/* Removes the generated files an earlier run left in `package_dir` that
+this run does not emit (a type renamed or removed): regular `<name>.ts`
+files whose name the emitter could produce and that start with the
+generator's header. The `emitted` ones are kept, so rewriting them keeps their
+permissions. The directory must resolve inside `output_root`, so a symlinked
+package directory cannot send the cleanup (or the writes after it)
+elsewhere. Returns the resolved package directory, which the caller writes
+to. */
+fn remove_stale_ts_files(
+    output_root: &std::path::Path,
+    package_dir: &std::path::Path,
+    emitted: &[&str],
+) -> anyhow::Result<std::path::PathBuf> {
+    use std::io::Read;
+
+    let root = output_root.canonicalize()?;
+    let dir = package_dir.canonicalize()?;
+    if !dir.starts_with(&root) {
+        anyhow::bail!(
+            "TypeScript package directory {} resolves to {}, outside the output directory {}",
+            package_dir.display(),
+            dir.display(),
+            root.display()
+        );
+    }
+    let header = crate::codegen::ts::TS_GENERATED_MARKER.as_bytes();
+    for entry in std::fs::read_dir(&dir)? {
+        let entry = entry?;
+        /* `file_type` does not follow symlinks: a link is never removed. */
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        /* Only names the emitter produces: types.runtime.ts and
+        <identifier>.ts (types.ts and one file per type). */
+        let part = name.strip_suffix(".ts").is_some_and(|stem| {
+            stem == "types.runtime"
+                || (!stem.is_empty()
+                    && stem
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))
+        });
+        if !part || emitted.contains(&name) {
+            continue;
+        }
+        let mut start = vec![0u8; header.len()];
+        let generated = std::fs::File::open(entry.path())
+            .and_then(|mut f| f.read_exact(&mut start))
+            .is_ok()
+            && start == header;
+        if generated {
+            std::fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(dir)
+}
+
+/* Writes `contents` to `dir/name` through a new temporary file renamed over
+the destination, so a symlink at the destination is replaced, never
+followed. The file keeps the permissions of the regular file it replaces,
+or else of the package's `types.ts`, so regeneration never widens them. */
+fn write_generated_file(dir: &std::path::Path, name: &str, contents: &str) -> anyhow::Result<()> {
+    use std::io::Write;
+
+    let regular = |path: std::path::PathBuf| {
+        std::fs::symlink_metadata(path)
+            .ok()
+            .filter(|m| m.file_type().is_file())
+    };
+    let inherited = regular(dir.join(name))
+        .or_else(|| regular(dir.join("types.ts")))
+        .map(|m| m.permissions());
+
+    let tmp = dir.join(format!(".{}.{}.tmp", name, std::process::id()));
+    let _ = std::fs::remove_file(&tmp);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    /* Create the temporary no more readable than the mode it inherits, so
+    its contents are never exposed more widely, even before it is final. */
+    #[cfg(unix)]
+    if let Some(perm) = &inherited {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(perm.mode() & 0o777);
+    }
+    let written = options.open(&tmp).and_then(|mut f| {
+        f.write_all(contents.as_bytes())?;
+        /* Through the open handle, not the path, which could be replaced. */
+        if let Some(perm) = inherited {
+            f.set_permissions(perm)?;
+        }
+        drop(f);
+        std::fs::rename(&tmp, dir.join(name))
+    });
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    Ok(written?)
+}
+
+#[cfg(test)]
+mod stale_ts_files_tests {
+    use super::{remove_stale_ts_files, write_generated_file};
+    use crate::codegen::ts::TS_GENERATED_MARKER;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "abi-gen-stale-parts-{}-{}",
+            name,
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn removes_only_generated_parts_inside_the_output() {
+        let root = scratch("inside");
+        let pkg = root.join("thru/program/x");
+        fs::create_dir_all(&pkg).unwrap();
+        let generated = format!("{}\nexport {{}};\n", TS_GENERATED_MARKER);
+        fs::write(pkg.join("Removed.ts"), &generated).unwrap();
+        fs::write(pkg.join("types.runtime.ts"), &generated).unwrap();
+        fs::write(pkg.join("Handwritten.ts"), "// written by hand\n").unwrap();
+        fs::write(pkg.join("types.ts"), &generated).unwrap();
+        fs::write(pkg.join("Kept.ts"), &generated).unwrap();
+        fs::write(pkg.join("notes.d.ts"), &generated).unwrap();
+        fs::write(pkg.join("Removed.js"), &generated).unwrap();
+
+        remove_stale_ts_files(&root, &pkg, &["types.ts", "Kept.ts"]).unwrap();
+
+        assert!(pkg.join("Kept.ts").exists(), "rewritten this run: kept");
+        assert!(pkg.join("types.ts").exists(), "rewritten this run: kept");
+        assert!(!pkg.join("Removed.ts").exists(), "a type no longer emitted");
+        assert!(!pkg.join("types.runtime.ts").exists());
+        assert!(pkg.join("Handwritten.ts").exists(), "not generated: kept");
+        assert!(
+            pkg.join("notes.d.ts").exists(),
+            "not a name the emitter produces"
+        );
+        assert!(pkg.join("Removed.js").exists(), "not a .ts file");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_a_package_directory_that_leaves_the_output() {
+        let base = scratch("escape");
+        let root = base.join("out");
+        let elsewhere = base.join("elsewhere");
+        fs::create_dir_all(root.join("thru")).unwrap();
+        fs::create_dir_all(&elsewhere).unwrap();
+        let victim = elsewhere.join("Victim.ts");
+        fs::write(&victim, format!("{}\n", TS_GENERATED_MARKER)).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, root.join("thru/program")).unwrap();
+
+        let err = remove_stale_ts_files(&root, &root.join("thru/program"), &[]).unwrap_err();
+        assert!(err.to_string().contains("outside the output directory"));
+        assert!(victim.exists(), "nothing outside the output is removed");
+
+        /* A symlinked part file inside the output is not followed either. */
+        let pkg = root.join("pkg");
+        fs::create_dir_all(&pkg).unwrap();
+        std::os::unix::fs::symlink(&victim, pkg.join("Linked.ts")).unwrap();
+        remove_stale_ts_files(&root, &pkg, &[]).unwrap();
+        assert!(victim.exists());
+
+        /* Writing over that link replaces the link, not its target. */
+        write_generated_file(&pkg, "Linked.ts", "new\n").unwrap();
+        let written = pkg.join("Linked.ts");
+        assert!(
+            fs::symlink_metadata(&written)
+                .unwrap()
+                .file_type()
+                .is_file()
+        );
+        assert_eq!(fs::read_to_string(&written).unwrap(), "new\n");
+        assert_eq!(
+            fs::read_to_string(&victim).unwrap(),
+            format!("{}\n", TS_GENERATED_MARKER)
+        );
+        assert_eq!(fs::read_dir(&pkg).unwrap().count(), 1, "no temporary left");
+
+        /* Regeneration keeps a restrictive mode, and new parts inherit
+        the mode of the package's types.ts. */
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &PathBuf| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let types = pkg.join("types.ts");
+        fs::write(&types, "old\n").unwrap();
+        fs::set_permissions(&types, fs::Permissions::from_mode(0o600)).unwrap();
+        write_generated_file(&pkg, "types.ts", "new\n").unwrap();
+        assert_eq!(mode(&types), 0o600);
+        write_generated_file(&pkg, "Foo.ts", "new\n").unwrap();
+        assert_eq!(mode(&pkg.join("Foo.ts")), 0o600);
+        fs::remove_dir_all(&base).unwrap();
+    }
 }
 
 #[cfg(test)]

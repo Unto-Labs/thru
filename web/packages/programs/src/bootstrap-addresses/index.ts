@@ -6,7 +6,7 @@ import { hashBytes } from '../utils/helpers.js';
 import {
   CANONICAL_PROGRAMS, CORE_CONFIG_SEED, FEATURE_GATE_GLOBAL_SEED, type CanonicalProgramName,
 } from './canonical.js';
-export { CANONICAL_PROGRAMS, CORE_CONFIG_SEED, CORE_MANAGER_HEX, FEATURE_GATE_GLOBAL_SEED, PUBLIC_PROGRAM_AUTHORITY_ADDRESSES, type CanonicalProgramName } from './canonical.js';
+export { CANONICAL_PROGRAMS, CORE_CONFIG_SEED, CORE_MANAGER_HEX, FEATURE_GATE_GLOBAL_SEED, type CanonicalProgramName } from './canonical.js';
 function withDeprecatedPasskeyManagerAlias<T extends { wallet: string }>(values: T) {
   return Object.freeze(Object.defineProperty(values, 'passkey_manager', {
     value: values.wallet,

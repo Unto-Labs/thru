@@ -2,7 +2,8 @@
 
 The CLOB program runs every instruction packed into its buffer. A wallet
 preview that decodes only the first one would hide the rest, so
-`reflect_instruction` must reject bytes the decoded root does not cover. */
+`reflect_instruction` decodes every packed instruction and rejects bytes that
+do not decode as a whole one. */
 
 use abi_gen::abi::file::{ImportResolver, RootTypes};
 use abi_gen::abi::resolved::TypeResolver;
@@ -79,13 +80,36 @@ fn single_clob_instruction_still_reflects() {
 }
 
 #[test]
-fn smuggled_clob_withdraw_is_rejected() {
+fn appended_clob_withdraw_is_shown() {
     let reflector = load_clob_reflector();
     let deposit = token_transfer(CLOB_TOKEN_DEPOSIT, 1, 4, 5);
     let withdraw = token_transfer(CLOB_TOKEN_WITHDRAW, u64::MAX, 5, 9);
 
     let mut payload = deposit.clone();
     payload.extend_from_slice(&withdraw);
+
+    let reflected = reflector
+        .reflect_instruction(&payload)
+        .expect("packed instructions reflect");
+    let Value::Array { elements } = &reflected.value else {
+        panic!(
+            "expected one value per instruction, got {:?}",
+            reflected.value
+        );
+    };
+    let variants: Vec<String> = elements.iter().map(variant_name).collect();
+    assert_eq!(variants, ["token_deposit", "token_withdraw"]);
+    assert_eq!(reflected.type_info.name, "ClobInstruction[]");
+}
+
+#[test]
+fn partial_clob_instruction_after_a_whole_one_is_rejected() {
+    let reflector = load_clob_reflector();
+    let deposit = token_transfer(CLOB_TOKEN_DEPOSIT, 1, 4, 5);
+    let withdraw = token_transfer(CLOB_TOKEN_WITHDRAW, u64::MAX, 5, 9);
+
+    let mut payload = deposit.clone();
+    payload.extend_from_slice(&withdraw[..withdraw.len() - 1]);
 
     match reflector.reflect_instruction(&payload).unwrap_err() {
         ReflectError::TrailingBytes {

@@ -193,7 +193,6 @@ export function CashOut({ balance, banks, bankId, onBankChange, onAddBank, onCon
             <ChevronRight width={14} height={14} className="tds-dep__method-chev" />
           </button>
         </Choices>
-        <p className="tds-cashout__note">US bank accounts only.</p>
       </div>
       <Button
         variant="primary"
@@ -318,7 +317,6 @@ export function CashOutBank({
           </ToggleGroup.Group>
           {errors.account_type && <p className="tds-cashout__error">{errors.account_type}</p>}
         </div>
-        <p className="tds-cashout__note">Only the format is checked. Wrong numbers bounce back.</p>
         {notice && (
           <div className="tds-dep__note" role="status">
             {notice}
@@ -430,8 +428,8 @@ export interface WalletSheetCashOutReviewProps {
   amount: string;
   bank?: WalletSheetCashOutBank;
   rows: { label: string; value: string }[];
-  /** What confirming does, e.g. "Funds leave your wallet now." */
-  note: string;
+  /** Optional review note, e.g. "Test mode. Your balance does not change." */
+  note?: string;
   submitting?: boolean;
   error?: string;
   onConfirm: () => void;
@@ -460,7 +458,7 @@ export function CashOutReview({ amount, bank, rows, note, submitting, error, onC
           </div>
         ))}
       </dl>
-      <p className="tds-cashout__note">{note}</p>
+      {note && <p className="tds-cashout__note">{note}</p>}
       {error && (
         <p className="tds-cashout__error" role="alert">
           {error}
@@ -485,8 +483,6 @@ export interface WalletSheetCashOutStatusProps {
   /** Formatted, e.g. "$25.00". */
   amount?: string;
   bank?: WalletSheetCashOutBank;
-  /** When the money reaches the bank, e.g. "Today". Shown until it has. */
-  arrives?: string;
   onDone: () => void;
   /** Where "Contact support" goes on a failed payout. No button without it. */
   supportHref?: string;
@@ -511,7 +507,7 @@ const step = (label: string, status: StepStatus, detail?: string) => ({
 });
 
 /** Where a payout stands, from leaving the wallet to reaching the bank. */
-export function CashOutStatus({ status, amount, bank, arrives, onDone, supportHref }: WalletSheetCashOutStatusProps) {
+export function CashOutStatus({ status, amount, bank, onDone, supportHref }: WalletSheetCashOutStatusProps) {
   const sending = status === "sending";
   const sent = status === "sent";
   // Brale settles in days, so a submitted payout gets the check, not a spinner that reads as a hang.
@@ -536,7 +532,6 @@ export function CashOutStatus({ status, amount, bank, arrives, onDone, supportHr
           <span role="status" className="tds-cashout__status">
             {HEADLINES[status]}
             {failed && <span className="tds-cashout__status-note">Contact support to get your funds back.</span>}
-            {status === "processing" && <span className="tds-cashout__status-note">Pending. You can close this.</span>}
           </span>
         }
         content={
@@ -554,7 +549,7 @@ export function CashOutStatus({ status, amount, bank, arrives, onDone, supportHr
           items={[
             step("Sent from wallet", sending ? "active" : "done"),
             step("Processing", sending ? "pending" : sent ? "done" : "active"),
-            step("In your bank", sent ? "done" : "pending", sent ? undefined : arrives),
+            step("In your bank", sent ? "done" : "pending"),
           ]}
         />
       )}

@@ -2,16 +2,14 @@ import { Pubkey } from '@thru/sdk';
 import { describe, expect, it } from 'vitest';
 import {
   PERP_ACCOUNT_TYPE_MARKET,
-  PERP_ACCOUNT_TYPE_MARKET_V2,
   PERP_ACCOUNT_TYPE_PLATFORM_CONFIG,
+  PERP_MARKET_ACCOUNT_SIZE,
   PERP_EVENT_FEE,
   PERP_EVENT_PLATFORM,
-  PERP_FEE_EVENT_LEGACY_SIZE,
   PERP_FEE_EVENT_SIZE,
   PERP_FEE_INCREASE_DELAY_NS,
-  PERP_INSTRUCTION_MARKET_CONVERT_V1,
   PERP_INSTRUCTION_MARKET_RECORD,
-  PERP_INSTRUCTION_MARKET_SET_FEES_V2,
+  PERP_INSTRUCTION_MARKET_SET_FEES,
   PERP_INSTRUCTION_PLATFORM_ADMIN_ACCEPT,
   PERP_INSTRUCTION_PLATFORM_ADMIN_PROPOSE,
   PERP_INSTRUCTION_PLATFORM_CONFIG_ACTIVATE,
@@ -26,9 +24,8 @@ import {
   PerpEvent,
   PerpInstruction,
   PerpProgramAccount,
-  createPerpMarketConvertV1Instruction,
   createPerpMarketRecordInstruction,
-  createPerpMarketSetFeesV2Instruction,
+  createPerpMarketSetFeesInstruction,
   createPerpPlatformAdminAcceptInstruction,
   createPerpPlatformAdminProposeInstruction,
   createPerpPlatformConfigActivateInstruction,
@@ -46,7 +43,7 @@ import {
   perpFeePerLot,
   perpFeesAfterSet,
   perpFeesRebateClamped,
-  perpFeeParamsV2Problem,
+  perpFeeParamsProblem,
   perpPlatformConfigAfterSet,
   perpPlatformFeesFor,
   perpPlatformMarketFeesProblem,
@@ -59,7 +56,7 @@ import {
   type PerpPlatformParams,
 } from './index';
 import { address, fixtureMarket, key, seatArenaBytes } from './sdk/test-fixtures';
-import { encodePerpTransaction, marketSetFeesV2Tx, ordersTx, platformFeeClaimTx, platformMarketBindTx, type MarketRef } from './sdk/tx';
+import { encodePerpTransaction, marketSetFeesTx, ordersTx, platformFeeClaimTx, platformMarketBindTx, type MarketRef } from './sdk/tx';
 
 /* Platform fees, signed maker fees and market fee bounds.  Every layout
    below is written byte by byte at the offsets of the C structs (utils/platform.h,
@@ -116,6 +113,11 @@ function platformConfigBytes(): Uint8Array {
   view.setBigUint64(136, 9_000_000_000_000n, true); /* activation_ns */
   view.setBigUint64(144, 12_345n, true); /* claimed_total */
   view.setBigUint64(152, 1_000n, true); /* created_ns */
+  view.setBigUint64(160, 3_600_000_000_000n, true); /* bounds.timelock_ns */
+  view.setUint16(168, 100, true); /* bounds.oracle_band_bps */
+  view.setUint16(170, 400, true); /* bounds.min_im_bps */
+  view.setUint16(176 + 8, 300, true); /* pending_bounds.oracle_band_bps */
+  view.setBigUint64(192, 7_000n, true); /* bounds_activation_ns */
   return data;
 }
 
@@ -140,11 +142,11 @@ function decodeInstruction(bytes: Uint8Array) {
 }
 
 describe('platform ABI: accounts', () => {
-  it('decodes a platform_config_v1 account through the ABI reader and the SDK parser', () => {
+  it('decodes the platform config through the ABI reader and the SDK parser', () => {
     const data = platformConfigBytes();
     const root = PerpProgramAccount.from_array(data);
     expect(root).not.toBeNull();
-    expect(root!.get_account_type()).toBe(7);
+    expect(root!.get_account_type()).toBe(PERP_ACCOUNT_TYPE_PLATFORM_CONFIG);
     expect(root!.payloadVariant()?.name).toBe('platform_config_v1');
     const view = root!.payload().asPlatformConfigV1();
     expect(view).not.toBeNull();
@@ -158,7 +160,9 @@ describe('platform ABI: accounts', () => {
     expect(view!.get_activation_ns()).toBe(9_000_000_000_000n);
     expect(view!.get_claimed_total()).toBe(12_345n);
     expect(view!.get_created_ns()).toBe(1_000n);
-    expect(view!.get_reserved2()).toEqual(new Array(40).fill(0));
+    expect(view!.get_bounds().get_timelock_ns()).toBe(3_600_000_000_000n);
+    expect(view!.get_pending_bounds().get_oracle_band_bps()).toBe(300);
+    expect(view!.get_bounds_activation_ns()).toBe(7_000n);
 
     expect(parsePerpPlatformConfigAccount(data)).toEqual({
       admin: ADMIN,
@@ -168,39 +172,52 @@ describe('platform ABI: accounts', () => {
       activationNs: 9_000_000_000_000n,
       claimedTotal: 12_345n,
       createdNs: 1_000n,
+      bounds: { timelockNs: 3_600_000_000_000n, oracleBandBps: 100, minImBps: 400 },
+      pendingBounds: { timelockNs: 0n, oracleBandBps: 300, minImBps: 0 },
+      boundsActivationNs: 7_000n,
     });
     /* Nothing pending, no proposal. */
     const idle = platformConfigBytes();
     idle.fill(0, 40, 72);
     new DataView(idle.buffer).setBigUint64(136, 0n, true);
-    expect(parsePerpPlatformConfigAccount(idle)).toMatchObject({ pendingAdmin: null, pending: null, activationNs: 0n });
+    new DataView(idle.buffer).setBigUint64(192, 0n, true);
+    expect(parsePerpPlatformConfigAccount(idle)).toMatchObject({ pendingAdmin: null, pending: null, activationNs: 0n, pendingBounds: null, boundsActivationNs: 0n });
     expect(() => parsePerpPlatformConfigAccount(data.subarray(0, 199))).toThrow(/200 bytes/);
     const wrongType = data.slice();
     wrongType[0] = PERP_ACCOUNT_TYPE_MARKET;
     expect(() => parsePerpPlatformConfigAccount(wrongType)).toThrow(/not a perp platform config account/);
   });
 
-  it('decodes a market_v2 header: signed maker fee at 300, fee flags at 318, pending maker fee at 484, platform fee balance at 504', () => {
+  it('decodes the market header: signed maker fee at 300, fee flags at 318, pending maker fee at 484, platform fee balance at 504, config fields from 512', () => {
     const market = fixtureMarket(10);
     const data = seatArenaBytes(market, [{ authority: address(20), quantityQuote: 5n }]);
     const view = new DataView(data.buffer);
-    data[0] = PERP_ACCOUNT_TYPE_MARKET_V2;
     view.setUint32(296, 300, true); /* taker_fee_ppm */
     view.setInt32(300, -150, true); /* maker_fee_ppm */
     view.setUint32(304, 40, true); /* builder_fee_cap_ppm */
     view.setUint16(316, 7, true); /* bankrupt_liq_reward_bps */
     data[318] = 3; /* fee_flags: BOUND | PENDING_MAKER */
-    data[319] = 0; /* reserved3 */
+    data[319] = 0; /* mark_source: oracle */
     view.setUint32(480, 77, true); /* epoch_id */
     view.setInt16(484, -60, true); /* pending_maker_fee_ppm */
-    view.setUint16(486, 0, true); /* reserved5 */
+    view.setUint16(486, 2_500, true); /* if_liq_cap_bps */
     view.setUint32(488, 0, true); /* pending_taker_fee_ppm */
     view.setBigUint64(496, 5_000n, true); /* pending_activation_ns */
     view.setBigUint64(504, 987_654_321n, true); /* platform_fee_balance */
+    view.setUint32(512, 200, true); /* mm_ramp_from_bps */
+    data[516] = 1; /* config_flags: GRAD_BUNDLE */
+    view.setBigUint64(520, 10n, true); /* mm_ramp_start_ns */
+    view.setBigUint64(528, 20n, true); /* mm_ramp_end_ns */
+    view.setBigUint64(536, 4_000n, true); /* max_open_interest_lots */
+    view.setBigUint64(544, 2_000_000n, true); /* position_bound_lots */
+    view.setBigUint64(552, 28_800_000_000_000n, true); /* funding_round_ns */
+    view.setBigUint64(560, 30_000_000_000n, true); /* funding_sample_ns */
+    view.setBigUint64(568, 99n, true); /* oracle_cooldown_until_ns */
+    data.set(Pubkey.from(address(21)).toBytes(), 576); /* pending_authority */
 
     const root = PerpProgramAccount.from_array(data);
-    expect(root!.payloadVariant()?.name).toBe('market_v2');
-    const arena = root!.payload().asMarketV2();
+    expect(root!.payloadVariant()?.name).toBe('market_v1');
+    const arena = root!.payload().asMarketV1();
     expect(arena).not.toBeNull();
     const header = arena!.get_market();
     expect(header.get_taker_fee_ppm()).toBe(300);
@@ -208,20 +225,19 @@ describe('platform ABI: accounts', () => {
     expect(header.get_builder_fee_cap_ppm()).toBe(40);
     expect(header.get_bankrupt_liq_reward_bps()).toBe(7);
     expect(header.get_fee_flags()).toBe(3);
-    expect(header.get_reserved3()).toBe(0);
     expect(header.get_epoch_id()).toBe(77);
     expect(header.get_pending_maker_fee_ppm()).toBe(-60);
-    expect(header.get_reserved5()).toBe(0);
+    expect(header.get_if_liq_cap_bps()).toBe(2_500);
     expect(header.get_pending_activation_ns()).toBe(5_000n);
     expect(header.get_platform_fee_balance()).toBe(987_654_321n);
     expect(header.get_initial_margin_bps()).toBe(500);
+    expect(header.get_max_open_interest_lots()).toBe(4_000n);
     expect(arena!.get_header().get_next_entry_idx()).toBe(2);
     expect(arena!.get_entries_length()).toBe(1);
 
     const parsed = parsePerpSeatArenaAccount(data);
     expect(parsed.market.fees).toEqual({
       takerFeePpm: 300,
-      makerRebatePpm: 150,
       makerFeePpm: -150,
       builderFeeCapPpm: 40,
       feeInsuranceSharePpm: 0,
@@ -233,22 +249,19 @@ describe('platform ABI: accounts', () => {
       pendingMakerFeePpm: -60,
       platformBound: true,
       platformFeeBalance: 987_654_321n,
-      accountType: PERP_ACCOUNT_TYPE_MARKET_V2,
     });
+    expect(parsed.market).toMatchObject({
+      markSource: 0, mmRampFromBps: 200, mmRampStartNs: 10n, mmRampEndNs: 20n, configFlags: 1, maxOpenInterestLots: 4_000n, positionBoundLots: 2_000_000n,
+      fundingRoundNs: 28_800_000_000_000n, fundingSampleNs: 30_000_000_000n, oracleCooldownUntilNs: 99n, pendingAuthority: address(21),
+    });
+    expect(parsed.market.risk.ifLiqCapBps).toBe(2_500);
     expect(parsed.seats.map((seat) => seat.quantityQuote)).toEqual([5n]);
-    expect(parsePerpMarketAccount(data.subarray(0, 512)).fees).toEqual(parsed.market.fees);
+    expect(parsePerpMarketAccount(data.subarray(0, PERP_MARKET_ACCOUNT_SIZE))).toEqual(parsed.market);
     /* The pending maker fee is in effect once due. */
-    expect(perpEffectiveFeeRates(parsed.market, 4_999n)).toMatchObject({ makerFeePpm: -150, makerRebatePpm: 150 });
-    expect(perpEffectiveFeeRates(parsed.market, 5_000n)).toMatchObject({ makerFeePpm: -60, makerRebatePpm: 60 });
-
-    /* A positive maker fee has no rebate. */
+    expect(perpEffectiveFeeRates(parsed.market, 4_999n)).toMatchObject({ makerFeePpm: -150 });
+    expect(perpEffectiveFeeRates(parsed.market, 5_000n)).toMatchObject({ makerFeePpm: -60 });
     view.setInt32(300, 120, true);
-    expect(parsePerpMarketAccount(data).fees).toMatchObject({ makerFeePpm: 120, makerRebatePpm: 0 });
-
-    /* A v1 market reads as v2: maker fee = -rebate, nothing bound, no platform balance. */
-    const v1 = seatArenaBytes(market, []);
-    new DataView(v1.buffer).setUint32(300, 80, true);
-    expect(parsePerpMarketAccount(v1).fees).toMatchObject({ makerRebatePpm: 80, makerFeePpm: -80, platformBound: false, pendingMaker: false, platformFeeBalance: 0n, accountType: PERP_ACCOUNT_TYPE_MARKET });
+    expect(parsePerpMarketAccount(data).fees).toMatchObject({ makerFeePpm: 120 });
   });
 });
 
@@ -367,7 +380,7 @@ describe('platform ABI: instructions', () => {
     ).toEqual(accept);
   });
 
-  it('platform_fee_claim (16 bytes), platform_market_bind and market_convert_v1 (8 bytes)', async () => {
+  it('platform_fee_claim (16 bytes) and platform_market_bind (8 bytes)', async () => {
     const claim = new Uint8Array(16);
     claim[0] = PERP_INSTRUCTION_PLATFORM_FEE_CLAIM;
     claim[1] = 3;
@@ -392,28 +405,19 @@ describe('platform ABI: instructions', () => {
     expect(await encode(createPerpPlatformMarketBindInstruction({ marketRecordIndex: 1, adminAccountBytes: Pubkey.from(ADMIN).toBytes(), adminSeatIndex: 7 }))).toEqual(bindSeat);
     await expect(encode(createPerpPlatformMarketBindInstruction({ marketRecordIndex: 1, adminAccountBytes: Pubkey.from(ADMIN).toBytes(), adminSeatIndex: -1 }))).rejects.toThrow(/adminSeatIndex/);
 
-    const convert = new Uint8Array(8);
-    convert[0] = PERP_INSTRUCTION_MARKET_CONVERT_V1;
-    convert[1] = 1;
-    new DataView(convert.buffer).setUint16(2, 0xffff, true);
-    const v = decodeInstruction(convert).payload().asMarketConvertV1()!;
-    expect([v.get_market_record_idx(), v.get_admin_account_idx(), v.get_reserved0()]).toEqual([1, 0xffff, 0]);
-    expect(await encode(createPerpMarketConvertV1Instruction({ marketRecordIndex: 1 }))).toEqual(convert);
-    new DataView(convert.buffer).setUint16(2, at(ADMIN), true);
-    expect(await encode(createPerpMarketConvertV1Instruction({ marketRecordIndex: 1, adminAccountBytes: Pubkey.from(ADMIN).toBytes() }))).toEqual(convert);
   });
 
-  it('market_set_fees_v2: 24 bytes, a signed maker fee at 8', async () => {
+  it('market_set_fees: 24 bytes, a signed maker fee at 8', async () => {
     const bytes = new Uint8Array(24);
     const view = new DataView(bytes.buffer);
-    bytes[0] = PERP_INSTRUCTION_MARKET_SET_FEES_V2;
+    bytes[0] = PERP_INSTRUCTION_MARKET_SET_FEES;
     bytes[1] = 1;
     view.setUint32(4, 300, true);
     view.setInt32(8, -100, true);
     view.setUint32(12, 50, true);
     view.setUint32(16, 250_000, true);
     view.setUint32(20, 500_000, true);
-    const ix = decodeInstruction(bytes).payload().asMarketSetFeesV2()!;
+    const ix = decodeInstruction(bytes).payload().asMarketSetFees()!;
     expect(ix.get_market_record_idx()).toBe(1);
     expect(ix.get_reserved0()).toBe(0);
     expect(ix.get_taker_fee_ppm()).toBe(300);
@@ -422,10 +426,10 @@ describe('platform ABI: instructions', () => {
     expect(ix.get_fee_insurance_share_ppm()).toBe(250_000);
     expect(ix.get_liq_insurance_share_ppm()).toBe(500_000);
     const args = { marketRecordIndex: 1, takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 50, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 500_000 };
-    expect(await encode(createPerpMarketSetFeesV2Instruction(args))).toEqual(bytes);
-    expect(() => createPerpMarketSetFeesV2Instruction({ ...args, makerFeePpm: -301 })).toThrow(/at least -takerFeePpm/);
-    expect(() => createPerpMarketSetFeesV2Instruction({ ...args, makerFeePpm: 10_001 })).toThrow(/at most 10000/);
-    expect(perpFeeParamsV2Problem({ ...args, makerFeePpm: 10_000 })).toBeNull();
+    expect(await encode(createPerpMarketSetFeesInstruction(args))).toEqual(bytes);
+    expect(() => createPerpMarketSetFeesInstruction({ ...args, makerFeePpm: -301 })).toThrow(/at least -takerFeePpm/);
+    expect(() => createPerpMarketSetFeesInstruction({ ...args, makerFeePpm: 10_001 })).toThrow(/at most 10000/);
+    expect(perpFeeParamsProblem({ ...args, makerFeePpm: 10_000 })).toBeNull();
   });
 });
 
@@ -525,23 +529,6 @@ describe('platform ABI: events', () => {
     });
   });
 
-  it('decodes a FEE event from before the platform fields as market level only', () => {
-    const legacy = feeEventBytes().slice(0, PERP_FEE_EVENT_LEGACY_SIZE);
-    expect(PerpEvent.from_array(legacy)).toBeNull();
-    const parsed = parsePerpEvent(legacy);
-    expect(parsed).toMatchObject({
-      variant: 'fee',
-      takerFee: 300n,
-      makerRebatePpm: 100,
-      makerFeePpm: -100,
-      platformTakerFeePpm: 0,
-      platformFee: 0n,
-      platformFeeBalance: 0n,
-      makerWaivedFills: [],
-    });
-    expect(parsed.payload.length).toBe(PERP_FEE_EVENT_LEGACY_SIZE - 8);
-  });
-
   it('decodes the PLATFORM event (21) through the ABI reader and parsePerpEvent', () => {
     const bytes = new Uint8Array(PERP_PLATFORM_EVENT_SIZE);
     const view = new DataView(bytes.buffer);
@@ -578,7 +565,9 @@ describe('platform ABI: events', () => {
       balance: 223n,
     });
     bytes[104] = 8;
-    expect(() => parsePerpEvent(bytes)).toThrow(/unknown perp platform event kind 8/);
+    expect(parsePerpEvent(bytes)).toMatchObject({ variant: 'platform', kind: 'bounds' });
+    bytes[104] = 9;
+    expect(() => parsePerpEvent(bytes)).toThrow(/unknown perp platform event kind 9/);
   });
 });
 
@@ -609,7 +598,6 @@ describe('platform fee math (utils/fees.h, process/obook_match_tmpl.h)', () => {
       platformFee: 459n,
       total: 1_000n,
       makerFeePpm: -100,
-      makerRebatePpm: 100,
     });
   });
 
@@ -630,9 +618,7 @@ describe('platform fee math (utils/fees.h, process/obook_match_tmpl.h)', () => {
 
   it('charges a positive market maker fee to the maker and splits the market net to insurance and the fee balance', () => {
     const quote = perpQuoteTakerFees({ ...RATES, makerFeePpm: 50 }, [1_000_000n]);
-    expect(quote).toMatchObject({ takerFee: 300n, makerFees: 50n, makerRebates: 0n, insurance: 87n, protocolFee: 263n, makerRebatePpm: 0 });
-    /* A v1 rates object (no makerFeePpm) reads its rebate as before. */
-    expect(perpQuoteTakerFees({ ...RATES, makerFeePpm: undefined, makerRebatePpm: 100 }, [1_000_000n])).toMatchObject({ makerRebates: 100n, makerFeePpm: -100 });
+    expect(quote).toMatchObject({ takerFee: 300n, makerFees: 50n, makerRebates: 0n, insurance: 87n, protocolFee: 263n, makerFeePpm: 50 });
   });
 
   it('bounds taker capacity by both levels (fee_per_lot)', () => {
@@ -644,39 +630,43 @@ describe('platform fee math (utils/fees.h, process/obook_match_tmpl.h)', () => {
 
   it('applies a signed fee set like fee_set: a rebate cut is a pending maker raise, a cut applies at once', () => {
     const now = 1_000n;
-    const v1: PerpMarketFees = {
-      takerFeePpm: 300, makerRebatePpm: 100, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
+    const fees: PerpMarketFees = {
+      takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
       pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n,
+      pendingMakerFeePpm: 0, pendingMaker: false, platformBound: false, platformFeeBalance: 0n,
     };
     const base = { takerFeePpm: 300, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0 };
-    /* rebate 100 -> 50 (maker -100 -> -50) waits; the market becomes v2. */
-    const cut = perpFeesAfterSet(v1, now, { ...base, makerRebatePpm: 50 })!;
-    expect(cut).toMatchObject({ makerFeePpm: -100, makerRebatePpm: 100, pendingMaker: true, pendingMakerFeePpm: -50, pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS, accountType: PERP_ACCOUNT_TYPE_MARKET_V2 });
-    expect(perpEffectiveFeeRates({ fees: cut }, now + PERP_FEE_INCREASE_DELAY_NS)).toMatchObject({ makerFeePpm: -50, makerRebatePpm: 50 });
-    /* A bigger rebate applies at once and stays v1. */
-    expect(perpFeesAfterSet(v1, now, { ...base, makerFeePpm: -200 })).toMatchObject({ makerFeePpm: -200, pendingMaker: false, pendingActivationNs: 0n, accountType: PERP_ACCOUNT_TYPE_MARKET });
+    /* rebate 100 -> 50 (maker -100 -> -50) waits. */
+    const cut = perpFeesAfterSet(fees, now, { ...base, makerFeePpm: -50 })!;
+    expect(cut).toMatchObject({ makerFeePpm: -100, pendingMaker: true, pendingMakerFeePpm: -50, pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS });
+    expect(perpEffectiveFeeRates({ fees: cut }, now + PERP_FEE_INCREASE_DELAY_NS)).toMatchObject({ makerFeePpm: -50 });
+    /* A bigger rebate applies at once. */
+    expect(perpFeesAfterSet(fees, now, { ...base, makerFeePpm: -200 })).toMatchObject({ makerFeePpm: -200, pendingMaker: false, pendingActivationNs: 0n });
     /* A positive maker fee waits too. */
-    expect(perpFeesAfterSet(v1, now, { ...base, makerFeePpm: 40 })).toMatchObject({ makerFeePpm: -100, pendingMaker: true, pendingMakerFeePpm: 40 });
+    expect(perpFeesAfterSet(fees, now, { ...base, makerFeePpm: 40 })).toMatchObject({ makerFeePpm: -100, pendingMaker: true, pendingMakerFeePpm: 40 });
     /* A request whose own rebate exceeds its taker fee is invalid. */
-    expect(perpFeesAfterSet(v1, now, { ...base, takerFeePpm: 50, makerFeePpm: -100 })).toBeNull();
+    expect(perpFeesAfterSet(fees, now, { ...base, takerFeePpm: 50, makerFeePpm: -100 })).toBeNull();
     /* The rebate never exceeds the taker fee in effect (no two-step rule):
        a taker cut takes the live rebate down with it at once ... */
     const req = { ...base, takerFeePpm: 50, makerFeePpm: -50 };
-    expect(perpFeesAfterSet(v1, now, req)).toMatchObject({ takerFeePpm: 50, makerFeePpm: -50, makerRebatePpm: 50, pendingMaker: false, pendingActivationNs: 0n, accountType: PERP_ACCOUNT_TYPE_MARKET });
-    expect(perpFeesRebateClamped(v1, now, req)).toBe(true);
+    expect(perpFeesAfterSet(fees, now, req)).toMatchObject({ takerFeePpm: 50, makerFeePpm: -50, pendingMaker: false, pendingActivationNs: 0n });
+    expect(perpFeesRebateClamped(fees, now, req)).toBe(true);
     /* ... and the rest of a maker raise waits. */
-    expect(perpFeesAfterSet(v1, now, { ...base, takerFeePpm: 50, makerFeePpm: 20 })).toMatchObject({ takerFeePpm: 50, makerFeePpm: -50, pendingMaker: true, pendingMakerFeePpm: 20, pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS });
+    expect(perpFeesAfterSet(fees, now, { ...base, takerFeePpm: 50, makerFeePpm: 20 })).toMatchObject({ takerFeePpm: 50, makerFeePpm: -50, pendingMaker: true, pendingMakerFeePpm: 20, pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS });
     /* A bigger rebate above a taker raise that waits: the live rebate goes to
        the taker fee in effect, the rest waits with the taker raise. */
     const raise = { ...base, takerFeePpm: 500, makerFeePpm: -400 };
-    expect(perpFeesAfterSet(v1, now, raise)).toMatchObject({ takerFeePpm: 300, makerFeePpm: -300, pendingTakerFeePpm: 500, pendingMaker: true, pendingMakerFeePpm: -400, accountType: PERP_ACCOUNT_TYPE_MARKET_V2 });
-    expect(perpFeesRebateClamped(v1, now, raise)).toBe(true);
-    expect(perpFeesRebateClamped(v1, now, { ...base, makerFeePpm: -200 })).toBe(false);
+    expect(perpFeesAfterSet(fees, now, raise)).toMatchObject({ takerFeePpm: 300, makerFeePpm: -300, pendingTakerFeePpm: 500, pendingMaker: true, pendingMakerFeePpm: -400 });
+    expect(perpFeesRebateClamped(fees, now, raise)).toBe(true);
+    expect(perpFeesRebateClamped(fees, now, { ...base, makerFeePpm: -200 })).toBe(false);
   });
 });
 
 describe('platform parameters (utils/platform.h)', () => {
-  const config: PerpPlatformConfig = { admin: ADMIN, pendingAdmin: null, live: PARAMS, pending: null, activationNs: 0n, claimedTotal: 0n, createdNs: 0n };
+  const config: PerpPlatformConfig = {
+    admin: ADMIN, pendingAdmin: null, live: PARAMS, pending: null, activationNs: 0n, claimedTotal: 0n, createdNs: 0n,
+    bounds: { timelockNs: 0n, oracleBandBps: 0, minImBps: 0 }, pendingBounds: null, boundsActivationNs: 0n,
+  };
 
   it('validates a set like platform_params_valid', () => {
     expect(perpPlatformParamsProblem(PARAMS)).toBeNull();
@@ -724,7 +714,7 @@ describe('platform parameters (utils/platform.h)', () => {
     expect(perpPlatformMarketFeesProblem(bound, config, 0, 301)).toMatch(/above the platform's bound 300/);
     expect(perpPlatformMarketFeesProblem(bound, config, 0, -401)).toMatch(/below the platform's bound -400/);
     expect(perpPlatformMarketFeesProblem(bound, null, 0, 0)).toMatch(/missing/);
-    expect(perpPlatformMarketFeesProblem({ fees: {} }, null, 10_000, 10_000)).toBeNull();
+    expect(perpPlatformMarketFeesProblem({ fees: { platformBound: false } }, null, 10_000, 10_000)).toBeNull();
     expect(perpPlatformFeesFor(bound, config)).toEqual({ takerFeePpm: 200, makerFeePpm: -50 });
     expect(perpPlatformFeesFor({ fees: { platformBound: false } }, config)).toEqual({ takerFeePpm: 0, makerFeePpm: 0 });
     expect(perpPlatformFeesFor(bound, null)).toEqual({ takerFeePpm: 0, makerFeePpm: 0 });
@@ -753,7 +743,7 @@ describe('platform transactions', () => {
     expect(recordOf(ordersTx(ref(false), ADMIN, 1, [order], [], undefined, { platformConfig: true }))?.platformConfig).toBe(platformConfig);
     expect(recordOf(ordersTx(ref(true), ADMIN, 1, [order], [], undefined, { platformConfig: false }))?.platformConfig).toBeUndefined();
     expect(recordOf(ordersTx(ref(false), ADMIN, 1, [order], [], undefined, { platformConfig: CONFIG }))?.platformConfig).toBe(CONFIG);
-    const fees = marketSetFeesV2Tx(ref(true), market.marketAuthority, { takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0 });
+    const fees = marketSetFeesTx(ref(true), market.marketAuthority, { takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0 });
     expect(recordOf(fees)?.platformConfig).toBe(platformConfig);
     /* The encoded record carries the config's index at bytes 30-31. */
     const { accounts, data } = await encodePerpTransaction(bound, ADMIN, PROGRAM);

@@ -341,7 +341,7 @@ fn format_auth_pending(data: &Value) -> Option<String> {
     Some(format!(
         "Open this URL to approve the CLI login:\n  {}\nCode: {} (expires in {} seconds)\nThen run: {}\n",
         text("verification_uri_complete"),
-        text("user_code"),
+        crate::commands::developers::display_user_code(&text("user_code")),
         text("expires_in"),
         text("next"),
     ))
@@ -393,8 +393,16 @@ fn format_auth_keys(data: &Value) -> String {
         out.push_str("No API keys. Create one with `thru auth keys create --name <NAME>`.\n");
         return out;
     }
-    let header = ["ID", "NAME", "PREFIX", "MACHINE", "ORIGINS", "LAST USED"];
-    let rows: Vec<[String; 6]> = keys
+    let header = [
+        "ID",
+        "NAME",
+        "PREFIX",
+        "MACHINE",
+        "ORIGINS",
+        "SURFACES",
+        "LAST USED",
+    ];
+    let rows: Vec<[String; 7]> = keys
         .iter()
         .map(|key| {
             [
@@ -403,6 +411,7 @@ fn format_auth_keys(data: &Value) -> String {
                 field(key, "prefix"),
                 field(key, "cli_machine"),
                 field(key, "origin_allowlist"),
+                format_key_scopes(key.get("scopes")),
                 field(key, "last_used_at"),
             ]
         })
@@ -430,6 +439,28 @@ fn format_auth_keys(data: &Value) -> String {
         out.push_str(&line(row));
     }
     out
+}
+
+/// A key's scopes as reported: `*` (every surface that needs no grant) and
+/// surface ids. None reported (a server that predates scopes) means `*`.
+fn key_scopes(scopes: Option<&Value>) -> Vec<String> {
+    let scopes: Vec<String> = scopes
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(format_value)
+        .collect();
+    if scopes.is_empty() {
+        vec!["*".to_string()]
+    } else {
+        scopes
+    }
+}
+
+/// A key's scopes for the `thru auth keys list` table, for example `*`,
+/// `token-api,rpc` or `*,node-artifacts`.
+fn format_key_scopes(scopes: Option<&Value>) -> String {
+    key_scopes(scopes).join(",")
 }
 
 /// Text for `thru auth keys create` (the new key, with its plaintext once)
@@ -463,6 +494,21 @@ fn format_auth_key(data: &Value) -> String {
         .filter(|client| !client.is_null())
     {
         out.push_str(&format!(" for agent client {}", format_value(client)));
+    }
+    /* `*` alone is the default and goes unsaid; `*` with ids names surfaces
+    that need a grant on top of it. */
+    let (wildcard, named): (Vec<String>, Vec<String>) =
+        key_scopes(key.and_then(|key| key.get("scopes")))
+            .into_iter()
+            .partition(|scope| scope == "*");
+    if !named.is_empty() {
+        let lead = if wildcard.is_empty() {
+            ", limited to surfaces "
+        } else {
+            ", for every surface that needs no grant, plus "
+        };
+        out.push_str(lead);
+        out.push_str(&named.join(", "));
     }
     out.push_str(".\n");
     if let Some(plaintext) = data.get("plaintext") {
@@ -1192,7 +1238,7 @@ mod tests {
         let pending = json!({"status":"pending","verification_uri_complete":"https://dev.thru.org/device?user_code=ABCD2345&ref=cli","user_code":"ABCD2345","expires_in":600,"next":"thru auth login --resume"});
         let text = format_auth_pending(&pending).unwrap();
         assert!(text.contains("https://dev.thru.org/device?user_code=ABCD2345&ref=cli"));
-        assert!(text.contains("Code: ABCD2345 (expires in 600 seconds)"));
+        assert!(text.contains("Code: ABCD-2345 (expires in 600 seconds)"));
         assert!(text.contains("Then run: thru auth login --resume"));
         assert!(format_auth_pending(&json!({"status":"authenticated"})).is_none());
     }
@@ -1203,8 +1249,9 @@ mod tests {
             "organization":{"id":"org-1","name":"Acme Labs"},
             "organization_limits":{"weighted_rps":50,"bytes_per_sec":1000000},
             "keys":[
-                {"id":"key-1","name":"ci","prefix":"thru_live_abc","origin_allowlist":["app.example.com","*.example.org"],"cli_machine":null,"limits":null,"created_at":"2026-11-01T00:00:00.000Z","last_used_at":null},
-                {"id":"key-2","name":"thru-cli: laptop","prefix":"thru_live_def","origin_allowlist":null,"cli_machine":"laptop","limits":null,"created_at":"2026-11-02T00:00:00.000Z","last_used_at":"2026-11-03T00:00:00.000Z"},
+                {"id":"key-1","name":"ci","prefix":"thru_live_abc","origin_allowlist":["app.example.com","*.example.org"],"cli_machine":null,"scopes":["token-api","rpc"],"limits":null,"created_at":"2026-11-01T00:00:00.000Z","last_used_at":null},
+                {"id":"key-2","name":"thru-cli: laptop","prefix":"thru_live_def","origin_allowlist":null,"cli_machine":"laptop","scopes":["*"],"limits":null,"created_at":"2026-11-02T00:00:00.000Z","last_used_at":"2026-11-03T00:00:00.000Z"},
+                {"id":"key-3","name":"installer","prefix":"thru_live_ghi","origin_allowlist":null,"cli_machine":null,"scopes":["*","node-artifacts"],"limits":null,"created_at":"2026-11-04T00:00:00.000Z","last_used_at":"2026-11-05T00:00:00.000Z"},
             ],
         });
         let table = format_auth_keys(&list);
@@ -1218,6 +1265,14 @@ mod tests {
         assert!(lines[header + 1].starts_with("key-1  "));
         assert!(lines[header + 1].contains("app.example.com,*.example.org"));
         assert!(lines[header + 2].contains("laptop"));
+        /* Each key's scopes as reported: surface ids, and `*` for every
+        surface that needs no grant. */
+        let surfaces = lines[header].find("SURFACES").unwrap();
+        assert!(lines[header + 1][surfaces..].starts_with("token-api,rpc "));
+        assert!(lines[header + 2][surfaces..].starts_with("* "));
+        assert!(lines[header + 3][surfaces..].starts_with("*,node-artifacts "));
+        /* A server that predates scopes reports none: `*`. */
+        assert_eq!(format_key_scopes(None), "*");
         /* Columns line up. */
         assert_eq!(lines[header].find("NAME"), lines[header + 1].find("ci "));
         let empty = format_auth_keys(
@@ -1232,6 +1287,27 @@ mod tests {
             "Created API key \"ci\" (id key-3, prefix thru_live_ghi) in organization \"Acme Labs\""
         ));
         assert_eq!(created.matches("thru_live_secret").count(), 1);
+        assert!(!created.contains("limited to"));
+        let scoped = format_auth_key(
+            &json!({"organization":{"id":"org-1","name":"Acme Labs"},"key":{"id":"key-4","name":"fetch","prefix":"thru_live_jkl","scopes":["token-api","rpc"]},"plaintext":"thru_live_secret"}),
+        );
+        assert!(
+            scoped.contains("in organization \"Acme Labs\", limited to surfaces token-api, rpc.\n"),
+            "{scoped}"
+        );
+        let wildcard =
+            format_auth_key(&json!({"key":{"id":"k","name":"n","prefix":"p","scopes":["*"]}}));
+        assert!(wildcard.ends_with("(id k, prefix p).\n"), "{wildcard}");
+        /* `*` with a surface that needs a grant: both are said. */
+        let granted = format_auth_key(
+            &json!({"key":{"id":"k","name":"n","prefix":"p","scopes":["*","node-artifacts"]}}),
+        );
+        assert!(
+            granted.ends_with(
+                "(id k, prefix p), for every surface that needs no grant, plus node-artifacts.\n"
+            ),
+            "{granted}"
+        );
         assert_eq!(
             format_auth_key(&json!({"id":"key-3","status":"revoked"})),
             "Revoked API key key-3.\n"

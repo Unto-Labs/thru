@@ -112,6 +112,23 @@ describeWasm("WASM bridge exports", () => {
     expect(typeof result).toBe("object");
   });
 
+  it("reflectInstruction decodes every instruction packed into the buffer", async () => {
+    const packed = new Uint8Array([...testBytes, 0x07, 0, 0, 0, 0, 0, 0, 0]);
+    const formatted = formatReflection(
+      await reflectInstruction(minimalAbi, { type: "binary", value: packed }),
+    );
+    expect(formatted.typeName).toBe("TestInstruction[]");
+    expect(formatted.kind).toBe("array");
+    expect(formatted.value).toEqual([
+      { value: 0x42, typeName: "TestInstruction" },
+      { value: 7, typeName: "TestInstruction" },
+    ]);
+
+    await expect(
+      reflectInstruction(minimalAbi, { type: "binary", value: packed.slice(0, 11) }),
+    ).rejects.toThrow("does not cover all 11 bytes (decoded Some(8))");
+  });
+
   it("reflectAccount returns an object", async () => {
     const result = await reflectAccount(minimalAbi, {
       type: "binary",

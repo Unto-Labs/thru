@@ -65,5 +65,16 @@ mod tests {
         assert!(LOCAL_MK_TEMPLATE.contains("{{PROGRAM_NAME}}"));
         assert!(PROGRAM_C_TEMPLATE.contains("{{PROJECT_NAME}}"));
         assert!(README_TEMPLATE.contains("{{PROJECT_NAME}}"));
+
+        /* Verify the entry point signature and the README deploy lines */
+        let program_c = PROGRAM_C_TEMPLATE.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(program_c.contains(
+            "start( uchar const * instruction_data TSDK_PARAM_UNUSED, ulong instruction_data_sz TSDK_PARAM_UNUSED )"
+        ));
+        assert!(README_TEMPLATE.contains("\nSEED=prog_$(od -An -N4 -tx1 /dev/urandom | tr -d ' \\n')\n"));
+        assert!(README_TEMPLATE.contains(
+            "\nthru program create $SEED build/thruvm/bin/{{PROGRAM_NAME}}_c.bin --dangerously-exclude-abi\n"
+        ));
+        assert!(!README_TEMPLATE.lines().any(|line| line.starts_with("thru ") && line.contains('<')));
     }
 }

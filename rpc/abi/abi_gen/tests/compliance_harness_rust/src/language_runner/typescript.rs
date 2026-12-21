@@ -108,7 +108,6 @@ impl LanguageRunner for TypeScriptRunner {
         let package_json = r#"{
   "name": "compliance-test",
   "version": "1.0.0",
-  "type": "module",
   "scripts": {
     "build": "tsc",
     "test": "node dist/test.js"
@@ -129,8 +128,8 @@ impl LanguageRunner for TypeScriptRunner {
         let tsconfig_json = json!({
             "compilerOptions": {
                 "target": "ES2020",
-                "module": "NodeNext",
-                "moduleResolution": "NodeNext",
+                "module": "CommonJS",
+                "moduleResolution": "node",
                 "outDir": "./dist",
                 "rootDir": "./src",
                 "strict": true,
@@ -157,7 +156,10 @@ impl LanguageRunner for TypeScriptRunner {
         /* Drop a tsconfig for the generated-only transpile pass */
         write_generated_tsconfig(&generated_dir)?;
 
-        /* Transpile generated code to JS once so NodeNext imports resolve.
+        /* Transpile generated code to JS once so its imports resolve. It runs
+        as CommonJS: generated files import each other without file
+        extensions (`./types.runtime`, `./<Type>`), as bundlers and tsc
+        resolve them, which Node's ESM loader does not.
         The pass is strict with lib ES2020, so it is also the strict check
         of the generated sources: a separate --noEmit pass over the same
         project repeated exactly this type check. */
@@ -423,8 +425,8 @@ fn write_generated_tsconfig(dir: &Path) -> Result<Option<PathBuf>> {
     let tsconfig = json!({
         "compilerOptions": {
             "target": "ES2020",
-            "module": "NodeNext",
-            "moduleResolution": "NodeNext",
+            "module": "CommonJS",
+            "moduleResolution": "node",
             "strict": true,
             "esModuleInterop": true,
             "skipLibCheck": true
@@ -448,9 +450,9 @@ fn transpile_generated_sources(ts_toolchain: &TsToolchain, src_dir: &Path) -> Re
     cmd.arg("--target")
         .arg("ES2020")
         .arg("--module")
-        .arg("NodeNext")
+        .arg("CommonJS")
         .arg("--moduleResolution")
-        .arg("NodeNext")
+        .arg("node")
         .arg("--esModuleInterop")
         .arg("--strict")
         .arg("--lib")

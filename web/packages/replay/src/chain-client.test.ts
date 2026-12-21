@@ -1,10 +1,27 @@
-import { createRouterTransport } from "@connectrpc/connect";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
 import { AccountStateFilter, ListAccountsRequestSchema, QueryService } from "@thru/sdk/proto";
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import http2 from "node:http2";
-import type { AddressInfo } from "node:net";
-import { describe, expect, it, vi } from "vitest";
+import type { AddressInfo, Socket } from "node:net";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { isThruRateLimitError } from "@thru/sdk";
 import { ChainClient } from "./chain-client";
+
+describe("ChainClient rate-limit errors", () => {
+  it("rejects with the SDK's ThruRateLimitError, whose message says how to pass a key", async () => {
+    const transport = createRouterTransport((router) =>
+      router.service(QueryService, {
+        getHeight() {
+          throw new ConnectError("rate limit for requests without an API key exceeded", Code.ResourceExhausted);
+        },
+      }),
+    );
+    const error = await new ChainClient({ transport }).getHeight().catch((err: unknown) => err);
+    expect(isThruRateLimitError(error)).toBe(true);
+    expect((error as Error).message).toContain("pass apiKey to the client");
+  });
+});
 
 describe("ChainClient.listAccounts state", () => {
   it.each([
@@ -108,6 +125,16 @@ describe("ChainClient.listEvents call options", () => {
   });
 });
 
+function nextClientSocketClosed() {
+  return new Promise<void>((resolve) => {
+    const onSocket = (message: unknown) => {
+      unsubscribe("net.client.socket", onSocket);
+      (message as { socket: Socket }).socket.once("close", () => resolve());
+    };
+    subscribe("net.client.socket", onSocket);
+  });
+}
+
 describe("ChainClient keepalive", () => {
   /* connectrpc/connect-es#1795: a destroyed session stops its keepalive timer
      only on a later tick, so a ping due in between ran against it and threw
@@ -137,6 +164,47 @@ describe("ChainClient keepalive", () => {
       expect(() => vi.advanceTimersByTime(30_000)).not.toThrow();
     } finally {
       vi.useRealTimers();
+      for (const session of sessions) session.destroy();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  /* connect-node before 2.3.0 removed its "error" listener from a session when
+     it left it, but Node emits the error given to destroy() only once the
+     socket has closed: with no listener left, that error exited the process. */
+  it("does not let the error of a ping timeout go uncaught after close()", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const uncaught = vi.fn();
+    process.on("uncaughtException", uncaught);
+    /* A test that times out never reaches its finally. */
+    onTestFinished(() => {
+      vi.useRealTimers();
+      process.off("uncaughtException", uncaught);
+    });
+    const socketClosed = nextClientSocketClosed();
+    const sessions = new Set<http2.ServerHttp2Session>();
+    const server = http2.createServer();
+    server.on("session", (session) => {
+      sessions.add(session);
+      session.on("error", () => {});
+    });
+    server.on("stream", (stream: http2.ServerHttp2Stream) => {
+      stream.on("error", () => {});
+      stream.respond({ ":status": 200, "content-type": "application/grpc" });
+      stream.write(Buffer.alloc(5));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const client = new ChainClient({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+    try {
+      const events = client.streamEvents({})[Symbol.asyncIterator]();
+      await events.next();
+      vi.advanceTimersByTime(40_000); // the ping, then its timeout
+      await expect(events.next()).rejects.toThrow("[unavailable] PING timed out");
+      client.close();
+      await socketClosed;
+
+      expect(uncaught).not.toHaveBeenCalled();
+    } finally {
       for (const session of sessions) session.destroy();
       await new Promise((resolve) => server.close(resolve));
     }

@@ -1,7 +1,7 @@
 import HDKey from 'micro-key-producer/slip10.js';
 import { encodeAddress } from '@thru/sdk/helpers';
 
-/** Thru coin type; SLIP-44 registration is pending (satoshilabs/slips#2077). */
+/** Thru's SLIP-44 coin type (registered in satoshilabs/slips#2077). */
 const THRU_COIN_TYPE = 8478;
 const HARDENED_OFFSET = 0x80000000;
 const MAX_INDEX = 0x7fffffff;

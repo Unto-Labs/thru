@@ -5,14 +5,35 @@ use crate::ir::{
     build_derived_params, build_layout_ir, DerivedParams, IrInterpreter, IrValidationResult,
     ParamMap,
 };
+use crate::limits::DecodeBudget;
 use crate::params::ParamExtractor;
-use crate::parser::{reflected_runtime_size, Parser, BUFFER_SIZE_REF};
-use crate::types::ReflectedType;
-use crate::value::ReflectedValue;
+use crate::parser::{reflected_runtime_size, ParseError, Parser, BUFFER_SIZE_REF};
+use crate::synthetic::type_info;
+use crate::types::{ReflectedType, ReflectedTypeKind};
+use crate::value::{ReflectedValue, Value};
 use abi_gen::abi::file::RootTypes;
 use abi_gen::abi::resolved::{ResolvedType, ResolvedTypeKind, TypeResolver};
 use abi_gen::codegen::shared::ir::{IrNode, LayoutIr, TypeIr};
 use std::collections::{BTreeMap, BTreeSet};
+
+/* Why a decode stopped at a limit, or None for any other error. */
+fn decode_limit_reason(err: &ReflectError) -> Option<&str> {
+    match err {
+        ReflectError::LimitExceeded { reason, .. }
+        | ReflectError::Parse {
+            source: ParseError::LimitExceeded(reason),
+            ..
+        } => Some(reason),
+        _ => None,
+    }
+}
+
+/* What decoding values of one type needs, worked out once per type. */
+struct DecodePlan<'r> {
+    resolved_type: &'r ResolvedType,
+    type_ir: &'r TypeIr,
+    byte_backed: bool,
+}
 
 /* Configuration toggles for the reflector */
 #[derive(Clone, Debug, Default)]
@@ -170,27 +191,58 @@ impl Reflector {
         data: &[u8],
         resolved_type: &ResolvedType,
     ) -> ReflectResult<ReflectedValue> {
+        let plan = self.decode_plan(resolved_type)?;
+        self.reflect_within(data, &plan, &mut DecodeBudget::new(data.len()))
+    }
+
+    fn decode_plan<'r>(&'r self, resolved_type: &'r ResolvedType) -> ReflectResult<DecodePlan<'r>> {
         let type_ir = self.type_ir(&resolved_type.name)?;
-        let requires_byte_backed_validation = self.requires_byte_backed_validation(type_ir);
+        Ok(DecodePlan {
+            resolved_type,
+            type_ir,
+            byte_backed: self.requires_byte_backed_validation(type_ir),
+        })
+    }
+
+    /* Reflect within `budget`, and take from it what the decode used. */
+    fn reflect_within(
+        &self,
+        data: &[u8],
+        plan: &DecodePlan<'_>,
+        budget: &mut DecodeBudget,
+    ) -> ReflectResult<ReflectedValue> {
+        let DecodePlan {
+            resolved_type,
+            type_ir,
+            byte_backed,
+        } = *plan;
         let (params, should_validate) = if Self::supports_param_extraction(resolved_type) {
             let params = self.extract_params(resolved_type, type_ir, data)?;
-            (params, !requires_byte_backed_validation)
+            (params, !byte_backed)
         } else {
             (
                 ParamMap::new(),
-                type_ir.parameters.is_empty() && !requires_byte_backed_validation,
+                type_ir.parameters.is_empty() && !byte_backed,
             )
         };
         if should_validate {
-            self.validate_with_params(type_ir, data, &params)?;
+            let interpreter = self.interpreter().with_step_limit(budget.ir_steps);
+            let validated = interpreter.validate(type_ir, data.len(), &params);
+            budget.ir_steps = budget.ir_steps.saturating_sub(interpreter.steps_used());
+            validated?;
         }
-        let mut parser = Parser::new(&self.resolver, params.clone());
-        parser
-            .parse(data, resolved_type)
-            .map_err(|source| ReflectError::Parse {
-                type_name: resolved_type.name.clone(),
-                source,
-            })
+        let mut parser = Parser::new(&self.resolver, params)
+            .with_value_cap(budget.values)
+            .with_description_cap(budget.descriptions);
+        let parsed = parser.parse(data, resolved_type);
+        budget.values = budget.values.saturating_sub(parser.values_used());
+        budget.descriptions = budget
+            .descriptions
+            .saturating_sub(parser.descriptions_used());
+        parsed.map_err(|source| ReflectError::Parse {
+            type_name: resolved_type.name.clone(),
+            source,
+        })
     }
 
     /* Get all available type names */
@@ -211,10 +263,13 @@ impl Reflector {
     /* Reflect instruction data using the configured instruction-root type.
      * Returns an error if instruction-root is not configured in the ABI.
      *
-     * The decoded root must cover every byte. Programs such as the CLOB loop
-     * over the whole buffer, so bytes after the decoded value still execute;
-     * a preview that drops them would hide signed behavior. When the decoded
-     * size cannot be measured, this fails closed for the same reason. */
+     * Programs such as the CLOB and perps run every instruction packed into
+     * their buffer, one after another. So the buffer is decoded as a stream
+     * of instruction-root values that must cover every byte: one value comes
+     * back as itself, several as an array (`<Root>[]`) in buffer order. Bytes
+     * that do not decode as a whole instruction fail the decode with
+     * `TrailingBytes`, as does a value whose size cannot be measured, because
+     * a preview that dropped them would hide signed behavior. */
     pub fn reflect_instruction(&self, data: &[u8]) -> ReflectResult<ReflectedValue> {
         let type_name =
             self.root_types
@@ -223,16 +278,67 @@ impl Reflector {
                 .ok_or(ReflectError::MissingRootType {
                     root_kind: "instruction",
                 })?;
-        let reflected = self.reflect(data, type_name)?;
-        let consumed = reflected_runtime_size(&reflected);
-        if consumed != Some(data.len()) {
-            return Err(ReflectError::TrailingBytes {
-                type_name: type_name.clone(),
-                consumed: consumed.map(|size| size as u64),
-                available: data.len() as u64,
-            });
+        let plan = self.decode_plan(self.get_resolved_type(type_name)?)?;
+        let trailing = |consumed: Option<usize>| ReflectError::TrailingBytes {
+            type_name: type_name.clone(),
+            consumed: consumed.map(|size| size as u64),
+            available: data.len() as u64,
+        };
+
+        let mut budget = DecodeBudget::new(data.len());
+        let mut instructions = Vec::new();
+        let mut offset = 0;
+        loop {
+            let reflected = match self.reflect_within(&data[offset..], &plan, &mut budget) {
+                Ok(reflected) => reflected,
+                Err(err) if instructions.is_empty() => return Err(err),
+                /* Later instructions get what the earlier ones left of the budget. */
+                Err(err) => match decode_limit_reason(&err) {
+                    Some(reason) => {
+                        return Err(ReflectError::LimitExceeded {
+                            type_name: type_name.clone(),
+                            reason: format!(
+                                "instruction {} (byte {offset} of {}): {reason}",
+                                instructions.len() + 1,
+                                data.len()
+                            ),
+                        })
+                    }
+                    None => return Err(trailing(Some(offset))),
+                },
+            };
+            let Some(size) = reflected_runtime_size(&reflected) else {
+                return Err(trailing(None));
+            };
+            let end = offset + size;
+            instructions.push(reflected);
+            if end == data.len() {
+                break;
+            }
+            if size == 0 || end > data.len() {
+                return Err(trailing(Some(end)));
+            }
+            offset = end;
         }
-        Ok(reflected)
+
+        if instructions.len() == 1 {
+            return Ok(instructions.remove(0));
+        }
+        let stream_type = type_info(
+            &format!("{type_name}[]"),
+            ReflectedTypeKind::Array {
+                element_type: Box::new(instructions[0].type_info.clone()),
+                size_expression: instructions.len().to_string(),
+                size_constant_status: "Constant".into(),
+            },
+            Some(data.len() as u64),
+        );
+        Ok(ReflectedValue::new(
+            stream_type,
+            Value::Array {
+                elements: instructions,
+            },
+        ))
     }
 
     /* Reflect account data using the configured account-root type.

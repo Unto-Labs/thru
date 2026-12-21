@@ -1,0 +1,160 @@
+[
+  {
+    "epoch": "3",
+    "batch": "1043",
+    "changes": [
+      {
+        "kind": "seat",
+        "seat": {
+          "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+          "seatIndex": 996,
+          "authority": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJS",
+          "collateralAtoms": "10000000000",
+          "cross": false,
+          "longLots": "2",
+          "shortLots": "0",
+          "openBidLots": "0",
+          "openAskLots": "0",
+          "entryNotionalAtoms": "19980682000",
+          "openBidNotionalAtoms": "0",
+          "openAskNotionalAtoms": "0",
+          "headOrderEntryIndex": 0,
+          "fundingSnapshot": "0",
+          "fundingCarry": 0,
+          "fundingSettledAtoms": "0",
+          "feeReceiver": false,
+          "builderApproval": null,
+          "openOrders": 0,
+          "bonded": false,
+          "assignmentEventId": null,
+          "observedSince": null,
+          "revision": "1043"
+        }
+      },
+      {
+        "kind": "seat_removed",
+        "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+        "seatIndex": 997
+      },
+      {
+        "kind": "order",
+        "order": {
+          "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+          "orderId": "42854",
+          "entryIndex": 999,
+          "seatIndex": 997,
+          "authority": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANT",
+          "side": "buy",
+          "priceTicks": "86185",
+          "priceAtoms": "86185000",
+          "lots": "6149",
+          "baseAtoms": "6149",
+          "clientIdHex": "00000000000000000000000000000000",
+          "expirationNs": "9223372036854775807",
+          "levelIndex": 0,
+          "builder": null,
+          "revision": "13949396"
+        }
+      },
+      {
+        "kind": "order_removed",
+        "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+        "orderId": "42854"
+      },
+      {
+        "kind": "event",
+        "event": {
+          "eventId": "tsUQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBS:13952570:168:0:9",
+          "signature": "tsUQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBS",
+          "slot": "13952570",
+          "transactionPosition": 168,
+          "callIndex": 0,
+          "eventOrdinal": 9,
+          "chainTimeNs": "1790118337830553243",
+          "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARU",
+          "type": "order_filled",
+          "participants": [
+            "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJS",
+            "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANT"
+          ],
+          "values": {
+            "takerSeatIndex": 996,
+            "makerSeatIndex": 997,
+            "takerSide": "buy",
+            "price": "86238",
+            "quantity": "2",
+            "makerOrderId": "42854",
+            "makerClientId": "00000000000000000000000000000000",
+            "takerLongLots": "2",
+            "takerShortLots": "0",
+            "makerLongLots": "0",
+            "makerShortLots": "2",
+            "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+            "takerSeatAuthority": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJS",
+            "makerSeatAuthority": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANT"
+          }
+        }
+      },
+      {
+        "kind": "funding",
+        "payment": {
+          "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+          "seatIndex": 996,
+          "authority": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJS",
+          "slot": "13949396",
+          "observedAtMs": 1790117180297,
+          "fromIndex": "0",
+          "toIndex": "1200",
+          "signedPositionLots": "2",
+          "amountAtoms": "-2400",
+          "lossChargeAtoms": "0",
+          "exact": true,
+          "fromSlot": "13949386"
+        }
+      },
+      {
+        "kind": "token",
+        "token": {
+          "address": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVV",
+          "owner": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJS",
+          "quoteMint": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZW",
+          "status": "present",
+          "amountAtoms": "1000000",
+          "frozen": false,
+          "slot": "13949396",
+          "observedAtMs": 1790117180297,
+          "state": "ready"
+        }
+      },
+      {
+        "kind": "margin",
+        "account": {
+          "address": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdX",
+          "accountId": 1,
+          "owner": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJS",
+          "vault": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVV",
+          "links": [
+            {
+              "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+              "seatIndex": 996
+            }
+          ],
+          "slot": "13949396",
+          "revision": "13949396"
+        }
+      }
+    ]
+  },
+  {
+    "epoch": "3",
+    "batch": "1044",
+    "changes": [
+      {
+        "kind": "funding_removed",
+        "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+        "seatIndex": 996,
+        "slot": "13949396"
+      }
+    ]
+  }
+]

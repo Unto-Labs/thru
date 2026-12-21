@@ -6,8 +6,8 @@ import {
   derivePerpMarginAccountAddress,
   derivePerpPlatformConfigAddress,
   parsePerpPlatformConfigAccount,
-  perpFeeParamsV2Problem,
-  perpMarketMakerFeePpm,
+  derivePerpMarketConfigAddress,
+  perpConfigBundle,
   perpPlatformFeesFor,
   perpPlatformMarketFeesProblem,
   PERP_FEE_MAX_PPM,
@@ -28,7 +28,6 @@ import {
   perpSeatOrders,
   perpSettleFunding,
   type PerpFeeParams,
-  type PerpFeeParamsV2,
   type PerpPlatformConfig,
   type PerpMarginAccount,
   type PerpMarket,
@@ -55,7 +54,7 @@ import {
   type PerpsIndexerOptions,
   type PerpsOpenOrder,
 } from './indexer';
-import { getStateProof, isNotFound, normalizeAddress, readAccount, type ThruClient } from './rpc';
+import { accountExists, getStateProof, isNotFound, normalizeAddress, readAccount, type ThruClient } from './rpc';
 import { submitPerpTransaction, type PerpSubmitOptions } from './submit';
 import type { PerpsSigner } from './signers';
 import {
@@ -67,13 +66,14 @@ import {
   marginAccountCreateTx,
   marginLinkTx,
   marketSetFeesTx,
-  marketSetFeesV2Tx,
-  marketSetRiskParamsTx,
+  marketConfigProposeTx,
   modifyOrderTx,
   ordersTx,
   perpCrossAccountRef,
   readOrderBookState,
+  readSeatCreateState,
   resolveBadDebtTx,
+  seatCloseTx,
   seatCreateTx,
   seatSetBuilderApprovalTx,
   seatSetFeeReceiverTx,
@@ -173,8 +173,8 @@ export interface PerpsFeesInfo {
   /** The market's address (kept as the first field for compatibility). */
   market: string;
   /** The rates in effect now (a pending increase that is due included);
-      makerRebatePpm is max(0, -makerFeePpm), makerFeePpm the signed maker fee. */
-  rates: PerpFeeParams & { makerFeePpm: number };
+      makerFeePpm is the signed maker fee (< 0 a rebate). */
+  rates: PerpFeeParams;
   /** An increase that has not taken effect yet (market_set_fees waits an
       hour); makerFeePpm when the maker fee waits (a rebate cut). */
   pending: { takerFeePpm: number; builderFeeCapPpm: number; activationNs: bigint; makerFeePpm?: number } | null;
@@ -395,7 +395,7 @@ export class PerpsClient {
     const { record, state } = await this.getMarket(market);
     const funding = state.funding;
     const enabled = funding.premiumMultiplier !== 0;
-    return { market: record.seatArena, enabled, funding, nextRoundNs: enabled ? perpNextFundingRoundNs(funding) : null };
+    return { market: record.seatArena, enabled, funding, nextRoundNs: enabled ? perpNextFundingRoundNs(state) : null };
   }
 
   /** The owner's trading seat in the market, or null: its first seat that
@@ -426,21 +426,18 @@ export class PerpsClient {
   /** The market's fee rates in effect now, a pending increase, and its fee
       and insurance balances.  Every rate starts at 0. */
   async getFees(market: string, options: PerpsReadOptions = {}): Promise<PerpsFeesInfo> {
-    let { address, state } = await this.getMarket(market, options);
-    /* An indexer older than market header v2 omits the platform binding
-       (and the signed maker fee): read the header from the chain then. */
-    if (state.fees.platformBound === undefined && options.source !== 'rpc') ({ address, state } = await this.getMarket(market, { ...options, source: 'rpc' }));
+    const { address, state } = await this.getMarket(market, options);
     const fees = state.fees;
     const pending = fees.pendingActivationNs !== 0n && !perpFeesPendingDue(fees, this.nowNs())
       ? {
           takerFeePpm: fees.pendingTakerFeePpm,
           builderFeeCapPpm: fees.pendingBuilderFeeCapPpm,
           activationNs: fees.pendingActivationNs,
-          ...(fees.pendingMaker ? { makerFeePpm: fees.pendingMakerFeePpm ?? 0 } : {}),
+          ...(fees.pendingMaker ? { makerFeePpm: fees.pendingMakerFeePpm } : {}),
         }
       : null;
     const rates = perpEffectiveFeeRates(state, this.nowNs());
-    const platformBound = !!fees.platformBound;
+    const platformBound = fees.platformBound;
     const platform = platformBound ? perpPlatformFeesFor(state, await this.getPlatformConfig()) : { takerFeePpm: 0, makerFeePpm: 0 };
     return {
       market: address,
@@ -452,7 +449,7 @@ export class PerpsClient {
       platform,
       effective: { takerFeePpm: rates.takerFeePpm + platform.takerFeePpm, makerFeePpm: rates.makerFeePpm + platform.makerFeePpm },
       platformBound,
-      platformFeeBalance: fees.platformFeeBalance ?? 0n,
+      platformFeeBalance: fees.platformFeeBalance,
     };
   }
 
@@ -571,10 +568,36 @@ export class PerpsClient {
     };
   }
 
+  /** A seat for the owner.  A market with a seat bond takes it from the
+      owner's quote token account into the vault (not collateral: closeSeat
+      refunds it); a full seat arena grows, paid by this transaction (the
+      state units are requested). */
   async createSeat(params: { market: string; owner: string }): Promise<PerpsBuilt> {
     const owner = normalizeAddress(params.owner);
-    const ref = this.marketRef(params.market);
-    return this.built('createSeat', seatCreateTx(ref, owner), { market: ref.market.seatArena, owner });
+    const record = this.market(params.market);
+    const { market, seatArena } = await readSeatCreateState(this.thru, record);
+    const ref = this.marketRef(params.market, market);
+    const wallet = market.seatBond ? deriveTokenAccountAddress(this.thru, owner, this.quoteMint(record).address, this.deployment.tokenProgram) : undefined;
+    const tx = seatCreateTx(ref, owner, { seatBond: market.seatBond, seatArena, ...(wallet ? { wallet } : {}) });
+    return this.built('createSeat', tx, { market: ref.market.seatArena, owner });
+  }
+
+  /** Closes the owner's seat (`seatIndex`, default its trading seat): it
+      must be flat, without resting orders, isolated and not a builder fee
+      seat.  Its whole collateral and its seat bond go to the owner's quote
+      token account and the seat index is freed. */
+  async closeSeat(params: { market: string; owner: string; seatIndex?: number }): Promise<PerpsBuilt> {
+    const owner = normalizeAddress(params.owner);
+    const record = this.market(params.market);
+    const { ref, seat, margin } = await this.seatContext(params.market, owner, params.seatIndex);
+    if (margin) throw new Error(`seat #${seat.seatIndex} is linked into margin account ${margin.address}: unlinkMargin first`);
+    if (seat.feeReceiver) throw new Error(`seat #${seat.seatIndex} is a builder fee seat and never closes`);
+    if (seat.longLots || seat.shortLots || seat.headOrderEntryIndex) {
+      throw new Error(`seat #${seat.seatIndex} must be flat and without resting orders to close (cancelAll, then close the position)`);
+    }
+    const wallet = deriveTokenAccountAddress(this.thru, owner, this.quoteMint(record).address, this.deployment.tokenProgram);
+    const tx = seatCloseTx(ref, owner, seat.seatIndex, wallet);
+    return this.built('closeSeat', tx, { market: record.seatArena, owner, seatIndex: seat.seatIndex });
   }
 
   /** One order (see placeOrders). */
@@ -747,9 +770,12 @@ export class PerpsClient {
   /** A builder turns one of its seats into its fee seat in the market: the
       seat's index becomes its builder code, and fees on coded orders are
       paid into it.  Irreversible: the seat never trades, rests orders or
-      links again; it only withdraws.  The seat must be isolated, flat and
-      without orders.  Without `seatIndex`, the owner's only empty seat (no
-      collateral, as createSeat leaves it) is used, so a trading seat is
+      links again; it only withdraws.  A fee seat never closes, so a bonded
+      seat's seat bond (the market's seatBond) stays locked for good: it is
+      not refunded, the price of a permanent seat.  The seat must be
+      isolated, flat and without orders.  Without `seatIndex`, the owner's
+      only empty seat (no collateral, as createSeat leaves it: a seat bond
+      is not collateral) is used, so a trading seat is
       never converted by accident: createSeat, then registerBuilderCode,
       from a key kept for building. */
   async registerBuilderCode(params: { market: string; owner: string; seatIndex?: number }): Promise<PerpsBuilt> {
@@ -804,24 +830,23 @@ export class PerpsClient {
     return this.built('revokeBuilder', tx, { market: ref.market.seatArena, owner, seatIndex: seat.seatIndex, cross: !!seat.cross });
   }
 
-  /** Market authority: sets the fee rates (ppm).  An increase of the taker
-      fee or the builder cap takes effect an hour later (getFees shows it
-      pending); decreases, the rebate and the insurance shares apply at once. */
-  async setFees(params: (PerpFeeParams | PerpFeeParamsV2) & { market: string; authority: string }): Promise<PerpsBuilt> {
+  /** Market authority: sets the fee rates (ppm; makerFeePpm signed, < 0 a
+      rebate).  An increase of the taker fee, the builder cap or the maker
+      fee (a rebate cut) takes effect an hour later (getFees shows it
+      pending); decreases and the insurance shares apply at once. */
+  async setFees(params: PerpFeeParams & { market: string; authority: string }): Promise<PerpsBuilt> {
     const { market, authority: rawAuthority, ...rates } = params;
-    const v2 = 'makerFeePpm' in rates && rates.makerFeePpm !== undefined;
-    const problem = v2 ? perpFeeParamsV2Problem(rates as PerpFeeParamsV2) : perpFeeParamsProblem(rates as PerpFeeParams);
+    const problem = perpFeeParamsProblem(rates);
     if (problem) throw new Error(problem);
     const authority = normalizeAddress(rawAuthority);
     const { state } = await this.getMarket(market, { source: 'rpc' });
     this.requireMarketAuthority(market, state, authority);
     if (state.fees.platformBound) {
-      const maker = v2 ? (rates as PerpFeeParamsV2).makerFeePpm : perpMarketMakerFeePpm({ makerRebatePpm: (rates as PerpFeeParams).makerRebatePpm });
-      const bounds = perpPlatformMarketFeesProblem(state, await this.getPlatformConfig(), rates.takerFeePpm, maker);
+      const bounds = perpPlatformMarketFeesProblem(state, await this.getPlatformConfig(), rates.takerFeePpm, rates.makerFeePpm);
       if (bounds) throw new Error(bounds);
     }
     const ref = this.marketRef(market, state);
-    const tx = v2 ? marketSetFeesV2Tx(ref, authority, rates as PerpFeeParamsV2) : marketSetFeesTx(ref, authority, rates as PerpFeeParams);
+    const tx = marketSetFeesTx(ref, authority, rates);
     return this.built('setFees', tx, { market: this.market(market).seatArena, owner: authority });
   }
 
@@ -851,7 +876,10 @@ export class PerpsClient {
       settles the seat's funding first and moves at most what a withdrawal
       could take; an isolated seat is refused up front beyond its settled
       collateral.  Allowed while the market is frozen for bad debt (it is
-      how a frozen market recovers).  `seatIndex` picks one of the owner's
+      how a frozen market recovers): on an oracle-mark market it repays the
+      bad debt at once; on one with a mark account (ema_book, dated) it only
+      adds to insurance and resolveBadDebt then pays the debt, a dated
+      market's once it is SETTLED (perpInsuranceDepositRepays).  `seatIndex` picks one of the owner's
       seats (a builder can pay in from its fee seat). */
   async depositInsurance(params: { market: string; owner: string; amount?: string; amountAtoms?: PerpsAmount; seatIndex?: number }): Promise<PerpsBuilt> {
     const owner = normalizeAddress(params.owner);
@@ -881,19 +909,34 @@ export class PerpsClient {
     return this.built('resolveBadDebt', tx, { market: record.seatArena });
   }
 
-  /** Market authority: sets the loss waterfall parameters (bps): the
+  /** Market authority: sets the loss waterfall parameters (bps) through a
+      config bundle (the INSURANCE family; market_config_propose): the
       per-lot loss charge cap per 8 hour epoch, the insurance draw budget
-      per epoch and the reward for liquidating a bankrupt isolated seat.
-      Refused up front outside the market's limits (perpRiskParamsProblem). */
-  async setRiskParams(params: PerpRiskParams & { market: string; authority: string }): Promise<PerpsBuilt> {
-    const { market, authority: rawAuthority, ...risk } = params;
+      per epoch, the reward for liquidating a bankrupt isolated seat and
+      the per-liquidation insurance cap (ifLiqCapBps, default: unchanged).
+      It applies in the transaction when it only reduces risk or the
+      market's config timelock is 0; otherwise the market's config account
+      stores it until the timelock passes (anyone then applies it:
+      marketConfigApplyTx).  Refused up front outside the market's limits
+      (perpRiskParamsProblem). */
+  async setRiskParams(params: PerpRiskParams & { ifLiqCapBps?: number; market: string; authority: string }): Promise<PerpsBuilt> {
+    const { market, authority: rawAuthority, ifLiqCapBps, ...risk } = params;
     const authority = normalizeAddress(rawAuthority);
     const record = this.market(market);
-    const { state } = await this.getMarket(market, { source: 'rpc' });
+    const [{ state }, config] = await Promise.all([
+      this.getMarket(market, { source: 'rpc' }),
+      derivePerpMarketConfigAddress({ marketAddress: record.seatArena, perpProgramAddress: this.deployment.perpProgram }).then(async ({ address }) => ({
+        address,
+        exists: await accountExists(this.thru, address),
+      })),
+    ]);
     this.requireMarketAuthority(market, state, authority);
     const problem = perpRiskParamsProblem(state, risk);
     if (problem) throw new Error(problem);
-    const tx = marketSetRiskParamsTx(this.marketRef(market, state), authority, risk);
+    const bundle = perpConfigBundle({ insurance: { ...risk, ifLiqCapBps: ifLiqCapBps ?? state.risk.ifLiqCapBps } });
+    /* The config account stores a bundle that waits: created with a proof the first time. */
+    const proof = config.exists ? undefined : await getStateProof(this.thru, config.address, 'market config account');
+    const tx = marketConfigProposeTx(this.marketRef(market, state), authority, bundle, { config: config.address, proof, label: 'set risk params (config bundle)' });
     return this.built('setRiskParams', tx, { market: record.seatArena, owner: authority });
   }
 
@@ -931,9 +974,14 @@ export class PerpsClient {
   }
 
   /** A positive quote amount: `amount` in the market's quote units or `amountAtoms`. */
-  private quoteAmount(record: PerpDeploymentMarket, params: { amount?: string; amountAtoms?: PerpsAmount }): { mint: PerpDeployment['quoteMints'][number]; amount: bigint } {
+  private quoteMint(record: PerpDeploymentMarket): PerpDeployment['quoteMints'][number] {
     const mint = this.deployment.quoteMints.find((entry) => entry.symbol === record.quoteSymbol);
     if (!mint) throw new Error(`no quote mint ${record.quoteSymbol}`);
+    return mint;
+  }
+
+  private quoteAmount(record: PerpDeploymentMarket, params: { amount?: string; amountAtoms?: PerpsAmount }): { mint: PerpDeployment['quoteMints'][number]; amount: bigint } {
+    const mint = this.quoteMint(record);
     const amount = exactlyOne({ amount: params.amount, amountAtoms: params.amountAtoms }, (key, value) =>
       key === 'amount' ? parseUnits(String(value), mint.decimals) : toAtoms(value as PerpsAmount, 'amountAtoms'),
     );

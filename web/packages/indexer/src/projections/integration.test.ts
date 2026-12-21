@@ -153,6 +153,19 @@ describe.skipIf(!url)('projection ownership and commits (real Postgres)', () => 
     await expect(broken.run(() => null!, new AbortController().signal, {})).rejects.toThrow('database failed');
     expect(await sql`SELECT * FROM indexer_raw_events`).toHaveLength(3);
     expect((await w.progress('history'))?.eventId).toBe(event(3).eventId);
+    // A projection that keeps its own record takes no claims and decides what is new: event 2 has history's claim but no effect and is applied,
+    // event 7 is already stored, and event 3 stays quarantined although its parse now succeeds.
+    await sql`INSERT INTO test_effects VALUES(${event(7).eventId},7)`;
+    const own = defineEventProjection({ name: 'own', tables, writer: w, startSlot: 0n, filterFactory: () => ({}) as any,
+      parse: e => e.payload![0],
+      stored: async (ids, ctx) => (await ctx.tx.sql`SELECT id FROM test_effects WHERE id=ANY(${ids}::text[])`).map(r => r.id as string),
+      commit: async (id, ctx, e) => { await ctx.tx.db.insert(effects).values({ id: e.eventId, value: id }); },
+    });
+    source.events = [event(2), event(5), event(3), event(5), event(6), event(7)];
+    await own.run(() => null!, new AbortController().signal, {});
+    await own.run(() => null!, new AbortController().signal, {});
+    expect((await sql`SELECT id FROM test_effects WHERE value>1 ORDER BY value`).map(r => r.id)).toEqual([event(2), event(5), event(6), event(7)].map(e => e.eventId));
+    expect(await sql`SELECT * FROM indexer_raw_events`).toHaveLength(3);
     await close(w);
   });
   it('commits ready events in order in one transaction, all or none, and claims a repeated id once', async () => {

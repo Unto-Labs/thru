@@ -2,7 +2,7 @@ import { createEventReplay, type ChainClientFactory, type Event } from '@thru/re
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { ProcessorStatusObserver } from '../runtime/status';
 import type { AccountGroup, AccountProjectionOptions, EventProjectionOptions, Observation } from './define';
-import { FatalProjectionError, QuarantineInput } from './writer';
+import { FatalProjectionError, QuarantineInput, type CommitContext } from './writer';
 import { isSourceUnreachable, SourceBackoff } from '../runtime/backoff';
 
 export interface AccountProjectionState {
@@ -190,6 +190,12 @@ async function* readyBatches<T>(source: AsyncIterable<T>, max: number): AsyncGen
   }
 }
 
+/* The ids of a batch that a projection keeping its own record has neither stored nor quarantined. */
+async function unstored(options: EventProjectionOptions<any, any, any>, ctx: CommitContext<any, any>, ids: string[]) {
+  const [stored, quarantined] = await Promise.all([options.stored!(ids, ctx), options.writer.quarantined(ctx.tx.sql, ids)]);
+  const held = new Set([...stored, ...quarantined]);
+  return new Set(ids.filter(id => !held.has(id)));
+}
 /* Counts what the replay yields, so the lane knows when every event it
    received before the replay reported history read has committed. */
 async function* counted<T>(source: AsyncIterable<T>, seen: { received: number }) {
@@ -220,7 +226,7 @@ export async function runEvents(options: EventProjectionOptions<any, any, any>, 
   };
   const replay = createEventReplay({ clientFactory: factory, startSlot, historyConnections: HISTORY_CONNECTIONS,
     onStreaming: () => { seen.streamingAt ??= seen.received; maybeLive(); },
-    // Overlap live delivery on restart; durable claims suppress duplicate effects.
+    // Overlap live delivery on restart; durable claims, or the projection's own record, suppress duplicate effects.
     // The bound holds one page per history connection (at most 64 MiB at 4 KiB per event).
     filter: options.filterFactory(), signal: stop.signal, resubscribeOnEnd: true, pageSize: 1000,
     maxBufferedItems: HISTORY_CONNECTIONS * 1000, maxEventBytes: 4096 });
@@ -239,12 +245,13 @@ export async function runEvents(options: EventProjectionOptions<any, any, any>, 
       observer.onPhase?.({ phase: 'commit', slot: last.slot! });
       try {
         await options.writer.transaction(async ctx => {
-          // The envelope is the source event; its payload is stored once, in the payload column.
-          const claimed = await options.writer.claimEvents(ctx.tx.sql, events.map(event =>
-            ({ id: event.eventId, slot: String(event.slot), payload: event.payload ?? new Uint8Array(), envelope: { ...event, payload: undefined } })));
+          const fresh = options.stored ? await unstored(options, ctx, events.map(event => event.eventId))
+            // The envelope is the source event; its payload is stored once, in the payload column.
+            : await options.writer.claimEvents(ctx.tx.sql, events.map(event =>
+              ({ id: event.eventId, slot: String(event.slot), payload: event.payload ?? new Uint8Array(), envelope: { ...event, payload: undefined } })));
           for (const { event, result, quarantined } of batch) {
             // delete: a repeated id in one batch takes effect once, as sequential claims would.
-            if (!claimed.delete(event.eventId)) continue;
+            if (!fresh.delete(event.eventId)) continue;
             if (quarantined) await options.writer.quarantine(ctx, event.eventId, quarantined.message, event.payload ?? new Uint8Array());
             else if (result !== null) await options.commit(result, ctx, event);
             await options.writer.publishOver(ctx, PUBLICATION_BYTES);

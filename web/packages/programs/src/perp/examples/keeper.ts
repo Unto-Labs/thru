@@ -47,7 +47,7 @@ async function tick(symbol: string): Promise<void> {
 
   /* Funding: the program refuses the crank unless a sample or a round is due. */
   const nowNs = BigInt(Date.now()) * 1_000_000n;
-  if (perpFundingEnabled(state) && (perpFundingRoundDue(state.funding, nowNs) || perpFundingSampleDue(state.funding, nowNs))) {
+  if (perpFundingEnabled(state) && (perpFundingRoundDue(state, nowNs) || perpFundingSampleDue(state, nowNs))) {
     const { signature } = await perps.send(fundingUpdateTx(perps.marketRef(symbol, state)), signer);
     console.log(`${symbol}: funding update ${signature}`);
   }

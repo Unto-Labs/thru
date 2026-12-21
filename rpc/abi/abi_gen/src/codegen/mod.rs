@@ -79,7 +79,9 @@ pub fn generate_all(resolver: &TypeResolver) -> Result<(), Box<dyn std::error::E
     }
 
     let ts_generator = ts::TypeScriptCodeGenerator::new(ts_options);
-    ts_generator.emit_code(&ts_types_with_ir, None);
+    for file in ts_generator.emit_code(&ts_types_with_ir, None)? {
+        std::fs::write(format!("{}/{}", OUTPUT_DIR, file.name), file.contents)?;
+    }
     println!("[✓] Generated TypeScript code: {}/types.ts", OUTPUT_DIR);
 
     println!("[✓] Code generation complete!");

@@ -122,6 +122,8 @@ tokio-test = "0.4"
 tempfile = "3.8"
 wiremock = "0.6"
 assert_matches = "1.5"
+# A TLS Developers origin other than dev.thru.org for faucet API-key tests.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 
 # Signing keys stored in the macOS Keychain (`--store keychain`); other
 # platforms have no Keychain signing backend.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { POST_MESSAGE_REQUEST_TYPES } from '../protocol';
+import { ErrorCode, POST_MESSAGE_REQUEST_TYPES } from '../protocol';
 import type { TelemetryClient } from '../telemetry';
 import { IframeManager, walletIframeAllow } from './IframeManager';
 
@@ -455,6 +455,107 @@ describe('IframeManager', () => {
       expect.objectContaining({ type: 'wallet:developer-mode', enabled: true }),
       'https://app.tid.sh'
     );
+    manager.destroy();
+  });
+
+  it('asks the wallet to withdraw a pending request when its signal aborts', async () => {
+    const { manager, frameId, iframe } = await readyManager();
+    const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    const request = {
+      id: 'request-withdrawn',
+      type: POST_MESSAGE_REQUEST_TYPES.GET_CONNECTION_STATE,
+      origin: window.location.origin,
+      payload: {},
+    } as const;
+    const approval = new AbortController();
+
+    const resultPromise = manager.sendMessage(request, approval.signal);
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+    approval.abort();
+
+    expect(postMessage).toHaveBeenLastCalledWith(
+      {
+        type: 'wallet:cancel-request',
+        origin: window.location.origin,
+        frameId,
+        requestId: request.id,
+      },
+      'https://app.tid.sh'
+    );
+    dispatchWalletMessage(frameId, {
+      id: request.id,
+      success: false,
+      error: { code: 'USER_REJECTED', message: 'User rejected the request' },
+    });
+    await expect(resultPromise).rejects.toMatchObject({ code: 'USER_REJECTED' });
+    manager.destroy();
+  });
+
+  it('does not withdraw a request the wallet has already answered', async () => {
+    const { manager, frameId, iframe } = await readyManager();
+    const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    const request = {
+      id: 'request-answered',
+      type: POST_MESSAGE_REQUEST_TYPES.GET_CONNECTION_STATE,
+      origin: window.location.origin,
+      payload: {},
+    } as const;
+    const approval = new AbortController();
+
+    const resultPromise = manager.sendMessage(request, approval.signal);
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+    dispatchWalletMessage(frameId, {
+      id: request.id,
+      success: true,
+      result: { status: 'disconnected', accounts: [], selectedAccount: null },
+    });
+    await resultPromise;
+    approval.abort();
+
+    expect(postMessage).toHaveBeenCalledOnce();
+    manager.destroy();
+  });
+
+  it('rejects a success the wallet sends after the request was withdrawn', async () => {
+    const { manager, frameId, iframe } = await readyManager();
+    const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    const request = {
+      id: 'request-crossing',
+      type: POST_MESSAGE_REQUEST_TYPES.GET_CONNECTION_STATE,
+      origin: window.location.origin,
+      payload: {},
+    } as const;
+    const approval = new AbortController();
+    const result = manager.sendMessage(request, approval.signal);
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+    approval.abort();
+    dispatchWalletMessage(frameId, {
+      id: request.id,
+      success: true,
+      result: { status: 'disconnected', accounts: [], selectedAccount: null },
+    });
+    await expect(result).rejects.toMatchObject({ code: ErrorCode.USER_REJECTED });
+    manager.destroy();
+  });
+
+  it('rejects an already withdrawn request without sending it', async () => {
+    const { manager, iframe } = await readyManager();
+    const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    const approval = new AbortController();
+    approval.abort();
+
+    await expect(
+      manager.sendMessage(
+        {
+          id: 'request-never-sent',
+          type: POST_MESSAGE_REQUEST_TYPES.GET_CONNECTION_STATE,
+          origin: window.location.origin,
+          payload: {},
+        },
+        approval.signal
+      )
+    ).rejects.toMatchObject({ code: 'USER_REJECTED' });
+    expect(postMessage).not.toHaveBeenCalled();
     manager.destroy();
   });
 

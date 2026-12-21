@@ -82,7 +82,7 @@ const useStyles = makeStyles((c) => ({
   },
   pressed: { backgroundColor: c.bgMuted },
   layer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
   },

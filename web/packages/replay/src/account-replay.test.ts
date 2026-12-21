@@ -271,7 +271,8 @@ describe("account-owner replay reconnect cleanup", () => {
         from_slot: "100",
         error: expect.objectContaining({
           name: "DeferredAccountFetchError",
-          message: "Replay stream reconnect catch-up failed to fetch 1 account",
+          message: "Replay stream reconnect catch-up failed to fetch 1 account: seq mismatch",
+          cause: expect.objectContaining({ message: "seq mismatch" }),
           failures: [{ addressHex: "23", error: expect.objectContaining({ message: "seq mismatch" }) }],
         }),
       })
@@ -455,7 +456,7 @@ describe("account-owner replay reconnect cleanup", () => {
       slots.push(((await iterator.next()).value as { account: { slot: bigint } }).account.slot);
     }
     expect(slots).toEqual(accounts.slice(0, 1_000).map((account) => account.meta!.lastUpdatedSlot));
-    const deferredFailure = expect(iterator.next()).rejects.toThrow("Backfill failed to fetch 1 account");
+    const deferredFailure = expect(iterator.next()).rejects.toThrow("Backfill failed to fetch 1 account: unavailable");
     await vi.advanceTimersByTimeAsync(60_000);
     await deferredFailure;
 

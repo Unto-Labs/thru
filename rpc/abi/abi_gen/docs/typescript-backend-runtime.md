@@ -55,6 +55,42 @@ that level ignoring case. So `cases.Foo` and `cases.foo` are `cases/Foo` and
 imports between packages follow the allocated directories
 (`test_ts_package_dirs_never_collide`).
 
+Each package directory holds (`TypeScriptCodeGenerator::emit_files`):
+
+- `types.runtime.ts`: the runtime template with its top-level declarations
+  exported;
+- `<TypeName>.ts`, one per top-level type: its classes (nested ones such as
+  enum variant `_Inner` classes included), builder and registrations,
+  importing the runtime names and the sibling types it uses (other packages'
+  types through their `types` barrel);
+- `types.ts`: `export * from "./<TypeName>"` for every type, in ABI order, so
+  importers see the same names at the same path as before.
+
+An ABI change touches only the files of the types it changes. A type's file
+is named after it (`ts::ts_type_file_names`); a type named `types`, in any
+case, gets `_` appended so it cannot collide with the barrel. Two types that
+would share a file on a case-insensitive file system, as names that differ
+only by case do (`Foo`, `foo`), fail codegen with an error naming both
+(`test_ts_case_only_type_names_fail_codegen`). Regeneration removes the
+generated files of types that are gone (`abi codegen` deletes only files with
+the generator header) and replaces the others through a temporary file.
+
+A type file imports `types.runtime.ts`, which imports nothing generated, and
+the sibling types its type refers to: the type references in its definition
+(`collect_typeref_dependencies`), the same walk that finds imports from
+other packages. A type whose name merely appears in the code, such as a type
+named `Params` or `length`, is not imported
+(`test_ts_type_named_like_a_generated_property_is_not_an_import`). Type
+containment has no cycles, so every file finishes loading before any file
+that uses it. The generator checks this before writing anything
+(`ts::check_type_file_cycles`): an import cycle fails codegen with an error
+naming the types in it.
+`type_library_typescript_type_files_load_first` also loads every
+type-library type file as the first module in Node. Generated bindings are
+committed and GitHub refuses a push that creates a file over 1 MiB, so
+`scripts/gen-ts-abi-bindings.sh` fails if any generated file is over 900 KiB,
+which only a single very large type can cause.
+
 ## Runtime Highlights
 
 `runtime_template.ts` embeds:

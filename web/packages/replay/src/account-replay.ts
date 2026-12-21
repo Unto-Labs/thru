@@ -94,8 +94,15 @@ interface DeferredAccountFetchFailure {
 class DeferredAccountFetchError extends Error {
   readonly failures: DeferredAccountFetchFailure[];
 
+  /* Names the first failure, so a rate limit or node error reads in the log
+     line itself and not only under `failures`. */
   constructor(scope: string, failures: DeferredAccountFetchFailure[]) {
-    super(scope + " failed to fetch " + failures.length.toString() + " account" + (failures.length === 1 ? "" : "s"));
+    const first = failures[0].error;
+    super(
+      scope + " failed to fetch " + failures.length.toString() + " account" + (failures.length === 1 ? "" : "s") +
+        ": " + (first instanceof Error ? first.message : String(first)),
+      { cause: first }
+    );
     this.name = "DeferredAccountFetchError";
     this.failures = failures;
   }

@@ -70,7 +70,9 @@ function context(indexes: Array<[Uint8Array, number]>) {
   };
 }
 
-const RATES: PerpFeeParams = { takerFeePpm: 300, makerRebatePpm: 100, builderFeeCapPpm: 0, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0 };
+const RATES: PerpFeeParams = { takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 0, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0 };
+/* The rest of a market's fee state, zero. */
+const NOTHING_PENDING = { pendingMakerFeePpm: 0, pendingMaker: false, platformBound: false, platformFeeBalance: 0n };
 
 describe('perp fee math', () => {
   it('rounds ppm like perp_floor_ppm / perp_ceil_ppm', () => {
@@ -97,7 +99,7 @@ describe('perp fee math', () => {
   });
 
   it('charges 10 ppm on three 19,400 fills one atom in total', () => {
-    const quote = perpQuoteTakerFees({ ...RATES, takerFeePpm: 10, makerRebatePpm: 0 }, [19_400n, 19_400n, 19_400n]);
+    const quote = perpQuoteTakerFees({ ...RATES, takerFeePpm: 10, makerFeePpm: 0 }, [19_400n, 19_400n, 19_400n]);
     expect(quote.fills.map((fill) => fill.takerFee)).toEqual([1n, 0n, 0n]);
     expect(quote.takerFee).toBe(1n);
   });
@@ -115,16 +117,17 @@ describe('perp fee math', () => {
   });
 
   it('applies a pending increase once due', () => {
-    const fees: PerpMarketFees = { ...RATES, pendingTakerFeePpm: 500, pendingBuilderFeeCapPpm: 20, pendingActivationNs: 1_000n };
+    const fees: PerpMarketFees = { ...RATES, ...NOTHING_PENDING, pendingTakerFeePpm: 500, pendingBuilderFeeCapPpm: 20, pendingActivationNs: 1_000n };
     expect(perpEffectiveFeeRates({ fees }, 999n)).toMatchObject({ takerFeePpm: 300, builderFeeCapPpm: 0 });
-    expect(perpEffectiveFeeRates({ fees }, 1_000n)).toMatchObject({ takerFeePpm: 500, builderFeeCapPpm: 20, makerRebatePpm: 100 });
+    expect(perpEffectiveFeeRates({ fees }, 1_000n)).toMatchObject({ takerFeePpm: 500, builderFeeCapPpm: 20, makerFeePpm: -100 });
   });
 
   it('validates and applies market_set_fees like fee_params_valid / fee_set', () => {
     expect(perpFeeParamsProblem(RATES)).toBeNull();
     expect(perpFeeParamsProblem({ ...RATES, takerFeePpm: PERP_FEE_MAX_PPM + 1 })).toMatch(/takerFeePpm/);
     expect(perpFeeParamsProblem({ ...RATES, builderFeeCapPpm: PERP_FEE_MAX_PPM + 1 })).toMatch(/builderFeeCapPpm/);
-    expect(perpFeeParamsProblem({ ...RATES, makerRebatePpm: 301 })).toMatch(/makerRebatePpm/);
+    expect(perpFeeParamsProblem({ ...RATES, makerFeePpm: -301 })).toMatch(/makerFeePpm/);
+    expect(perpFeeParamsProblem({ ...RATES, makerFeePpm: PERP_FEE_MAX_PPM + 1 })).toMatch(/makerFeePpm/);
     expect(perpFeeParamsProblem({ ...RATES, feeInsuranceSharePpm: 1_000_001 })).toMatch(/feeInsuranceSharePpm/);
 
     /* From zero: an increase is pending for the delay; the rebate may not
@@ -132,33 +135,33 @@ describe('perp fee math', () => {
        rest of it waits as the pending maker fee. */
     const now = 5_000n;
     const zero: PerpMarketFees = {
-      takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
-      pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n,
+      takerFeePpm: 0, makerFeePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
+      pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n, ...NOTHING_PENDING,
     };
     expect(perpFeesAfterSet(zero, now, RATES)).toMatchObject({
-      takerFeePpm: 0, makerFeePpm: 0, makerRebatePpm: 0, pendingTakerFeePpm: 300, pendingMaker: true, pendingMakerFeePpm: -100,
-      pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS, accountType: 6,
+      takerFeePpm: 0, makerFeePpm: 0, pendingTakerFeePpm: 300, pendingMaker: true, pendingMakerFeePpm: -100,
+      pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS,
     });
-    expect(perpEffectiveFeeRates({ fees: perpFeesAfterSet(zero, now, RATES)! }, now + PERP_FEE_INCREASE_DELAY_NS)).toMatchObject({ takerFeePpm: 300, makerRebatePpm: 100 });
-    const pending = perpFeesAfterSet(zero, now, { ...RATES, makerRebatePpm: 0, builderFeeCapPpm: 50 })!;
+    expect(perpEffectiveFeeRates({ fees: perpFeesAfterSet(zero, now, RATES)! }, now + PERP_FEE_INCREASE_DELAY_NS)).toMatchObject({ takerFeePpm: 300, makerFeePpm: -100 });
+    const pending = perpFeesAfterSet(zero, now, { ...RATES, makerFeePpm: 0, builderFeeCapPpm: 50 })!;
     expect(pending).toEqual({
-      takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0,
+      takerFeePpm: 0, makerFeePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0,
       pendingTakerFeePpm: 300, pendingBuilderFeeCapPpm: 50, pendingActivationNs: now + PERP_FEE_INCREASE_DELAY_NS,
-      makerFeePpm: 0, pendingMakerFeePpm: 0, pendingMaker: false, platformBound: false, platformFeeBalance: 0n, accountType: 2,
+      pendingMakerFeePpm: 0, pendingMaker: false, platformBound: false, platformFeeBalance: 0n,
     });
     /* After the delay the increase is in effect; a decrease applies at once
        and drops nothing else. */
     const later = now + PERP_FEE_INCREASE_DELAY_NS;
     expect(perpEffectiveFeeRates({ fees: pending }, later)).toMatchObject({ takerFeePpm: 300, builderFeeCapPpm: 50 });
     const lowered = perpFeesAfterSet(pending, later, { ...RATES, takerFeePpm: 200, builderFeeCapPpm: 50 })!;
-    expect(lowered).toMatchObject({ takerFeePpm: 200, makerRebatePpm: 100, builderFeeCapPpm: 50, pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n });
+    expect(lowered).toMatchObject({ takerFeePpm: 200, makerFeePpm: -100, builderFeeCapPpm: 50, pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n });
     /* Before the delay: a rate at or below the one in effect cancels its
        pending increase; a request that still raises a rate restarts the
        delay. */
-    expect(perpFeesAfterSet(pending, now + 1n, { ...RATES, takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 50 })).toMatchObject({
+    expect(perpFeesAfterSet(pending, now + 1n, { ...RATES, takerFeePpm: 0, makerFeePpm: 0, builderFeeCapPpm: 50 })).toMatchObject({
       takerFeePpm: 0, pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 50, pendingActivationNs: now + 1n + PERP_FEE_INCREASE_DELAY_NS,
     });
-    expect(perpFeesAfterSet(pending, now + 1n, { ...RATES, takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 0 })).toMatchObject({
+    expect(perpFeesAfterSet(pending, now + 1n, { ...RATES, takerFeePpm: 0, makerFeePpm: 0, builderFeeCapPpm: 0 })).toMatchObject({
       pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n,
     });
   });
@@ -205,7 +208,7 @@ describe('perp fee math', () => {
 
 describe('perp fee events', () => {
   it('parses the FEE event (type 18) with its fill maps', () => {
-    const data = new Uint8Array(8 + 176);
+    const data = new Uint8Array(8 + 280);
     const view = new DataView(data.buffer);
     view.setBigUint64(0, BigInt(PERP_EVENT_FEE), true);
     data.set(key(40), 8); /* market */
@@ -220,7 +223,8 @@ describe('perp fee events', () => {
     amounts.forEach((amount, i) => view.setBigUint64(64 + i * 8, amount, true));
     view.setBigUint64(152, (1n << 1n) | (1n << 63n), true); /* waived_map[0] */
     view.setBigUint64(160, 1n << 1n, true); /* waived_map[1]: fill 65 */
-    view.setBigUint64(168, 1n, true); /* maker_fee_map[0] */
+    view.setBigUint64(176, 1n, true); /* maker_fee_map[1]: fill 64 */
+    view.setInt32(8 + 176, -100, true); /* maker_fee_ppm: the signed maker fee */
     expect(parsePerpEvent(data)).toMatchObject({
       variant: 'fee',
       market: address(40),
@@ -230,6 +234,7 @@ describe('perp fee events', () => {
       builderSeatIndex: 9,
       takerFeePpm: 300,
       makerRebatePpm: 100,
+      makerFeePpm: -100,
       builderFeePpm: 40,
       notional: 291_970n,
       takerFee: 88n,
@@ -243,7 +248,7 @@ describe('perp fee events', () => {
       feeBalance: 1_045n,
       insuranceBalance: 9_015n,
       waivedFills: [1, 63, 65],
-      makerBuilderFeeFills: [0],
+      makerBuilderFeeFills: [64],
     });
     data[48] = 1;
     data[49] = 0;
@@ -305,9 +310,10 @@ describe('perp fee instruction builders', () => {
     expect(bytes.length).toBe(24);
     expect([...bytes.subarray(0, 4)]).toEqual([PERP_INSTRUCTION_MARKET_SET_FEES, 1, 0, 0]);
     const view = new DataView(bytes.buffer, bytes.byteOffset);
-    expect([4, 8, 12, 16, 20].map((offset) => view.getUint32(offset, true))).toEqual([300, 100, 50, 250_000, 500_000]);
+    expect([4, 12, 16, 20].map((offset) => view.getUint32(offset, true))).toEqual([300, 50, 250_000, 500_000]);
+    expect(view.getInt32(8, true)).toBe(-100); /* the signed maker fee: a rebate of 100 */
     expect(PerpInstruction.from_array(bytes)!.payload().asMarketSetFees()!.get_liq_insurance_share_ppm()).toBe(500_000);
-    expect(() => createPerpMarketSetFeesInstruction({ marketRecordIndex: 1, ...RATES, makerRebatePpm: 301 })).toThrow(/makerRebatePpm/);
+    expect(() => createPerpMarketSetFeesInstruction({ marketRecordIndex: 1, ...RATES, makerFeePpm: -301 })).toThrow(/makerFeePpm/);
   });
 
   it('fee claim is 16 bytes with the amount at offset 8', async () => {

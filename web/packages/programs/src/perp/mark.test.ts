@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 import {
   MarkInitInstruction,
   PERP_ACCOUNT_TYPE_MARK,
-  PERP_ACCOUNT_TYPE_MARKET_V3,
+  PERP_ACCOUNT_TYPE_MARKET,
+  PERP_SEAT_ARENA_ENTRIES_OFFSET,
   PERP_EVENT_MARK,
   PERP_MARK_ACCOUNT_SIZE,
   PERP_MARK_FLAG_FALLBACK_SETTLE,
   PERP_MARK_PHASE_BLENDING,
+  PERP_MARK_PHASE_SETTLED,
   PERP_MARK_PHASE_SETTLING,
   PERP_MARK_SOURCE_DATED,
   PERP_MARK_SOURCE_EMA_BOOK,
@@ -29,12 +31,21 @@ import {
   perpExpiryStatus,
   perpGraduationStatus,
   perpMarkAlphaQ32,
+  perpMarkBasisRate,
+  perpMarkBasisStepQ32,
   perpMarkBasisUpdate,
+  perpMarkSettleHaircut,
+  perpMarkSettlementDue,
+  PERP_MARK_LIMITS,
   perpMarkBlend,
   perpMarkCrank,
   perpMarkEmaUpdate,
   perpMarkRead,
   perpMarkSettlementFix,
+  perpMarkSettlementLatePx,
+  perpMarkResolveBadDebtProblem,
+  perpMarkCapAtoms,
+  perpMarkMoveAtoms,
   perpMarkStep,
   perpMarkTermsProblem,
   perpMarketUsesMarkAccount,
@@ -55,6 +66,7 @@ interface TraceRun {
   flags: number;
   moveCapBps: number;
   basisCapBps: number;
+  basisRateBps: number;
   emaWindowNs: string;
   bandMin: string;
   bandMax: string;
@@ -76,6 +88,7 @@ function stateFrom(run: TraceRun, s: TraceState): PerpMarkState {
     flags: run.flags,
     moveCapBps: run.moveCapBps,
     basisCapBps: run.basisCapBps,
+    basisRateBps: run.basisRateBps,
     market: '',
     creator: '',
     origin: new Uint8Array(32),
@@ -116,8 +129,14 @@ function stateFrom(run: TraceRun, s: TraceState): PerpMarkState {
     settlePrice: b('settlePrice'),
     settledSeats: 0n,
     settleShortLots: 0n,
+    settleCursor: 0,
+    settleProfit: 0n,
+    settleHaircut: 0n,
   };
 }
+
+/* The max mark age of the recorded runs (120 s). */
+const MAX_AGE = 120_000_000_000n;
 
 const COMPARED = ['mark', 'ema', 'emaFrac', 'basis', 'basisFrac', 'index', 'lastUpdateNs', 'lastSampleNs', 'twapSum', 'twapDtNs', 'twapLastNs', 'twapLastPx', 'settlePrice', 'phase'] as const;
 
@@ -129,9 +148,11 @@ describe('mark math: replay of the program (LiteVM trace)', () => {
   const trace = JSON.parse(readFileSync(FIXTURE, 'utf8')) as { runs: Array<TraceRun | Record<string, string>> };
   const runs = trace.runs.filter((r): r is TraceRun => 'steps' in r);
 
-  it('covers the EMA, the blend and the dated basis and TWAP', () => {
-    expect(runs.map((r) => r.name)).toEqual(['ema_book crank', 'ema_book blend', 'dated']);
-    expect(runs.every((r) => r.steps.length > 30)).toBe(true);
+  it('covers the EMA, the blend, sparse cranks and the dated basis and TWAP', () => {
+    expect(runs.map((r) => r.name)).toEqual(['ema_book crank', 'ema_book blend', 'ema_book sparse blend', 'dated']);
+    /* The sparse blend: three cranks 110 s apart, each more than one cap
+       (the move cap is per minute since the last update). */
+    expect(runs.every((r) => r.steps.length > (r.name === 'ema_book sparse blend' ? 2 : 30))).toBe(true);
   });
 
   for (const run of runs) {
@@ -145,6 +166,7 @@ describe('mark math: replay of the program (LiteVM trace)', () => {
           impactAsk: BigInt(step.impactAsk),
           oracleMark: step.oracleMark === null ? undefined : BigInt(step.oracleMark),
           priceCap: BigInt(run.priceCap),
+          maxMarkAgeNs: MAX_AGE,
         });
         expect(pick(state)).toEqual(pick(stateFrom(run, step.out)));
       }
@@ -155,7 +177,7 @@ describe('mark math: replay of the program (LiteVM trace)', () => {
     const dated = runs.find((r) => r.name === 'dated')!;
     const settlement = trace.runs.find((r) => (r as { name: string }).name === 'dated settlement') as Record<string, string>;
     const last = stateFrom(dated, dated.steps[dated.steps.length - 1]!.out);
-    const fixed = perpMarkSettlementFix(last, BigInt(settlement.nowNs), BigInt(settlement.openInterestLots))!;
+    const fixed = perpMarkSettlementFix(last, BigInt(settlement.nowNs), BigInt(settlement.openInterestLots), MAX_AGE)!;
     expect(fixed.phase).toBe(PERP_MARK_PHASE_SETTLING);
     expect(fixed.settlePrice).toBe(BigInt(settlement.settlePrice));
     expect(fixed.twapDtNs).toBe(BigInt(settlement.twapDtNs));
@@ -167,12 +189,80 @@ describe('mark math: reference values (test_mark.c "Mark math")', () => {
   const W = 300_000_000_000n;
   it('matches the C unit values', () => {
     expect(perpMarkAlphaQ32(W, W)).toBe(1n << 31n);
-    expect(perpMarkStep(1000n, 2000n, 100)).toBe(1010n);
+    expect(perpMarkStep(1000n, 2000n, perpMarkCapAtoms(1000n, 100))).toBe(1010n);
+    /* The move cap per minute since the last update: a minute at least,
+       an hour at most, at least one atom. */
+    const S = 1_000_000_000n;
+    expect([perpMarkMoveAtoms(1000n, 100, 0n), perpMarkMoveAtoms(1000n, 100, 60n * S), perpMarkMoveAtoms(1000n, 100, 90n * S)]).toEqual([10n, 10n, 15n]);
+    expect([perpMarkMoveAtoms(1000n, 100, 3600n * S), perpMarkMoveAtoms(1000n, 100, 7200n * S)]).toEqual([600n, 600n]);
+    expect([perpMarkMoveAtoms(50n, 100, 0n), perpMarkMoveAtoms(50n, 100, 600n * S)]).toEqual([1n, 5n]);
+    expect(perpMarkMoveAtoms((1n << 64n) - 1n, PERP_MARK_LIMITS.moveCapMaxBps, 3600n * S)).toBe((1n << 64n) - 1n);
+    expect([perpMarkStep(1000n, 2000n, perpMarkMoveAtoms(1000n, 100, 150n * S)), perpMarkStep(1000n, 0n, perpMarkMoveAtoms(1000n, 100, 150n * S))]).toEqual([1025n, 975n]);
     expect(perpMarkBlend(200n, 100n, 5n, 10n)).toBe(150n);
     expect(perpMarkEmaUpdate(1000n, 0n, 900n, W, W, 10000, 1n, 10000n)).toEqual([950n, 0n]);
     expect(perpMarkEmaUpdate(950n, 0n, 5000n, W, W, 100, 1n, 10000n)).toEqual([959n, 0n]);
     expect(perpMarkBasisUpdate(0n, 0n, -100n, W, W, 1000n)).toEqual([-50n, 0n]);
     expect(perpMarkBasisUpdate(-50n, 0n, -100n, W, W, 60n)).toEqual([-60n, 0n]);
+    /* The rate step: 5 bps of 20000 a minute = 10 atoms; 9 minutes count
+       as the window (5). */
+    const M = 60_000_000_000n;
+    expect(perpMarkBasisStepQ32(20000n, 5, M, W)).toBe(10n << 32n);
+    expect(perpMarkBasisStepQ32(20000n, 5, 9n * M, W)).toBe(50n << 32n);
+    expect(perpMarkBasisUpdate(0n, 0n, 1000n, 9n * M, W, 5000n, perpMarkBasisStepQ32(20000n, 5, 9n * M, W))).toEqual([50n, 0n]);
+    expect(perpMarkBasisUpdate(50n, 0n, -1000n, M, W, 5000n, perpMarkBasisStepQ32(20000n, 5, M, W))).toEqual([40n, 0n]);
+    expect(perpMarkBasisRate({ basisRateBps: 0 })).toBe(PERP_MARK_LIMITS.basisRateDefaultBps);
+  });
+
+  it('values a winner\'s settlement haircut as the program does', () => {
+    expect(perpMarkSettleHaircut(100n, 50n, 200n)).toBe(25n);
+    expect(perpMarkSettleHaircut(1n, 1n, 3n)).toBe(1n);
+    expect(perpMarkSettleHaircut(100n, 500n, 200n)).toBe(100n);
+    expect(perpMarkSettleHaircut(100n, 0n, 200n)).toBe(0n);
+  });
+
+  it('fixes a settlement price only from a reading within the max mark age', () => {
+    const dated = (JSON.parse(readFileSync(FIXTURE, 'utf8')) as { runs: TraceRun[] }).runs.find((r) => r.name === 'dated')!;
+    const s = stateFrom(dated, dated.steps[dated.steps.length - 1]!.out);
+    const stale = { ...s, twapLastNs: s.settleAtNs - MAX_AGE - 1n };
+    expect(() => perpMarkSettlementFix(stale, s.settleAtNs, 0n, MAX_AGE)).toThrow(/max mark age/);
+    /* latePx (an ema_book market's EMA) stands for the window after the sample went stale. */
+    const late = perpMarkSettlementFix({ ...stale, twapSum: 0n, twapDtNs: 0n, twapLastNs: s.settleAtNs - s.settleWindowNs - MAX_AGE }, s.settleAtNs, 0n, MAX_AGE, 300n)!;
+    expect(late.settlePrice).toBe(300n);
+    expect(perpMarkSettlementDue(s, s.settleAtNs - 1n)).toBe(false);
+    /* After settleAt + max age without such a reading: the fresh part of the
+       window alone, whenever the fix is sent (here none: the held sample). */
+    const gap = { ...stale, twapSum: 0n, twapDtNs: 0n, twapLastNs: s.settleAtNs - s.settleWindowNs - MAX_AGE, twapLastPx: 200n };
+    expect(perpMarkSettlementFix(gap, s.settleAtNs + MAX_AGE + 1n, 0n, MAX_AGE)!.settlePrice).toBe(200n);
+    expect(perpMarkSettlementFix(gap, s.settleAtNs + 3_600_000_000_000n, 0n, MAX_AGE)!.settlePrice).toBe(200n);
+  });
+
+  it('fixes a dated price from the account alone, never the reading the cranker sends (test_mark_review.c held reading / late price)', () => {
+    const dated = (JSON.parse(readFileSync(FIXTURE, 'utf8')) as { runs: TraceRun[] }).runs.find((r) => r.name === 'dated')!;
+    const s = stateFrom(dated, dated.steps[dated.steps.length - 1]!.out);
+    const gap = { ...s, twapSum: 0n, twapDtNs: 0n, twapLastNs: s.settleAtNs - s.settleWindowNs - MAX_AGE, twapLastPx: 200n };
+    expect(perpMarkSettlementLatePx(gap, MAX_AGE)).toBe(0n);
+    const crank = (nowNs: bigint, oracleMark?: bigint) =>
+      perpMarkCrank(gap, { nowNs, impactBid: 0n, impactAsk: 0n, oracleMark, priceCap: 1_000_000n, maxMarkAgeNs: MAX_AGE });
+    /* Within settleAt + max age a crank with a print (300 just after expiry)
+       fixes nothing, as settle_seat. */
+    expect(() => crank(s.settleAtNs + 1n, 300n)).toThrow(/max mark age/);
+    expect(() => crank(s.settleAtNs + 1n)).toThrow(/max mark age/);
+    /* After it, every print and none fix the fresh part (200). */
+    for (const px of [undefined, 300n, 400n]) expect(crank(s.settleAtNs + MAX_AGE + 1n, px).settlePrice).toBe(200n);
+    expect(perpMarkSettlementFix(gap, s.settleAtNs + MAX_AGE + 1n, 0n, MAX_AGE, perpMarkSettlementLatePx(gap, MAX_AGE))!.settlePrice).toBe(200n);
+    /* An ema_book market's EMA stands for its stale tail, through either entry point. */
+    const ema = { ...gap, markSource: PERP_MARK_SOURCE_EMA_BOOK, flags: PERP_MARK_FLAG_FALLBACK_SETTLE, ema: 250n };
+    expect(perpMarkSettlementLatePx(ema, MAX_AGE)).toBe(250n);
+    expect(perpMarkSettlementLatePx({ ...ema, twapLastNs: s.settleAtNs }, MAX_AGE)).toBe(0n);
+  });
+
+  it('refuses resolve_bad_debt from expiry until settled (test_mark_review.c resolver waits)', () => {
+    const dated = (JSON.parse(readFileSync(FIXTURE, 'utf8')) as { runs: TraceRun[] }).runs.find((r) => r.name === 'dated')!;
+    const s = stateFrom(dated, dated.steps[dated.steps.length - 1]!.out);
+    expect(perpMarkResolveBadDebtProblem(s, s.settleAtNs - 1n)).toBeNull();
+    expect(perpMarkResolveBadDebtProblem(s, s.settleAtNs)).toMatch(/settling/);
+    expect(perpMarkResolveBadDebtProblem({ ...s, phase: PERP_MARK_PHASE_SETTLING }, s.settleAtNs - 1n)).toMatch(/settling/);
+    expect(perpMarkResolveBadDebtProblem({ ...s, phase: PERP_MARK_PHASE_SETTLED }, s.settleAtNs + 1n)).toBeNull();
   });
 
   it('reads stale, expired and fresh marks as the program does', () => {
@@ -231,7 +321,7 @@ function markAccountBytes(): Uint8Array {
 }
 
 describe('mark ABI: accounts', () => {
-  it('decodes a mark_v1 account through the ABI reader and the SDK parser', () => {
+  it('decodes a mark account through the ABI reader and the SDK parser', () => {
     const bytes = markAccountBytes();
     const root = PerpProgramAccount.from_array(bytes)!;
     expect(root.get_account_type()).toBe(PERP_ACCOUNT_TYPE_MARK);
@@ -245,10 +335,10 @@ describe('mark ABI: accounts', () => {
     expect(perpGraduationStatus(ms, 2_000n + 150_000_000_000n)).toMatchObject({ phase: 'blending', oracleWeightBps: 5000 });
   });
 
-  it('decodes a market_v3 header: mark source at byte 319', () => {
-    const bytes = new Uint8Array(512 + 128);
+  it('decodes a market header: mark source at byte 319', () => {
+    const bytes = new Uint8Array(PERP_SEAT_ARENA_ENTRIES_OFFSET);
     const v = new DataView(bytes.buffer);
-    bytes[0] = PERP_ACCOUNT_TYPE_MARKET_V3;
+    bytes[0] = PERP_ACCOUNT_TYPE_MARKET;
     v.setBigUint64(8, 97n, true); /* lot */
     v.setBigUint64(16, 2n, true); /* tick */
     v.setBigUint64(32, 2000n, true); /* price cap */
@@ -260,12 +350,11 @@ describe('mark ABI: accounts', () => {
     v.setBigUint64(288, 120_000_000_000n, true);
     bytes[319] = PERP_MARK_SOURCE_DATED;
     const root = PerpProgramAccount.from_array(bytes)!;
-    expect(root.payload().asMarketV3()!.get_market().get_mark_source()).toBe(PERP_MARK_SOURCE_DATED);
+    expect(root.payload().asMarketV1()!.get_market().get_mark_source()).toBe(PERP_MARK_SOURCE_DATED);
     const market = parsePerpMarketAccount(bytes);
     expect(market.markSource).toBe(PERP_MARK_SOURCE_DATED);
     expect(getMarkSource(market)).toBe('dated');
     expect(perpMarketUsesMarkAccount(market)).toBe(true);
-    expect(market.fees.accountType).toBe(PERP_ACCOUNT_TYPE_MARKET_V3);
   });
 });
 

@@ -95,7 +95,10 @@ export class EmbeddedThruChain implements IThruChain {
     return response.result.signingContext;
   }
 
-  async signTransaction(transaction: ThruTransactionIntent): Promise<string> {
+  async signTransaction(
+    transaction: ThruTransactionIntent,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<string> {
     const walletAddress =
       transaction.walletAddress ?? this.provider.getSelectedAccount()?.address;
     let signingSessionId = transaction.signingSessionId;
@@ -131,6 +134,7 @@ export class EmbeddedThruChain implements IThruChain {
           transaction,
           walletAddress ?? session?.walletAddress,
           signingSessionId,
+          options.signal,
         );
       } catch (error) {
         if (!signingSessionId || !isSigningSessionUnavailable(error))
@@ -144,6 +148,7 @@ export class EmbeddedThruChain implements IThruChain {
           transaction,
           walletAddress ?? session?.walletAddress,
           undefined,
+          options.signal,
         );
       }
     } finally {
@@ -283,18 +288,21 @@ export class EmbeddedThruChain implements IThruChain {
     const generation = this.iframeManager.getNetworkGeneration();
     return {
       ...descriptor,
-      signTransaction: (transaction) => {
+      signTransaction: (transaction, options) => {
         if (generation !== this.iframeManager.getNetworkGeneration())
           return Promise.reject(
             new Error(
               "Wallet network changed; reconnect and create a new signing session.",
             ),
           );
-        return this.signTransaction({
-          ...transaction,
-          walletAddress: transaction.walletAddress ?? descriptor.walletAddress,
-          signingSessionId: descriptor.id,
-        });
+        return this.signTransaction(
+          {
+            ...transaction,
+            walletAddress: transaction.walletAddress ?? descriptor.walletAddress,
+            signingSessionId: descriptor.id,
+          },
+          options,
+        );
       },
       revoke: () => {
         if (generation !== this.iframeManager.getNetworkGeneration())
@@ -311,6 +319,7 @@ export class EmbeddedThruChain implements IThruChain {
     transaction: ThruTransactionIntent,
     walletAddress?: string,
     signingSessionId?: string,
+    signal?: AbortSignal,
   ): Promise<string> {
     const response = await this.iframeManager.sendMessage({
       id: createRequestId(),
@@ -324,10 +333,11 @@ export class EmbeddedThruChain implements IThruChain {
         readOnlyAddresses: transaction.readOnlyAddresses,
         review: transaction.review,
         feePayerPublicKey: transaction.feePayerPublicKey,
+        expectedWalletNonce: transaction.expectedWalletNonce?.toString(),
         signingSessionId,
       },
       origin: window.location.origin,
-    });
+    }, signal);
     return response.result.signedTransaction;
   }
 }

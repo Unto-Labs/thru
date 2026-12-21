@@ -608,7 +608,7 @@ fn create_rpc_client(config: &Config) -> Result<Client, CliError> {
         .insecure(config.insecure)
         .http_endpoint(rpc_url)
         .timeout(timeout)
-        .auth_token(config.rpc_auth_token())
+        .auth_token(config.rpc_auth_token()?)
         .announce_pending_signature(config.announce_pending_signature)
         .build()
         .map_err(|e| CliError::TransactionSubmission(format!("Failed to create RPC client: {}", e)))

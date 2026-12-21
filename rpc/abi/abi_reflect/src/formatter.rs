@@ -1,5 +1,8 @@
+use crate::limits::display_budget;
+use crate::parser::json_len;
 use crate::synthetic::{
-    evaluate_struct, SyntheticContext, SyntheticFailure, SyntheticOutcome, SyntheticValue,
+    evaluate_struct, CopyBudget, SyntheticContext, SyntheticFailure, SyntheticOutcome,
+    SyntheticValue,
 };
 use crate::types::ReflectedTypeKind;
 use crate::value::{PrimitiveValue, ReflectedValue, Value};
@@ -120,7 +123,8 @@ pub fn format_reflection_with_options(
 ) -> FormattedReflection {
     let type_name = resolve_type_name(root).unwrap_or("unknown").to_string();
     let kind = value_kind(root.get_value()).map(|k| k.to_string());
-    let value = format_node_with_options(root, None, 0, options);
+    let copies = CopyBudget::new(root);
+    let value = format_node_with_options(root, None, 0, options, &copies);
 
     let byte_range = if options.include_byte_offsets {
         root.type_info
@@ -131,7 +135,22 @@ pub fn format_reflection_with_options(
     };
 
     let mut display = Vec::new();
-    collect_display_cards(root, None, &mut Vec::new(), options, &mut display);
+    let mut left = display_budget(json_len(&value));
+    /* Past the budget the cards only repeat the value, which a reader shows
+     * instead of a partial list. */
+    if collect_display_cards(
+        root,
+        None,
+        &mut Vec::new(),
+        options,
+        &copies,
+        &mut display,
+        &mut left,
+    )
+    .is_none()
+    {
+        display.clear();
+    }
 
     FormattedReflection {
         type_name,
@@ -147,6 +166,7 @@ fn format_node_with_options(
     explicit_type_name: Option<&str>,
     base_offset: u64,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
 ) -> JsonValue {
     match node.get_value() {
         Value::Primitive(value) => {
@@ -159,7 +179,7 @@ fn format_node_with_options(
         Value::Struct { fields } => {
             let type_name = explicit_type_name.or_else(|| resolve_type_name(node));
             let struct_value =
-                format_struct_with_options(node, fields, type_name, base_offset, options);
+                format_struct_with_options(node, fields, type_name, base_offset, options, copies);
             apply_type_name_with_options(
                 struct_value,
                 type_name,
@@ -174,7 +194,7 @@ fn format_node_with_options(
                     return format_bytes_with_format(&bytes, format, base_offset, options);
                 }
             }
-            format_array_with_options(elements, base_offset, options)
+            format_array_with_options(elements, base_offset, options, copies)
         }
         Value::Enum {
             variant_name,
@@ -186,9 +206,10 @@ fn format_node_with_options(
             base_offset,
             node.type_info.size,
             options,
+            copies,
         ),
         Value::Union { variants } => {
-            format_union_with_options(variants, base_offset, node.type_info.size, options)
+            format_union_with_options(variants, base_offset, node.type_info.size, options, copies)
         }
         Value::SizeDiscriminatedUnion {
             variant_name,
@@ -199,10 +220,15 @@ fn format_node_with_options(
             base_offset,
             node.type_info.size,
             options,
+            copies,
         ),
-        Value::TypeRef { target_name, value } => {
-            format_node_with_options(value, Some(target_name.as_str()), base_offset, options)
-        }
+        Value::TypeRef { target_name, value } => format_node_with_options(
+            value,
+            Some(target_name.as_str()),
+            base_offset,
+            options,
+            copies,
+        ),
     }
 }
 
@@ -212,6 +238,7 @@ fn format_struct_with_options(
     type_name: Option<&str>,
     base_offset: u64,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
 ) -> JsonValue {
     let mut map = Map::new();
 
@@ -255,7 +282,7 @@ fn format_struct_with_options(
         };
         map.insert(
             name.clone(),
-            format_field_with_options(name, value, fields, field_offset, options),
+            format_field_with_options(name, value, fields, field_offset, options, copies),
         );
     }
 
@@ -265,7 +292,7 @@ fn format_struct_with_options(
         .as_ref()
         .filter(|display| !display.synthetic.is_empty())
     {
-        map = insert_synthetic_fields(map, fields, display, options);
+        map = insert_synthetic_fields(map, fields, display, options, copies);
     }
 
     /* Apply well-known type enrichment via registry */
@@ -314,10 +341,14 @@ fn format_struct_with_options(
     JsonValue::Object(map)
 }
 
-fn synthetic_context(options: &FormatOptions) -> SyntheticContext<'_> {
+fn synthetic_context<'a>(
+    options: &'a FormatOptions,
+    copies: &'a CopyBudget<'a>,
+) -> SyntheticContext<'a> {
     SyntheticContext {
         account_addresses: options.account_addresses.as_deref(),
         registry: options.well_known_registry.as_ref(),
+        copies: Some(copies),
     }
 }
 
@@ -328,14 +359,15 @@ fn insert_synthetic_fields(
     fields: &[(String, ReflectedValue)],
     display: &StructDisplay,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
 ) -> Map<String, JsonValue> {
-    let ctx = synthetic_context(options);
+    let ctx = synthetic_context(options, copies);
     let outcomes = evaluate_struct(display, fields, &ctx);
     let mut map = Map::new();
     for position in 0..=fields.len() {
         for (field, (name, outcome)) in display.synthetic.iter().zip(&outcomes) {
             if field.position == position {
-                map.insert(name.clone(), synthetic_json(outcome, options));
+                map.insert(name.clone(), synthetic_json(outcome, options, copies));
             }
         }
         if let Some((name, _)) = fields.get(position) {
@@ -353,9 +385,15 @@ fn insert_synthetic_fields(
 
 /* A computed value formats like a wire value of its type, with no bytes
  * behind it, so never with byte offsets. */
-fn synthetic_json(outcome: &SyntheticOutcome, options: &FormatOptions) -> JsonValue {
+fn synthetic_json(
+    outcome: &SyntheticOutcome,
+    options: &FormatOptions,
+    copies: &CopyBudget<'_>,
+) -> JsonValue {
     match outcome {
-        Ok(SyntheticValue::Value(node)) => format_node_with_options(node, None, 0, &plain(options)),
+        Ok(SyntheticValue::Value(node)) => {
+            format_node_with_options(node, None, 0, &plain(options), copies)
+        }
         Ok(SyntheticValue::None) => JsonValue::Null,
         Err(failure) => json!({ failure.status(): failure.message() }),
     }
@@ -407,14 +445,17 @@ fn display_of(map: &Map<String, JsonValue>) -> Option<(String, String)> {
     ))
 }
 
-/* Walk the tree and build one card per struct that has a display name. */
+/* Walk the tree and build one card per struct that has a display name,
+ * taking each card's JSON bytes from `left`. None when they run out. */
 fn collect_display_cards(
     node: &ReflectedValue,
     explicit_type_name: Option<&str>,
     path: &mut Vec<String>,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
     out: &mut Vec<DisplayCard>,
-) {
+    left: &mut usize,
+) -> Option<()> {
     match node.get_value() {
         Value::Struct { fields } => {
             if let Some(display) = &node.type_info.display {
@@ -422,19 +463,21 @@ fn collect_display_cards(
                     let type_name = explicit_type_name
                         .or_else(|| resolve_type_name(node))
                         .unwrap_or_default();
-                    out.push(build_card(path, type_name, title, fields, display, options));
+                    let card = build_card(path, type_name, title, fields, display, options, copies);
+                    *left = left.checked_sub(json_len(&card))?;
+                    out.push(card);
                 }
             }
             for (name, child) in fields {
                 path.push(name.clone());
-                collect_display_cards(child, None, path, options, out);
+                collect_display_cards(child, None, path, options, copies, out, left)?;
                 path.pop();
             }
         }
         Value::Union { variants } => {
             for (name, child) in variants {
                 path.push(name.clone());
-                collect_display_cards(child, None, path, options, out);
+                collect_display_cards(child, None, path, options, copies, out, left)?;
                 path.pop();
             }
         }
@@ -448,7 +491,7 @@ fn collect_display_cards(
             variant_value,
         } => {
             path.push(variant_name.clone());
-            collect_display_cards(variant_value, None, path, options, out);
+            collect_display_cards(variant_value, None, path, options, copies, out, left)?;
             path.pop();
         }
         Value::Array { elements } => {
@@ -457,15 +500,16 @@ fn collect_display_cards(
                     continue;
                 }
                 path.push(index.to_string());
-                collect_display_cards(child, None, path, options, out);
+                collect_display_cards(child, None, path, options, copies, out, left)?;
                 path.pop();
             }
         }
         Value::TypeRef { target_name, value } => {
-            collect_display_cards(value, Some(target_name), path, options, out);
+            collect_display_cards(value, Some(target_name), path, options, copies, out, left)?;
         }
         Value::Primitive(_) => {}
     }
+    Some(())
 }
 
 fn build_card(
@@ -475,8 +519,9 @@ fn build_card(
     fields: &[(String, ReflectedValue)],
     display: &StructDisplay,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
 ) -> DisplayCard {
-    let ctx = synthetic_context(options);
+    let ctx = synthetic_context(options, copies);
     let outcomes = evaluate_struct(display, fields, &ctx);
     let plain = plain(options);
     let mut rows = Vec::new();
@@ -490,8 +535,8 @@ fn build_card(
                 .clone()
                 .unwrap_or_else(|| field.name.clone());
             let mut row = match outcome {
-                Ok(value) => {
-                    let (kind, value) = classify_value(synthetic_json(&Ok(value.clone()), &plain));
+                Ok(_) => {
+                    let (kind, value) = classify_value(synthetic_json(outcome, &plain, copies));
                     DisplayRow {
                         name: field.name.clone(),
                         label,
@@ -521,8 +566,9 @@ fn build_card(
             .get(name)
             .and_then(|label| label.display_name.clone())
             .unwrap_or_else(|| name.clone());
-        let (kind, value) =
-            classify_value(format_field_with_options(name, value, fields, 0, &plain));
+        let (kind, value) = classify_value(format_field_with_options(
+            name, value, fields, 0, &plain, copies,
+        ));
         rows.push(DisplayRow {
             name: name.clone(),
             label,
@@ -588,9 +634,10 @@ fn format_field_with_options(
     siblings: &[(String, ReflectedValue)],
     field_offset: u64,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
 ) -> JsonValue {
     let Some(format) = &value.type_info.format else {
-        return format_node_with_options(value, None, field_offset, options);
+        return format_node_with_options(value, None, field_offset, options, copies);
     };
 
     if let Some(bytes) = extract_value_bytes(value) {
@@ -598,7 +645,7 @@ fn format_field_with_options(
         return format_bytes_with_format(&bytes, format, field_offset, options);
     }
 
-    format_node_with_options(value, None, field_offset, options)
+    format_node_with_options(value, None, field_offset, options, copies)
 }
 
 fn get_struct_field_offsets(kind: &ReflectedTypeKind) -> std::collections::HashMap<&str, u64> {
@@ -827,6 +874,7 @@ fn format_array_with_options(
     elements: &[ReflectedValue],
     base_offset: u64,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
 ) -> JsonValue {
     if !elements.is_empty() && elements.iter().all(is_u8_element) {
         let bytes: Vec<u8> = elements.iter().filter_map(extract_u8).collect();
@@ -880,7 +928,7 @@ fn format_array_with_options(
             let elem_offset = cumulative_offset;
             let elem_size = reflected_runtime_size(elem).unwrap_or(0);
             cumulative_offset = cumulative_offset.wrapping_add(elem_size);
-            format_node_with_options(elem, None, elem_offset, options)
+            format_node_with_options(elem, None, elem_offset, options, copies)
         })
         .collect();
 
@@ -893,12 +941,13 @@ fn format_union_with_options(
     base_offset: u64,
     size: Option<u64>,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
 ) -> JsonValue {
     let mut map = Map::new();
     for (name, value) in variants {
         map.insert(
             name.clone(),
-            format_node_with_options(value, None, base_offset, options),
+            format_node_with_options(value, None, base_offset, options, copies),
         );
     }
 
@@ -923,6 +972,7 @@ fn format_variant_with_options(
     base_offset: u64,
     size: Option<u64>,
     options: &FormatOptions,
+    copies: &CopyBudget<'_>,
 ) -> JsonValue {
     let mut map = Map::new();
     map.insert(
@@ -931,7 +981,7 @@ fn format_variant_with_options(
     );
     map.insert(
         "value".to_string(),
-        format_node_with_options(variant_value, None, base_offset, options),
+        format_node_with_options(variant_value, None, base_offset, options, copies),
     );
 
     if options.include_byte_offsets {

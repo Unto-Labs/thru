@@ -8,6 +8,8 @@
  * rather than read from bytes, so the formatter treats it like a wire value
  * (well-known enrichment, display forms) with no byte range. */
 
+use crate::limits::synthetic_copy_budget;
+use crate::parser::json_len;
 use crate::types::{ReflectedField, ReflectedType, ReflectedTypeKind};
 use crate::value::{
     PrimitiveValue, PrimitiveValueI16, PrimitiveValueI32, PrimitiveValueI64, PrimitiveValueI8,
@@ -23,6 +25,7 @@ use abi_gen::abi::types::synthetic::{
 use abi_gen::abi::types::{
     IntegralType, PrimitiveType, StructDisplay, SyntheticField, SyntheticType, TypeKind,
 };
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 /* Context a caller may supply. Every field is optional: without it, the
@@ -34,6 +37,44 @@ pub struct SyntheticContext<'a> {
      * the same way the value itself is shown. Without it, structured values
      * cannot go into text. */
     pub registry: Option<&'a WellKnownRegistry>,
+    /* What results may copy of decoded values, shared by every struct of
+     * one value. Past it a field reports an error; without it, copies are
+     * not limited. */
+    pub copies: Option<&'a CopyBudget<'a>>,
+}
+
+/* JSON bytes of decoded values that the synthetic fields of one value may
+ * copy: `synthetic_copy_budget` of the value's own JSON bytes. The value is
+ * measured at the first copy, so formatting a value without one costs
+ * nothing more. */
+#[derive(Debug)]
+pub struct CopyBudget<'a> {
+    value: &'a ReflectedValue,
+    left: Cell<Option<usize>>,
+}
+
+impl<'a> CopyBudget<'a> {
+    pub fn new(value: &'a ReflectedValue) -> Self {
+        Self {
+            value,
+            left: Cell::new(None),
+        }
+    }
+
+    /* Take `bytes`, or empty the budget and return false. */
+    fn take(&self, bytes: usize) -> bool {
+        let left = self
+            .left
+            .get()
+            .unwrap_or_else(|| synthetic_copy_budget(json_len(self.value)));
+        let rest = left.checked_sub(bytes);
+        self.left.set(Some(rest.unwrap_or(0)));
+        rest.is_some()
+    }
+
+    fn spent(&self) -> bool {
+        self.left.get() == Some(0)
+    }
 }
 
 /* A computed value, already checked against the field's return type: a
@@ -132,6 +173,9 @@ struct Evaluator<'a, 'v> {
 /* Largest FixedPoint scale whose 10^scale fits a u64. */
 const MAX_FIXED_POINT_SCALE: u8 = 19;
 
+/* A field's error once its `CopyBudget` is spent. */
+const COPIES_EXHAUSTED: &str = "computed fields copy too many bytes of this value";
+
 /* Most expression levels evaluated at once, counting calls into other
  * fields. Each expression is at most MAX_NESTING deep on its own. */
 const MAX_EVAL_DEPTH: usize = 256;
@@ -143,7 +187,13 @@ fn error<T>(message: impl Into<String>) -> Result<T, SyntheticFailure> {
 impl<'a, 'v> Evaluator<'a, 'v> {
     fn field(&mut self, field: &SyntheticField) -> SyntheticOutcome {
         if let Some(outcome) = self.done.get(&field.name) {
+            if let Ok(SyntheticValue::Value(node)) = outcome {
+                self.charge(node)?;
+            }
             return outcome.clone();
+        }
+        if self.ctx.copies.is_some_and(CopyBudget::spent) {
+            return error(COPIES_EXHAUSTED);
         }
         if self.in_progress.contains(&field.name) {
             return error(format!("'{}' depends on itself", field.name));
@@ -158,7 +208,14 @@ impl<'a, 'v> Evaluator<'a, 'v> {
         let outcome = parse_expression(&field.expression)
             .map_err(|err| SyntheticFailure::Error(format!("invalid expression: {err}")))
             .and_then(|expr| self.eval(&expr))
-            .and_then(|value| coerce(value, &field.return_type, self.ctx.registry));
+            .and_then(|value| coerce(value, &field.return_type, self.ctx.registry))
+            .and_then(|value| {
+                /* The copy is made by now; charging it stops the next. */
+                if let SyntheticValue::Value(node) = &value {
+                    self.charge(node)?;
+                }
+                Ok(value)
+            });
         self.in_progress.pop();
         /* A failure that came from the caller's remaining depth is not this
          * field's own; evaluated from the top it may well succeed. Errors
@@ -167,6 +224,14 @@ impl<'a, 'v> Evaluator<'a, 'v> {
             self.done.insert(field.name.clone(), outcome.clone());
         }
         outcome
+    }
+
+    /* Take one copy of `node` from the caller's budget. */
+    fn charge(&self, node: &ReflectedValue) -> Result<(), SyntheticFailure> {
+        match self.ctx.copies {
+            Some(copies) if !copies.take(json_len(node)) => error(COPIES_EXHAUSTED),
+            _ => Ok(()),
+        }
     }
 
     fn eval(&mut self, expr: &SyntheticExpr) -> Result<Val<'v>, SyntheticFailure> {
@@ -614,7 +679,7 @@ fn money_parts(amount: i128, decimals: i128) -> Result<(i64, i32), SyntheticFail
  * google.type), so they format exactly like the same type read off the wire.
  * ------------------------------------------------------------------------- */
 
-fn type_info(name: &str, kind: ReflectedTypeKind, size: Option<u64>) -> ReflectedType {
+pub(crate) fn type_info(name: &str, kind: ReflectedTypeKind, size: Option<u64>) -> ReflectedType {
     ReflectedType {
         name: name.to_string(),
         kind,

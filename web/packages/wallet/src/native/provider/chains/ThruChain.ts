@@ -330,6 +330,7 @@ export class NativeThruChain implements IThruChain {
         readOnlyAddresses: transaction.readOnlyAddresses,
         review: transaction.review,
         feePayerPublicKey: transaction.feePayerPublicKey,
+        expectedWalletNonce: transaction.expectedWalletNonce?.toString(),
         signingSessionId,
       },
       origin: this.origin,

@@ -50,15 +50,23 @@ https://thru.org/docs/abi/authoring-guide/#program-accounts
 
 ## Deploying
 
-To deploy your program to the Thru blockchain, use the `thru` tools:
+`thru program create` uploads the program and creates it in one command.
+The program's address comes from the seed alone, so use a seed nobody else on
+the network has used, and keep it for upgrades:
 
 ```bash
-# Upload the program
-thru uploader upload <seed> build/thruvm/bin/{{PROGRAM_NAME}}_c.bin
-
-# Create a managed program with its ABI (or pass --dangerously-exclude-abi)
-thru program create <seed> build/thruvm/bin/{{PROGRAM_NAME}}_c.bin --abi <program>.abi.yaml
+SEED=prog_$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
+echo $SEED
+thru program create $SEED build/thruvm/bin/{{PROGRAM_NAME}}_c.bin --dangerously-exclude-abi
 ```
+
+This starter has no instructions, so it deploys without an ABI. Once your
+program has instructions, describe them in `{{PROGRAM_NAME}}.abi.yaml` (see
+https://thru.org/docs/abi/authoring-guide/) and pass
+`--abi {{PROGRAM_NAME}}.abi.yaml` instead of `--dangerously-exclude-abi`. Upgrade
+later with `thru program upgrade $SEED` and the same arguments. The C quickstart
+walks through the whole flow:
+https://thru.org/docs/program-development/building-a-c-program
 
 ## Development
 

@@ -42,6 +42,15 @@ export interface ThruTransactionIntent {
    * otherwise, so a signer switch can never move account 0.
    */
   feePayerPublicKey?: string;
+  /**
+   * The wallet nonce of the account data the instruction was built from, for
+   * an instruction that names an authority by index (such as removing one).
+   * Passkey and Ledger approvals refuse when the wallet's nonce differs from
+   * it, and any key change or passkey-signed transaction moves the nonce. A
+   * passkey also signs over it, so a change after signing makes the
+   * transaction fail.
+   */
+  expectedWalletNonce?: bigint;
   /** @internal Used by ThruSigningSession handles. */
   signingSessionId?: string;
 }

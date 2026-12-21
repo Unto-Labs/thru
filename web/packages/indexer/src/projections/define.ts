@@ -54,6 +54,12 @@ export interface EventProjectionOptions<T extends ProjectionTables, R, M> {
       infrastructure errors retry; FatalProjectionError stops the runtime. */
   parse(event: Event): R | null | Promise<R | null>;
   commit(result: R, ctx: CommitContext<T, M>, event: Event): Promise<void>;
+  /** The ids among `ids` whose effects the projection already holds. With it
+      the lane takes no claims: it asks once per batch and skips those events
+      and the quarantined ones. An event it has applied must stay among them
+      for as long as the lane can deliver it again (a start re-reads the 64
+      slots before the checkpoint), or it is applied a second time. */
+  stored?: (ids: string[], ctx: CommitContext<T, M>) => Promise<Iterable<string>>;
   /** Writes what commit staged. Called before each publication and before the
       transaction commits, so a projection can stage rows per event and write
       them with set-based SQL; staged rows take the current ctx.revision. */

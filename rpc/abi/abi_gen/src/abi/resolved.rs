@@ -158,6 +158,26 @@ struct PendingTypeCheck {
     display: StructDisplay,
 }
 
+/// Most field references the size of one type may depend on. A type takes
+/// over the references of each variable-size type it refers to, so a chain
+/// of unions with two such variants each doubles the count at every level
+/// and a small ABI could exhaust memory. The ABIs in this repo need at most
+/// 6.
+pub const MAX_SIZE_REFS: usize = 1024;
+
+/// Most passes `resolve_all` makes over the unresolved types. A pass costs
+/// up to one resolve of every type, and resolves at least one, so the passes
+/// a document needs depend on how its types refer to each other and on the
+/// order of their names. The ABI files in this repository need at most 5.
+pub const MAX_RESOLVE_PASSES: usize = 64;
+
+/// Most bytes of qualified names (`Type::field::element`) the types of one
+/// document may produce. Each pass names every inline type it resolves this
+/// way, so one long type name over many short fields would otherwise cost
+/// the name's length for every field, at every pass. The ABI files in this
+/// repository produce at most 39,617.
+pub const MAX_QUALIFIED_NAME_BYTES: usize = 4 << 20;
+
 #[derive(Debug)]
 pub struct TypeResolver {
     pub types: HashMap<String, ResolvedType>,
@@ -171,6 +191,8 @@ pub struct TypeResolver {
     /// known.
     pending_type_checks: Vec<PendingTypeCheck>,
     pub resolution_order: Vec<String>,
+    /// Bytes of the qualified names the typedefs added so far produce.
+    qualified_name_bytes: usize,
 }
 
 #[derive(Debug)]
@@ -190,6 +212,27 @@ pub enum ResolutionError {
     },
 }
 
+/// Bytes of the qualified names that naming every inline type under `kind`
+/// produces, where `prefix_len` is the length of the name of `kind` itself.
+/// Follows the naming in `register_kind_formats` and `resolve_type_kind`.
+fn qualified_name_bytes(prefix_len: usize, kind: &TypeKind) -> usize {
+    let named = |name: &str, kind: &TypeKind| {
+        let len = prefix_len.saturating_add(2).saturating_add(name.len());
+        len.saturating_add(qualified_name_bytes(len, kind))
+    };
+    let sum = |sizes: &mut dyn Iterator<Item = usize>| sizes.fold(0, usize::saturating_add);
+    match kind {
+        TypeKind::Struct(t) => sum(&mut t.fields.iter().map(|f| named(&f.name, &f.field_type))),
+        TypeKind::Union(t) => sum(&mut t.variants.iter().map(|v| named(&v.name, &v.variant_type))),
+        TypeKind::Enum(t) => sum(&mut t.variants.iter().map(|v| named(&v.name, &v.variant_type))),
+        TypeKind::SizeDiscriminatedUnion(t) => {
+            sum(&mut t.variants.iter().map(|v| named(&v.name, &v.variant_type)))
+        }
+        TypeKind::Array(t) => named("element", &t.element_type),
+        TypeKind::Primitive(_) | TypeKind::TypeRef(_) => 0,
+    }
+}
+
 impl TypeResolver {
     pub fn new() -> Self {
         Self {
@@ -200,11 +243,18 @@ impl TypeResolver {
             display_errors: Vec::new(),
             pending_type_checks: Vec::new(),
             resolution_order: Vec::new(),
+            qualified_name_bytes: 0,
         }
     }
 
     pub fn add_typedef(&mut self, typedef: TypeDef) {
-        self.register_formats(&typedef.name, &typedef);
+        self.qualified_name_bytes = self
+            .qualified_name_bytes
+            .saturating_add(qualified_name_bytes(typedef.name.len(), &typedef.kind));
+        /* Registering builds the names; `resolve_all` reports the excess. */
+        if self.qualified_name_bytes <= MAX_QUALIFIED_NAME_BYTES {
+            self.register_formats(&typedef.name, &typedef);
+        }
         self.typedefs.insert(typedef.name.clone(), typedef);
     }
 
@@ -289,6 +339,12 @@ impl TypeResolver {
     }
 
     pub fn resolve_all(&mut self) -> Result<(), ResolutionError> {
+        if self.qualified_name_bytes > MAX_QUALIFIED_NAME_BYTES {
+            return Err(ResolutionError::InvalidTypeDefinition(format!(
+                "The types' qualified names, such as `Type::field`, add up to {} bytes, more than the {} supported",
+                self.qualified_name_bytes, MAX_QUALIFIED_NAME_BYTES
+            )));
+        }
         /* Type checks need every typedef, so they run here, not on add. */
         for check in std::mem::take(&mut self.pending_type_checks) {
             let wire: Vec<(&str, &TypeKind)> = check
@@ -317,7 +373,18 @@ impl TypeResolver {
         let total_types = type_names.len();
         let mut missing_types: HashSet<String> = HashSet::new();
 
+        let mut passes = 0;
         while resolved_count < total_types {
+            /* A pass retries every unresolved type and may resolve only one,
+            so without a cap types named against their order cost passes
+            times types attempts. */
+            passes += 1;
+            if passes > MAX_RESOLVE_PASSES {
+                return Err(ResolutionError::InvalidTypeDefinition(format!(
+                    "Resolving the types takes more than {} passes, each of which resolves the types whose references are resolved",
+                    MAX_RESOLVE_PASSES
+                )));
+            }
             let previous_count = resolved_count;
             missing_types.clear();
 
@@ -325,6 +392,15 @@ impl TypeResolver {
                 if !self.types.contains_key(type_name) {
                     match self.try_resolve_type(type_name) {
                         Ok(resolved_type) => {
+                            if let Size::Variable(refs) = &resolved_type.size {
+                                let count: usize = refs.values().map(HashMap::len).sum();
+                                if count > MAX_SIZE_REFS {
+                                    return Err(ResolutionError::InvalidTypeDefinition(format!(
+                                        "Type '{}' has a size that depends on {} field references, more than the {} supported",
+                                        type_name, count, MAX_SIZE_REFS
+                                    )));
+                                }
+                            }
                             self.types.insert(type_name.clone(), resolved_type);
                             self.resolution_order.push(type_name.clone());
                             resolved_count += 1;
@@ -2445,5 +2521,138 @@ mod tests {
             data_params.get("len"),
             Some(&PrimitiveType::Integral(IntegralType::U32))
         );
+    }
+
+    /// `T0` has one size reference, and each `Tn` is a union of two
+    /// references to `T(n-1)`, so `Tn` has 2^n of them.
+    fn union_chain(levels: usize) -> TypeResolver {
+        let mut yaml = String::from(
+            r#"
+- name: T0
+  kind:
+    struct:
+      packed: true
+      fields:
+        - name: n
+          field-type:
+            primitive: u8
+        - name: d
+          field-type:
+            array:
+              size:
+                field-ref:
+                  path: [n]
+              element-type:
+                primitive: u8
+"#,
+        );
+        for level in 1..=levels {
+            let below = level - 1;
+            yaml += &format!(
+                r#"
+- name: T{level}
+  kind:
+    union:
+      packed: true
+      variants:
+        - name: a
+          variant-type:
+            type-ref:
+              name: T{below}
+        - name: b
+          variant-type:
+            type-ref:
+              name: T{below}
+"#
+            );
+        }
+        let mut resolver = TypeResolver::new();
+        for typedef in serde_yml::from_str::<Vec<TypeDef>>(&yaml).expect("typedefs") {
+            resolver.add_typedef(typedef);
+        }
+        resolver
+    }
+
+    #[test]
+    fn size_references_are_capped() {
+        /* 2^10 references is the cap; 2^11 is over it. */
+        union_chain(10).resolve_all().expect("at the cap");
+        match union_chain(11).resolve_all() {
+            Err(ResolutionError::InvalidTypeDefinition(reason)) => {
+                assert!(
+                    reason.contains("'T11'") && reason.contains("2048"),
+                    "{reason}"
+                )
+            }
+            other => panic!("expected the cap to reject T11, got {other:?}"),
+        }
+    }
+
+    /// A chain of `links` type references named against their order, so a
+    /// sorted pass resolves one link: `Z0` is a `u8`, and the link sorted
+    /// before each one refers to it.
+    fn reversed_chain(links: usize) -> TypeResolver {
+        let name = |link: usize| format!("Z{:04}", links - link);
+        let mut yaml = format!("- name: {}\n  kind:\n    primitive: u8\n", name(0));
+        for link in 1..=links {
+            yaml += &format!(
+                "- name: {}\n  kind:\n    type-ref:\n      name: {}\n",
+                name(link),
+                name(link - 1)
+            );
+        }
+        let mut resolver = TypeResolver::new();
+        for typedef in serde_yml::from_str::<Vec<TypeDef>>(&yaml).expect("typedefs") {
+            resolver.add_typedef(typedef);
+        }
+        resolver
+    }
+
+    #[test]
+    fn resolve_passes_are_capped() {
+        /* A chain of n links has n + 1 types and takes one pass for each. */
+        reversed_chain(MAX_RESOLVE_PASSES - 1)
+            .resolve_all()
+            .expect("at the cap");
+        match reversed_chain(MAX_RESOLVE_PASSES).resolve_all() {
+            Err(ResolutionError::InvalidTypeDefinition(reason)) => {
+                assert!(reason.contains("more than 64 passes"), "{reason}")
+            }
+            other => panic!("expected the pass cap, got {other:?}"),
+        }
+    }
+
+    /// A struct named with `name_len` bytes and 4,096 one-byte fields, whose
+    /// qualified names (`<name>::f<i>`) add up to about 4,096 names' length.
+    fn long_named_struct(name_len: usize) -> TypeResolver {
+        let mut yaml = format!(
+            "- name: {}\n  kind:\n    struct:\n      packed: true\n      fields:\n",
+            "N".repeat(name_len)
+        );
+        for field in 0..4096 {
+            yaml += &format!(
+                "        - name: f{field}\n          field-type:\n            primitive: u8\n"
+            );
+        }
+        let mut resolver = TypeResolver::new();
+        for typedef in serde_yml::from_str::<Vec<TypeDef>>(&yaml).expect("typedefs") {
+            resolver.add_typedef(typedef);
+        }
+        resolver
+    }
+
+    #[test]
+    fn qualified_name_bytes_are_capped() {
+        /* 4,096 names of 512 + 7 bytes fit in 4 MiB; of 2,048 + 7, not. */
+        long_named_struct(512).resolve_all().expect("under the cap");
+        match long_named_struct(2048).resolve_all() {
+            Err(ResolutionError::InvalidTypeDefinition(reason)) => {
+                assert!(
+                    reason.contains("more than the 4194304 supported"),
+                    "{reason}"
+                )
+            }
+            other => panic!("expected the qualified-name cap, got {other:?}"),
+        }
     }
 }

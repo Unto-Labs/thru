@@ -63,24 +63,26 @@ export function DepositDocuments(props: WalletSheetDepositDocumentsProps) {
         }}
       >
         <div className="tds-dep__kyc-group">
-          <ul className="tds-dep__documents" role="list">
-            {documents.map(({ name, state }, index) => (
-              <li key={index} className="tds-dep__row tds-dep__document-row">
-                <DocumentIcon />
-                <span className="tds-dep__document-name">{name}</span>
-                {state === "needed" ? (
-                  <Tag>Needed</Tag>
-                ) : (
-                  <span
-                    role="img"
-                    aria-label={state === "added" ? "Added" : "Sent"}
-                  >
-                    <StepGlyph status="done" />
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+          {documents.length > 1 && (
+            <ul className="tds-dep__documents" role="list">
+              {documents.map(({ name, state }, index) => (
+                <li key={index} className="tds-dep__row tds-dep__document-row">
+                  <DocumentIcon />
+                  <span className="tds-dep__document-name">{name}</span>
+                  {state === "needed" ? (
+                    <Tag>Needed</Tag>
+                  ) : (
+                    <span
+                      role="img"
+                      aria-label={state === "added" ? "Added" : "Sent"}
+                    >
+                      <StepGlyph status="done" />
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           <DocumentCapture
             label={label}
             value={file}

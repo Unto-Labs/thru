@@ -201,6 +201,49 @@ fn parser_routes_thru_and_uusd_withdrawals_separately() {
         ])
         .is_ok()
     );
+    let parsed = Cli::try_parse_from([
+        "thru",
+        "auth",
+        "keys",
+        "create",
+        "--name",
+        "fetch",
+        "--scope",
+        "token-api",
+        "--scope",
+        "rpc",
+    ])
+    .unwrap();
+    assert!(matches!(parsed.command, Commands::Auth {
+        subcommand: AuthCommands::Keys {
+            subcommand: AuthKeysCommands::Create { scopes, .. }
+        }
+    } if scopes == ["token-api", "rpc"]));
+    /* `*` next to a surface that needs a grant. */
+    let parsed = Cli::try_parse_from([
+        "thru",
+        "auth",
+        "keys",
+        "create",
+        "--name",
+        "installer",
+        "--scope",
+        "*",
+        "--scope",
+        "node-artifacts",
+    ])
+    .unwrap();
+    assert!(matches!(parsed.command, Commands::Auth {
+        subcommand: AuthCommands::Keys {
+            subcommand: AuthKeysCommands::Create { scopes, .. }
+        }
+    } if scopes == ["*", "node-artifacts"]));
+    let parsed = Cli::try_parse_from(["thru", "auth", "keys", "create", "--name", "ci"]).unwrap();
+    assert!(matches!(parsed.command, Commands::Auth {
+        subcommand: AuthCommands::Keys {
+            subcommand: AuthKeysCommands::Create { scopes, .. }
+        }
+    } if scopes.is_empty()));
     assert!(Cli::try_parse_from(["thru", "auth", "keys", "list"]).is_ok());
     assert!(Cli::try_parse_from(["thru", "auth", "keys", "show"]).is_ok());
     assert!(Cli::try_parse_from(["thru", "auth", "keys", "revoke", "key-1"]).is_ok());
@@ -211,6 +254,21 @@ fn parser_routes_thru_and_uusd_withdrawals_separately() {
         vec!["thru", "auth", "keys", "create", "--agent", "-x"],
         vec!["thru", "auth", "keys", "create", "--agent", "a_b"],
         vec!["thru", "auth", "keys", "create", "--agent", ""],
+        vec![
+            "thru", "auth", "keys", "create", "--name", "x", "--scope", "RPC",
+        ],
+        vec![
+            "thru", "auth", "keys", "create", "--name", "x", "--scope", "rpc_api",
+        ],
+        vec![
+            "thru", "auth", "keys", "create", "--name", "x", "--scope", "",
+        ],
+        vec![
+            "thru", "auth", "keys", "create", "--agent", "codex", "--scope", "rpc",
+        ],
+        vec![
+            "thru", "auth", "keys", "create", "--resume", "--scope", "rpc",
+        ],
         vec![
             "thru",
             "auth",
@@ -239,6 +297,11 @@ fn parser_routes_thru_and_uusd_withdrawals_separately() {
         "THRU_MCP_URL",
         "npx skills add https://thru.org",
         "--no-skill",
+        "--scope <SURFACE>",
+        "--scope token-api --scope rpc",
+        "Without --scope, a key works on every surface that needs no grant",
+        "must be named with --scope",
+        "--scope '*' --scope node-artifacts",
         "--print",
         "--no-wait",
         "thru auth keys create --resume",
@@ -812,33 +875,64 @@ async fn device_polling_waits_for_pending_approval_and_uses_the_public_client() 
 
 #[tokio::test]
 async fn device_slow_down_adds_five_seconds_without_fast_polling() {
-    let server = MockServer::start().await;
-    let developers = Developers::new(&server.uri()).unwrap();
-    device(&server, 20, 1).await;
-    let sequence = Sequence::new(vec![
-        ResponseTemplate::new(400).set_body_json(json!({"error":"slow_down"})),
-        ResponseTemplate::new(200).set_body_json(token_response()),
-    ]);
-    Mock::given(method("POST"))
-        .and(path("/api/auth/oauth2/token"))
-        .respond_with(sequence.clone())
-        .expect(2)
-        .mount(&server)
-        .await;
-    developers.authorize(true, true).await.unwrap();
-    let times = sequence.times.lock().unwrap();
-    assert!(times[1].duration_since(times[0]) >= Duration::from_millis(5950));
+    for (slow_down, gap) in [
+        (
+            ResponseTemplate::new(400).set_body_json(json!({"error":"slow_down"})),
+            5950,
+        ),
+        (
+            ResponseTemplate::new(429).set_body_json(json!({"message":"Too many requests"})),
+            5950,
+        ),
+        (
+            ResponseTemplate::new(429).set_body_string("Too Many Requests"),
+            5950,
+        ),
+        (
+            ResponseTemplate::new(429)
+                .insert_header("x-retry-after", "8")
+                .set_body_json(json!({"message":"Too many requests"})),
+            7950,
+        ),
+        (
+            ResponseTemplate::new(429)
+                .insert_header("retry-after", "8")
+                .set_body_string("Too Many Requests"),
+            7950,
+        ),
+    ] {
+        let server = MockServer::start().await;
+        let developers = Developers::new(&server.uri()).unwrap();
+        device(&server, 20, 1).await;
+        let sequence = Sequence::new(vec![
+            slow_down,
+            ResponseTemplate::new(200).set_body_json(token_response()),
+        ]);
+        Mock::given(method("POST"))
+            .and(path("/api/auth/oauth2/token"))
+            .respond_with(sequence.clone())
+            .expect(2)
+            .mount(&server)
+            .await;
+        developers.authorize(true, true).await.unwrap();
+        let times = sequence.times.lock().unwrap();
+        assert!(times[1].duration_since(times[0]) >= Duration::from_millis(gap));
+    }
 }
 
 #[tokio::test]
 async fn denied_and_expired_device_grants_stop_without_repolling() {
-    for code_value in ["access_denied", "expired_token"] {
+    for (status, code_value) in [
+        (400, "access_denied"),
+        (400, "expired_token"),
+        (429, "access_denied"),
+    ] {
         let server = MockServer::start().await;
         let developers = Developers::new(&server.uri()).unwrap();
         device(&server, 20, 1).await;
         Mock::given(method("POST"))
             .and(path("/api/auth/oauth2/token"))
-            .respond_with(ResponseTemplate::new(400).set_body_json(json!({"error":code_value})))
+            .respond_with(ResponseTemplate::new(status).set_body_json(json!({"error":code_value})))
             .expect(1)
             .mount(&server)
             .await;
@@ -921,6 +1015,37 @@ async fn funding_configuration_failures_are_actionable_and_never_retried() {
         assert!(!error.to_string().contains("must-not-echo"));
         assert_eq!(server.received_requests().await.unwrap().len(), 1);
     }
+}
+
+#[tokio::test]
+async fn funding_with_a_key_not_scoped_to_the_faucet_says_how_to_fix_it() {
+    let server = MockServer::start().await;
+    let developers = Developers::new(&server.uri()).unwrap();
+    Mock::given(method("POST"))
+        .and(path("/api/faucet/fund"))
+        .respond_with(ResponseTemplate::new(403).set_body_json(json!({
+            "success":false,"transactionSignature":null,
+            "error":{"code":"SCOPE_NOT_ALLOWED","message":"This API key is not scoped to the \"faucet\" surface."}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let error = submit_fund(&developers, "thru_scoped", "betanet", "ta-existing", "1")
+        .await
+        .unwrap_err();
+    assert_eq!(code(&error), "SCOPE_NOT_ALLOWED");
+    assert!(matches!(
+        error,
+        CliError::Developers {
+            status: Some(403),
+            ..
+        }
+    ));
+    let text = error.to_string();
+    assert!(text.contains("not scoped to the faucet surface"), "{text}");
+    assert!(text.contains("unset THRU_API_KEY"), "{text}");
+    assert!(!text.contains("thru_scoped"));
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -2252,8 +2377,9 @@ fn org_keys_response() -> Value {
         "organization": {"id": "org-1", "name": "Acme Labs"},
         "organizationLimits": {"weightedRps": 50, "bytesPerSec": 1000000},
         "keys": [
-            {"id":"key-1","name":"ci","prefix":"thru_live_abc","originAllowlist":["app.example.com"],"cliMachine":null,"limits":null,"createdAt":"2026-11-01T00:00:00.000Z","lastUsedAt":null},
+            {"id":"key-1","name":"ci","prefix":"thru_live_abc","originAllowlist":["app.example.com"],"cliMachine":null,"scopes":["token-api","rpc"],"limits":null,"createdAt":"2026-11-01T00:00:00.000Z","lastUsedAt":null},
             {"id":"key-2","name":"thru-cli: laptop","prefix":"thru_live_def","originAllowlist":null,"cliMachine":"laptop","limits":{"weightedRps":10,"bytesPerSec":1000},"createdAt":"2026-11-02T00:00:00.000Z","lastUsedAt":"2026-11-03T00:00:00.000Z"},
+            {"id":"key-3","name":"installer","prefix":"thru_live_ghi","originAllowlist":null,"cliMachine":null,"scopes":["*","node-artifacts"],"limits":null,"createdAt":"2026-11-04T00:00:00.000Z","lastUsedAt":null},
         ],
     })
 }
@@ -2295,11 +2421,36 @@ async fn keys_list_reports_the_organization_its_limits_and_keys_in_snake_case() 
             "organization":{"id":"org-1","name":"Acme Labs"},
             "organization_limits":{"weighted_rps":50,"bytes_per_sec":1000000},
             "keys":[
-                {"id":"key-1","name":"ci","prefix":"thru_live_abc","origin_allowlist":["app.example.com"],"cli_machine":null,"limits":null,"created_at":"2026-11-01T00:00:00.000Z","last_used_at":null},
-                {"id":"key-2","name":"thru-cli: laptop","prefix":"thru_live_def","origin_allowlist":null,"cli_machine":"laptop","limits":{"weighted_rps":10,"bytes_per_sec":1000},"created_at":"2026-11-02T00:00:00.000Z","last_used_at":"2026-11-03T00:00:00.000Z"},
+                {"id":"key-1","name":"ci","prefix":"thru_live_abc","origin_allowlist":["app.example.com"],"cli_machine":null,"scopes":["token-api","rpc"],"limits":null,"created_at":"2026-11-01T00:00:00.000Z","last_used_at":null},
+                /* A server from before scopes: `*`. */
+                {"id":"key-2","name":"thru-cli: laptop","prefix":"thru_live_def","origin_allowlist":null,"cli_machine":"laptop","scopes":["*"],"limits":{"weighted_rps":10,"bytes_per_sec":1000},"created_at":"2026-11-02T00:00:00.000Z","last_used_at":"2026-11-03T00:00:00.000Z"},
+                /* `*` with a surface that needs a grant is reported as is. */
+                {"id":"key-3","name":"installer","prefix":"thru_live_ghi","origin_allowlist":null,"cli_machine":null,"scopes":["*","node-artifacts"],"limits":null,"created_at":"2026-11-04T00:00:00.000Z","last_used_at":null},
             ],
         }})
     );
+}
+
+#[tokio::test]
+async fn keys_list_rejects_malformed_scopes() {
+    let many: Vec<String> = (0..33).map(|index| format!("s{index}")).collect();
+    for scopes in [
+        json!([]),
+        json!(["*", "**"]),
+        json!(["Bad\u{1b}"]),
+        json!("rpc"),
+        json!(many),
+    ] {
+        let server = MockServer::start().await;
+        let (developers, _directory, store) = logged_in(&server).await;
+        let mut body = org_keys_response();
+        body["keys"][0]["scopes"] = scopes.clone();
+        mount_org_keys(&server, ResponseTemplate::new(200).set_body_json(body)).await;
+        let error = auth_keys(&developers, &store, AuthKeysCommands::List)
+            .await
+            .unwrap_err();
+        assert_eq!(code(&error), "INVALID_RESPONSE", "{scopes}");
+    }
 }
 
 #[tokio::test]
@@ -2793,6 +2944,7 @@ fn options(name: Option<&str>, agent: Option<&str>) -> CreateKey {
         name: name.map(str::to_owned),
         agent: agent.map(str::to_owned),
         origins: Vec::new(),
+        scopes: Vec::new(),
         print: false,
         no_skill: false,
         no_browser: true,
@@ -3111,6 +3263,247 @@ async fn keys_create_reports_denial_an_old_server_and_validation_errors() {
     assert_eq!(code(&error), "access_denied");
 }
 
+#[tokio::test]
+async fn keys_create_sends_repeated_scopes_and_reports_them() {
+    let server = MockServer::start().await;
+    let developers = Developers::new(&server.uri()).unwrap();
+    let mut approved = approved_key(None);
+    approved["key"]["scopes"] = json!(["token-api", "rpc"]);
+    mount_key_request(
+        &server,
+        json!({"name":"fetch","machine":"test-machine","scopes":["token-api","rpc"]}),
+        approved,
+    )
+    .await;
+    let mut create = options(Some("fetch"), None);
+    create.scopes = vec!["token-api".into(), "rpc".into()];
+    let (output, shown) = create_key_in(
+        &developers,
+        &create,
+        "test-machine",
+        true,
+        &FakeRunner::default(),
+        || panic!("nothing is installed"),
+    )
+    .await
+    .unwrap();
+    assert!(shown);
+    assert_eq!(
+        output["auth_key"]["key"]["scopes"],
+        json!(["token-api", "rpc"])
+    );
+}
+
+#[tokio::test]
+async fn keys_create_sends_the_wildcard_with_named_surfaces_as_given() {
+    for scopes in [["*", "node-artifacts"], ["node-artifacts", "*"]] {
+        let server = MockServer::start().await;
+        let developers = Developers::new(&server.uri()).unwrap();
+        let mut approved = approved_key(None);
+        approved["key"]["scopes"] = json!(scopes);
+        mount_key_request(
+            &server,
+            json!({"name":"installer","machine":"test-machine","scopes":scopes}),
+            approved,
+        )
+        .await;
+        let mut create = options(Some("installer"), None);
+        create.scopes = scopes.map(str::to_owned).to_vec();
+        let (output, _) = create_key_in(
+            &developers,
+            &create,
+            "test-machine",
+            true,
+            &FakeRunner::default(),
+            || panic!("nothing is installed"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(output["auth_key"]["key"]["scopes"], json!(scopes));
+    }
+}
+
+#[tokio::test]
+async fn keys_create_without_scope_sends_none_and_reports_the_wildcard() {
+    for scopes in [vec![], vec!["*".to_owned()]] {
+        let server = MockServer::start().await;
+        let developers = Developers::new(&server.uri()).unwrap();
+        mount_key_request(
+            &server,
+            json!({"name":"ci","machine":"test-machine"}),
+            approved_key(None),
+        )
+        .await;
+        let mut create = options(Some("ci"), None);
+        create.scopes = scopes;
+        let (output, _) = create_key_in(
+            &developers,
+            &create,
+            "test-machine",
+            true,
+            &FakeRunner::default(),
+            || panic!("nothing is installed"),
+        )
+        .await
+        .unwrap();
+        /* An approved key without scopes (an older server) has `*`. */
+        assert_eq!(output["auth_key"]["key"]["scopes"], json!(["*"]));
+    }
+}
+
+#[tokio::test]
+async fn keys_create_checks_scopes_before_any_request() {
+    let server = MockServer::start().await;
+    let developers = Developers::new(&server.uri()).unwrap();
+    let many: Vec<String> = (0..33).map(|index| format!("s{index}")).collect();
+    for (scopes, agent, expected, text) in [
+        (
+            vec!["RPC"],
+            None,
+            "INVALID_SCOPES",
+            "'RPC' is not a valid surface id",
+        ),
+        (
+            vec!["rpc", "1x"],
+            None,
+            "INVALID_SCOPES",
+            "'1x' is not a valid surface id",
+        ),
+        (
+            vec!["rpc", "rpc"],
+            None,
+            "INVALID_SCOPES",
+            "--scope rpc is given more than once",
+        ),
+        (
+            vec!["*", "rpc", "*"],
+            None,
+            "INVALID_SCOPES",
+            "--scope * is given more than once",
+        ),
+        (
+            vec!["*", "**"],
+            None,
+            "INVALID_SCOPES",
+            "'**' is not a valid surface id",
+        ),
+        (vec!["rpc"], Some("codex"), "SCOPES_NOT_ALLOWED", "--agent"),
+        (
+            vec!["*", "node-artifacts"],
+            Some("codex"),
+            "SCOPES_NOT_ALLOWED",
+            "every surface that needs no grant",
+        ),
+        (
+            many.iter().map(String::as_str).collect(),
+            None,
+            "INVALID_SCOPES",
+            "at most 32",
+        ),
+    ] {
+        let mut create = options(Some("ci"), agent);
+        create.scopes = scopes.iter().map(|scope| scope.to_string()).collect();
+        let error = create_key_in(
+            &developers,
+            &create,
+            "test-machine",
+            true,
+            &FakeRunner::default(),
+            || panic!("nothing is installed"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(code(&error), expected, "{scopes:?}");
+        assert!(error.to_string().contains(text), "{error}");
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn keys_create_shows_the_servers_scope_rejection() {
+    let server = MockServer::start().await;
+    let developers = Developers::new(&server.uri()).unwrap();
+    Mock::given(method("POST"))
+        .and(path("/api/cli/key-requests"))
+        .and(wiremock::matchers::body_json(
+            json!({"name":"ci","machine":"m","scopes":["rpc","nope"]}),
+        ))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({"error":{"code":"UNKNOWN_SURFACE","message":"Surface \"nope\" does not exist."}})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut create = options(Some("ci"), None);
+    create.scopes = vec!["rpc".into(), "nope".into()];
+    let error = create_key_in(
+        &developers,
+        &create,
+        "m",
+        true,
+        &FakeRunner::default(),
+        || panic!("nothing is installed"),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code(&error), "UNKNOWN_SURFACE");
+    assert_eq!(error.to_string(), "Surface \"nope\" does not exist.");
+}
+
+#[test]
+fn approved_keys_with_malformed_scopes_are_refused() {
+    for scopes in [json!([]), json!(["*", "**"]), json!(["Bad"]), json!([1])] {
+        let mut body = approved_key(None);
+        body["key"]["scopes"] = scopes.clone();
+        assert!(
+            matches!(classify_key_poll(200, Some(&body)), KeyPoll::Failed(_)),
+            "{scopes}"
+        );
+    }
+}
+
+#[test]
+fn approved_keys_may_mix_the_wildcard_with_surface_ids() {
+    for scopes in [
+        json!(["*"]),
+        json!(["*", "node-artifacts"]),
+        json!(["rpc", "node-artifacts"]),
+    ] {
+        let mut body = approved_key(None);
+        body["key"]["scopes"] = scopes.clone();
+        assert!(
+            matches!(classify_key_poll(200, Some(&body)), KeyPoll::Approved(_)),
+            "{scopes}"
+        );
+    }
+}
+
+#[test]
+fn saved_key_plans_from_before_scopes_still_load() {
+    let plan: KeyPlan =
+        serde_json::from_value(json!({"name":"ci","agent":null,"print":false,"no_skill":false}))
+            .unwrap();
+    assert!(plan.scopes.is_empty() && plan.valid());
+    let scoped: KeyPlan = serde_json::from_value(
+        json!({"name":"ci","agent":null,"scopes":["rpc"],"print":false,"no_skill":false}),
+    )
+    .unwrap();
+    assert!(scoped.valid());
+    let wildcard: KeyPlan = serde_json::from_value(
+        json!({"name":"ci","agent":null,"scopes":["*","node-artifacts"],"print":false,"no_skill":false}),
+    )
+    .unwrap();
+    assert!(wildcard.valid());
+    for (agent, scopes) in [
+        (json!("codex"), json!(["rpc"])),
+        (json!(null), json!(["Bad"])),
+    ] {
+        let plan: KeyPlan = serde_json::from_value(
+            json!({"name":"ci","agent":agent,"scopes":scopes,"print":false,"no_skill":false}),
+        )
+        .unwrap();
+        assert!(!plan.valid(), "{agent} {scopes}");
+    }
+}
+
 #[test]
 fn key_poll_answers_map_to_states() {
     assert!(matches!(
@@ -3153,6 +3546,20 @@ fn key_poll_answers_map_to_states() {
         classify_key_poll(400, Some(&json!({"error":{"code":"BAD","message":"x"}}))),
         KeyPoll::Failed(_)
     ));
+    /* A requested surface that became unavailable after approval: polling
+    stops, with the server's reason. */
+    match classify_key_poll(
+        400,
+        Some(
+            &json!({"error":{"code":"UNKNOWN_SURFACE","message":"Surface \"nope\" does not exist."}}),
+        ),
+    ) {
+        KeyPoll::Failed(error) => {
+            assert_eq!(code(&error), "UNKNOWN_SURFACE");
+            assert_eq!(error.to_string(), "Surface \"nope\" does not exist.");
+        }
+        other => panic!("{other:?}"),
+    }
     /* An approved key that is not a usable key is never printed or installed. */
     for broken in [
         json!({"status":"approved"}),
@@ -3574,4 +3981,219 @@ fn keys_create_no_wait_and_resume_parse_like_login() {
     ] {
         assert!(Cli::try_parse_from(&args).is_err(), "{args:?}");
     }
+}
+
+#[test]
+fn faucet_and_status_accept_only_thru_api_keys_from_the_environment() {
+    let developers = Developers::new("https://dev.thru.org").unwrap();
+    // Token-shaped, but not a Thru API key: a private network's auth token
+    // is never sent to Developers as a key.
+    for key in ["tk_private_network_token", "thru_", "\0"] {
+        let error = faucet_api_key(Some(key), &developers).unwrap_err();
+        assert_eq!(code(&error), "INVALID_API_KEY", "{key:?}");
+        assert!(!error.to_string().contains("private_network"));
+    }
+}
+
+#[tokio::test]
+async fn status_reports_a_network_token_in_the_api_key_variable_as_malformed() {
+    let developers = Developers::new("https://dev.thru.org").unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let store = Store::fixture(directory.path().join("auth"), &developers.origin());
+    let keys = KeyStore::new(directory.path().join("auth"), &developers.origin());
+    let rpc = Config {
+        env_api_key: Some("tk_private_network_token".into()),
+        ..Config::default()
+    };
+    let status = auth_status(&developers, &store, &keys, &rpc).await.unwrap();
+    let auth = &status["auth"];
+    assert_eq!(auth["status"], STATUS_API_KEY_MALFORMED);
+    assert_eq!(auth["api_key_override_malformed"], true);
+    assert_eq!(auth["faucet_credential"], "api_key_malformed");
+    // RPC's own handling is unchanged: the official endpoint still gets it.
+    assert_eq!(auth["rpc_credential"], "env_api_key");
+    assert!(!status.to_string().contains("tk_private_network_token"));
+}
+
+#[tokio::test]
+async fn rejected_environment_key_says_to_replace_or_unset_it() {
+    let server = MockServer::start().await;
+    let developers = Developers::new(&server.uri()).unwrap();
+    Mock::given(method("POST"))
+        .and(path("/api/faucet/fund"))
+        .and(header("authorization", "Bearer thru_rejected"))
+        .respond_with(ResponseTemplate::new(401).set_body_json(json!({
+            "success":false,
+            "transactionSignature":null,
+            "error":{"code":"INVALID_API_KEY","message":"A valid faucet API key is required."}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let payload =
+        json!({"asset":"thru","network":"betanet","recipientAddress":"ta-existing","amount":"1"});
+    let error = withdraw(&developers, Some("thru_rejected"), &payload)
+        .await
+        .unwrap_err();
+    assert_eq!(code(&error), "INVALID_API_KEY");
+    let message = error.to_string();
+    assert!(message.contains("rejected THRU_API_KEY"), "{message}");
+    assert!(message.contains("unset it"), "{message}");
+    assert!(!message.contains("thru auth status"), "{message}");
+    assert!(!message.contains("thru_rejected"));
+}
+
+#[tokio::test]
+async fn key_failing_the_server_bearer_pattern_is_reported_as_invalid_api_key() {
+    // Well-formed locally, but Developers rejects bearers outside its token
+    // pattern with `INVALID_CREDENTIAL` before looking the key up.
+    for key in ["thru_abc", "thru_ab+c/d="] {
+        let server = MockServer::start().await;
+        let developers = Developers::new(&server.uri()).unwrap();
+        Mock::given(method("POST"))
+            .and(path("/api/faucet/fund"))
+            .and(header("authorization", format!("Bearer {key}")))
+            .respond_with(ResponseTemplate::new(401).set_body_json(json!({
+                "success":false,
+                "transactionSignature":null,
+                "error":{"code":"INVALID_CREDENTIAL","message":"Invalid credential."}
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let payload = json!({"asset":"thru","network":"betanet","recipientAddress":"ta-existing","amount":"1"});
+        let error = withdraw(&developers, Some(key), &payload)
+            .await
+            .unwrap_err();
+        assert_eq!(code(&error), "INVALID_API_KEY", "{key}");
+        let message = error.to_string();
+        assert!(message.contains("rejected THRU_API_KEY"), "{message}");
+        assert!(!message.contains(key), "{message}");
+    }
+}
+
+/// Self-signed certificate and PKCS #8 key for `dev.example.com`, a test
+/// Developers origin that is neither [`DEFAULT_ORIGIN`] nor loopback.
+const TEST_TLS_CERT: &[u8] = include_bytes!("testdata/dev-example-com.cert.der");
+const TEST_TLS_KEY: &[u8] = include_bytes!("testdata/dev-example-com.key.der");
+
+/// Serves one HTTPS request as `dev.example.com` on loopback with a
+/// successful funding response. Returns the address and a receiver for the
+/// request head (request line and headers).
+fn tls_funding_server() -> (std::net::SocketAddr, std::sync::mpsc::Receiver<String>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let config = rustls::ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![rustls::pki_types::CertificateDer::from(
+                TEST_TLS_CERT.to_vec(),
+            )],
+            rustls::pki_types::PrivateKeyDer::Pkcs8(TEST_TLS_KEY.to_vec().into()),
+        )
+        .unwrap();
+        let (socket, _) = listener.accept().unwrap();
+        let connection = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+        let mut stream = rustls::StreamOwned::new(connection, socket);
+        let mut request = Vec::new();
+        let mut buffer = [0; 4096];
+        let head = loop {
+            let read = stream.read(&mut buffer).unwrap();
+            assert!(read > 0, "connection closed before the request ended");
+            request.extend_from_slice(&buffer[..read]);
+            let Some(end) = request.windows(4).position(|window| window == b"\r\n\r\n") else {
+                continue;
+            };
+            let head = String::from_utf8_lossy(&request[..end]).into_owned();
+            let length = head
+                .lines()
+                .filter_map(|line| line.split_once(':'))
+                .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+                .map_or(0, |(_, value)| value.trim().parse::<usize>().unwrap());
+            if request.len() >= end + 4 + length {
+                break head;
+            }
+        };
+        let body = r#"{"success":true,"transactionSignature":"ts_test_funding"}"#;
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        stream.conn.send_close_notify();
+        stream.flush().unwrap();
+        sender.send(head).unwrap();
+    });
+    (address, receiver)
+}
+
+#[tokio::test]
+async fn opted_in_withdrawal_sends_the_environment_key_to_another_origin() {
+    let (address, heads) = tls_funding_server();
+    let client = Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .resolve("dev.example.com", address)
+        .tls_built_in_root_certs(false)
+        .add_root_certificate(reqwest::Certificate::from_der(TEST_TLS_CERT).unwrap())
+        .build()
+        .unwrap();
+    let mut developers = Developers::with_client("https://dev.example.com", client).unwrap();
+    let payload =
+        json!({"asset":"thru","network":"betanet","recipientAddress":"ta-existing","amount":"1"});
+
+    // Not opted in: refused before anything is sent.
+    let error = withdraw(&developers, Some("thru_env_key"), &payload)
+        .await
+        .unwrap_err();
+    assert_eq!(code(&error), "API_KEY_WITHHELD");
+
+    developers.send_api_key = true;
+    let result = withdraw(&developers, Some("thru_env_key"), &payload)
+        .await
+        .unwrap();
+    assert_eq!(result["transactionSignature"], "ts_test_funding");
+    // The only request the server saw is the opted-in one, with the key.
+    let head = heads.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert!(head.starts_with("POST /api/faucet/fund "), "{head}");
+    assert!(
+        head.lines().any(|line| line
+            .split_once(':')
+            .is_some_and(|(name, value)| name.eq_ignore_ascii_case("authorization")
+                && value.trim() == "Bearer thru_env_key")),
+        "{head}"
+    );
+    assert!(heads.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn environment_key_without_the_faucet_scope_says_so() {
+    let server = MockServer::start().await;
+    let developers = Developers::new(&server.uri()).unwrap();
+    Mock::given(method("POST"))
+        .and(path("/api/faucet/fund"))
+        .respond_with(ResponseTemplate::new(403).set_body_json(json!({
+            "success":false,
+            "transactionSignature":null,
+            "error":{"code":"SCOPE_NOT_ALLOWED","message":"This API key is not scoped to the \"faucet\" surface."}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let payload =
+        json!({"asset":"thru","network":"betanet","recipientAddress":"ta-existing","amount":"1"});
+    let error = withdraw(&developers, Some("thru_rpc_only"), &payload)
+        .await
+        .unwrap_err();
+    assert_eq!(code(&error), "SCOPE_NOT_ALLOWED");
+    let message = error.to_string();
+    assert!(message.contains("`faucet` in its scopes"), "{message}");
+    assert!(!message.contains("thru_rpc_only"));
 }

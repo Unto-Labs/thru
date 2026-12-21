@@ -71,7 +71,7 @@ it("lists the requested documents and keeps Send with passkey disabled before se
   expect(onSubmit).not.toHaveBeenCalled();
 });
 
-it("marks the selected document as Added and enables sending", async () => {
+it("hides the single-document list and enables sending after selection", async () => {
   const onSubmit = vi.fn();
   function Documents() {
     const [file, setFile] = React.useState<File | null>(null);
@@ -86,6 +86,7 @@ it("marks the selected document as Added and enables sending", async () => {
     );
   }
   await act(async () => root.render(<Documents />));
+  expect(container.querySelector('ul[role="list"]')).toBeNull();
   const file = new File(["%PDF-1.7"], "id.pdf", { type: "application/pdf" });
   const input = container.querySelector('input[type="file"]:not([capture])');
   if (!input) throw new Error("Missing file input");
@@ -94,9 +95,7 @@ it("marks the selected document as Added and enables sending", async () => {
     input.dispatchEvent(new Event("change", { bubbles: true })),
   );
   expect(container.textContent).toContain("id.pdf");
-  const row = container.querySelector('ul[role="list"] > li');
-  expect(row?.textContent).toBe(label);
-  expect(row?.querySelector('[role="img"][aria-label="Added"]')).not.toBeNull();
+  expect(container.querySelector('ul[role="list"]')).toBeNull();
   expect(sendButton().disabled).toBe(false);
   await act(async () => sendButton().click());
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith(file);
@@ -174,8 +173,7 @@ it.each([
     expect(container.textContent).toContain("Add a photo of your ID");
     expect(container.textContent).not.toContain("Brale");
     expect(container.querySelector(".tds-dep__rail-sub")).toBeNull();
-    const row = container.querySelector('ul[role="list"] > li');
-    expect(row?.textContent).toBe(`${name}Needed`);
+    expect(container.querySelector('ul[role="list"]')).toBeNull();
     const fieldLabels = Array.from(
       container.querySelectorAll('[role="group"]'),
     ).map(
@@ -214,7 +212,6 @@ it.each([
       expect(onSubmit).not.toHaveBeenCalled();
       await pick(1, back);
     }
-    expect(row?.querySelector('[aria-label="Added"]')).not.toBeNull();
     expect(sendButton().disabled).toBe(false);
     await act(async () => sendButton().click());
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith(front, back);

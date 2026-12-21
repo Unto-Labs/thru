@@ -308,11 +308,17 @@ pub enum FeatureGatesCommands {
     },
 
     /// Append the next registry entry to the on-chain account
+    ///
+    /// Feature gates must be created inactive because the program writes the
+    /// initial value directly as the current value without a lead window
+    /// (`--next-change-lead-slots` applies to a subsequent change, not
+    /// creation). Safe sequence: `create-entry <gate> --value inactive`, then
+    /// `arm <gate> --value active --slot <N>`.
     CreateEntry {
         /// Registry name or numeric index to create
         target: String,
 
-        /// Initial value: active/inactive for gates; decimal for u8-u128 params; 0x hex for u256/u512 params
+        /// Initial value: inactive (inactive/off/false/0) for gates; decimal for u8-u128 params; 0x hex for u256/u512 params
         #[arg(long)]
         value: String,
 
@@ -1365,8 +1371,8 @@ pub enum TxnCommands {
         #[arg(long)]
         fee_payer: Option<String>,
 
-        /// Transaction fee (optional, defaults to 1)
-        #[arg(long, default_value = "1")]
+        /// Transaction fee (optional, defaults to 0)
+        #[arg(long, default_value = "0")]
         fee: u64,
 
         /// Compute units (defaults to 0)
@@ -1406,8 +1412,8 @@ pub enum TxnCommands {
         #[arg(long)]
         fee_payer: Option<String>,
 
-        /// Transaction fee (optional, defaults to 1)
-        #[arg(long, default_value = "1")]
+        /// Transaction fee (optional, defaults to 0)
+        #[arg(long, default_value = "0")]
         fee: u64,
 
         /// Compute units (defaults to 0)
@@ -1461,6 +1467,10 @@ pub enum TxnCommands {
         /// Number of retry attempts (1-60, default: 1)
         #[arg(long = "retry-count", value_name = "COUNT", default_value = "1", value_parser = clap::value_parser!(u32).range(1..=60))]
         retry_count: u32,
+
+        /// Print event bytes only, without looking up program ABIs to decode them
+        #[arg(long)]
+        raw: bool,
     },
 
     /// Debug a confirmed transaction
@@ -1970,6 +1980,13 @@ pub enum AuthCommands {
         resume: bool,
     },
     /// Validate the current Developers account, refreshing credentials if needed
+    ///
+    /// Without a saved login, reports the local API-key configuration instead.
+    /// Exits 0 when a login, a well-formed `thru_...` THRU_API_KEY or a key
+    /// `thru auth login` provisioned is configured. That does not mean RPC calls
+    /// or faucet withdrawals use the key: the `rpc_credential` and
+    /// `faucet_credential` fields say whether they would. Fails when
+    /// THRU_API_KEY is malformed or nothing is configured.
     Status,
     /// Revoke this installation and clear its local credentials
     Logout,
@@ -1993,12 +2010,32 @@ fn parse_agent_client(value: &str) -> Result<String, String> {
     }
 }
 
+/// Accepts a scope for `thru auth keys create --scope`: a surface id (1-32
+/// lowercase letters, digits or `-`, starting with a letter) or `*` (every
+/// surface that needs no grant, the default). Whether the surface exists is
+/// checked by the server.
+fn parse_surface_scope(value: &str) -> Result<String, String> {
+    if value == crate::commands::developers::ALL_SURFACES_SCOPE
+        || crate::commands::developers::valid_surface_id(value)
+    {
+        Ok(value.to_owned())
+    } else {
+        Err(format!(
+            "'{value}' is not a valid surface id: use 1-32 lowercase letters, digits or '-', starting with a letter (for example rpc, token-api), or '*'"
+        ))
+    }
+}
+
 /// Organization API keys. `list` and `revoke` use the `thru auth login`
 /// credentials; `create` asks for approval in the browser instead; `show`
 /// prints the key `thru auth login` stored on this machine.
 #[derive(Subcommand)]
 pub enum AuthKeysCommands {
-    /// List the organization's API keys
+    /// List the organization's API keys, with the surfaces each may be used on
+    ///
+    /// SURFACES shows each key's scopes: the surface ids it names, and * for
+    /// every surface that needs no grant. A surface that needs a grant works
+    /// only for a key that names it.
     List,
     /// Print the API key that `thru auth login` stored on this machine
     ///
@@ -2027,6 +2064,20 @@ pub enum AuthKeysCommands {
     /// with --no-wait).
     ///
     /// Without --agent, the new key is printed once; store it right away.
+    ///
+    /// Without --scope, a key works on every surface that needs no grant
+    /// (RPC, the data APIs, the Thru MCP, the faucet, and such surfaces
+    /// added later). A surface that needs a grant from Thru, for example
+    /// node-artifacts, must be named with --scope, and works once the
+    /// organization holds the grant: --scope '*' --scope node-artifacts
+    /// is the default plus node-artifacts. To limit a key, repeat
+    /// --scope <SURFACE> for each surface it may use, for example
+    /// --scope token-api --scope rpc. The key is then refused on every
+    /// surface not in its scopes, the faucet included (add --scope faucet
+    /// to fund accounts with it), which limits the damage if a key on a
+    /// server or in CI leaks. The approval page lists the key's surfaces;
+    /// `thru auth keys list` shows them for every key. Agent keys (--agent)
+    /// work on every surface that needs no grant.
     ///
     /// With --agent <CLIENT>, the key is tagged as an agent key for that
     /// client (named agent-<CLIENT>-<MACHINE> unless --name is given). For a
@@ -2073,6 +2124,17 @@ pub enum AuthKeysCommands {
         /// dashboard
         #[arg(long = "origin", value_name = "HOST", hide = true)]
         origins: Vec<String>,
+        /// Surface the key may be used on (repeatable; for example rpc,
+        /// token-api, faucet), or '*' for every surface that needs no grant.
+        /// The key is refused on every other surface; a surface that needs
+        /// a grant must be named. Default: '*'. Not with --agent
+        #[arg(
+            long = "scope",
+            value_name = "SURFACE",
+            value_parser = parse_surface_scope,
+            conflicts_with = "agent"
+        )]
+        scopes: Vec<String>,
         /// Print the key (and the MCP URL with --agent) instead of
         /// installing it into the agent client's configuration
         #[arg(long)]
@@ -2092,7 +2154,7 @@ pub enum AuthKeysCommands {
         /// or install it with the options given then
         #[arg(
             long,
-            conflicts_with_all = ["name", "agent", "origins", "print", "no_skill", "no_browser", "no_wait"]
+            conflicts_with_all = ["name", "agent", "origins", "scopes", "print", "no_skill", "no_browser", "no_wait"]
         )]
         resume: bool,
     },
@@ -3409,6 +3471,8 @@ mod tests {
                 let mut args = vec!["thru", "txn", command, "program", "00"];
                 if explicit {
                     args.extend([
+                        "--fee",
+                        "7",
                         "--compute-units",
                         "123",
                         "--state-units",
@@ -3422,12 +3486,14 @@ mod tests {
                     Commands::Txn {
                         subcommand:
                             TxnCommands::Sign {
+                                fee,
                                 compute_units,
                                 state_units,
                                 memory_units,
                                 ..
                             }
                             | TxnCommands::Execute {
+                                fee,
                                 compute_units,
                                 state_units,
                                 memory_units,
@@ -3435,8 +3501,12 @@ mod tests {
                             },
                     } => {
                         assert_eq!(
-                            (compute_units, state_units, memory_units),
-                            if explicit { (123, 4, 5) } else { (0, 0, 0) }
+                            (fee, compute_units, state_units, memory_units),
+                            if explicit {
+                                (7, 123, 4, 5)
+                            } else {
+                                (0, 0, 0, 0)
+                            }
                         );
                     }
                     _ => panic!("unexpected command"),
@@ -4424,6 +4494,32 @@ mod tests {
             }
             _ => panic!("unexpected command"),
         }
+    }
+
+    #[test]
+    fn feature_gates_create_entry_help_explains_safe_sequence() {
+        use clap::CommandFactory;
+        let mut cmd = Cli::command();
+        let fg = cmd
+            .find_subcommand_mut("feature-gates")
+            .expect("feature-gates subcommand exists");
+        let create_entry = fg
+            .find_subcommand_mut("create-entry")
+            .expect("create-entry subcommand exists");
+        let help = create_entry.render_long_help().to_string();
+
+        assert!(
+            help.contains("create-entry <gate> --value inactive"),
+            "missing safe create-entry step in help:\n{help}"
+        );
+        assert!(
+            help.contains("arm <gate> --value active --slot <N>"),
+            "missing safe arm step in help:\n{help}"
+        );
+        assert!(
+            !help.contains("active/inactive for gates"),
+            "create-entry --value help must not advertise active for gates:\n{help}"
+        );
     }
 
     #[test]

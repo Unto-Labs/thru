@@ -1,0 +1,44 @@
+{
+  "name": "@thru/perps-realtime",
+  "version": "0.0.1",
+  "description": "Thru perps read API data model and realtime channel contract: route and message schemas, book and account reducers, and the margin maths to value a seat; and a browser client that keeps each channel equal to a fresh first copy (`@thru/perps-realtime/client`).",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.mjs",
+      "require": "./dist/client/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:run": "vitest run"
+  },
+  "dependencies": {
+    "@thru/programs": "workspace:*",
+    "@thru/sdk": "workspace:*",
+    "centrifuge": "5.8.0",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.7"
+  }
+}

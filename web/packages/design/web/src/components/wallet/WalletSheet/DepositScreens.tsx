@@ -1542,14 +1542,16 @@ function DepositPending({
         content={description}
       />
       {steps && <Steps items={steps} />}
-      <div className="tds-dep__pending-foot">
-        <span className="tds-dep__note">{note}</span>
-        {onClose && (
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {closeLabel}
-          </Button>
-        )}
-      </div>
+      {(note || onClose) && (
+        <div className="tds-dep__pending-foot">
+          <span className="tds-dep__note">{note}</span>
+          {onClose && (
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {closeLabel}
+            </Button>
+          )}
+        </div>
+      )}
     </Screen>
   );
 }

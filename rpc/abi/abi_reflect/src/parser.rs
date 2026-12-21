@@ -1,7 +1,9 @@
 /* Binary parser for ABI types */
 
 use crate::ir::ParamMap;
-use crate::limits::{decode_value_budget, DECODE_VALUE_BASE, MAX_DECODE_DEPTH};
+use crate::limits::{
+    decode_description_budget, decode_value_budget, DECODE_VALUE_BASE, MAX_DECODE_DEPTH,
+};
 use crate::types::{ReflectedType, ReflectedTypeKind};
 use crate::value::{
     PrimitiveValue, PrimitiveValueChar, PrimitiveValueF16, PrimitiveValueF32, PrimitiveValueF64,
@@ -53,16 +55,24 @@ pub struct Parser<'a> {
     param_aliases: HashMap<String, String>,
 
     /* Root buffer for resolving field references that need absolute offsets */
-    root_buffer: Vec<u8>,
+    root_buffer: &'a [u8],
 
     /* Root type name for resolving field references in nested contexts */
     root_type_name: String,
 
     /* Values the current decode may still produce, out of `value_budget`,
+     * type-description bytes it may still copy, out of `description_budget`,
      * and the current nesting depth (see `limits`) */
     value_budget: usize,
     values_left: usize,
+    description_budget: usize,
+    description_left: usize,
     depth: usize,
+
+    /* Upper bounds on `value_budget` and `description_budget`, for callers
+     * that split one budget across several decodes */
+    value_cap: usize,
+    description_cap: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -74,45 +84,91 @@ impl<'a> Parser<'a> {
             field_context: Vec::new(),
             params,
             param_aliases,
-            root_buffer: Vec::new(),
+            root_buffer: &[],
             root_type_name: String::new(),
             value_budget: DECODE_VALUE_BASE,
             values_left: DECODE_VALUE_BASE,
+            description_budget: decode_description_budget(0),
+            description_left: decode_description_budget(0),
             depth: 0,
+            value_cap: usize::MAX,
+            description_cap: usize::MAX,
         }
+    }
+
+    /* Let each decode produce at most `cap` values. */
+    pub(crate) fn with_value_cap(mut self, cap: usize) -> Self {
+        self.value_cap = cap;
+        self
+    }
+
+    /* Values the last decode produced. */
+    pub(crate) fn values_used(&self) -> usize {
+        self.value_budget - self.values_left
+    }
+
+    /* Let each decode copy at most `cap` bytes of type description. */
+    pub(crate) fn with_description_cap(mut self, cap: usize) -> Self {
+        self.description_cap = cap;
+        self
+    }
+
+    /* Bytes of type description the last decode copied. */
+    pub(crate) fn descriptions_used(&self) -> usize {
+        self.description_budget - self.description_left
     }
 
     /* Parse binary data according to a resolved type */
     pub fn parse(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         resolved_type: &ResolvedType,
     ) -> Result<ReflectedValue, ParseError> {
         /* Store root buffer and type name for nested field reference resolution */
-        self.root_buffer = data.to_vec();
+        self.root_buffer = data;
         self.root_type_name = resolved_type.name.clone();
-        self.value_budget = decode_value_budget(data.len());
+        self.value_budget = decode_value_budget(data.len()).min(self.value_cap);
         self.values_left = self.value_budget;
+        self.description_budget = decode_description_budget(data.len()).min(self.description_cap);
+        self.description_left = self.description_budget;
         self.depth = 0;
 
-        let type_info = self.reflected_type(resolved_type);
+        let type_info = self.reflected_type(resolved_type)?;
         let value = self.parse_value(data, resolved_type, &resolved_type.name)?;
         Ok(ReflectedValue::new(type_info, value))
     }
 
-    fn reflected_type(&self, resolved_type: &ResolvedType) -> ReflectedType {
+    /* Copy a type's description for one value, within the description
+     * budget. Names in the value itself repeat text of this description. */
+    fn reflected_type(
+        &mut self,
+        resolved_type: &ResolvedType,
+    ) -> Result<ReflectedType, ParseError> {
         let mut info = ReflectedType::from_resolved_with_format(
             resolved_type,
             self.resolver.format_for_type(&resolved_type.name).cloned(),
         );
         info.display = self.resolver.display_for_type(&resolved_type.name).cloned();
-        info
+        /* Charged after the copy, so a decode overshoots by at most one
+         * description, which is proportional to the ABI it came from. */
+        self.charge_description(json_len(&info))?;
+        Ok(info)
+    }
+
+    fn charge_description(&mut self, bytes: usize) -> Result<(), ParseError> {
+        self.description_left = self.description_left.checked_sub(bytes).ok_or_else(|| {
+            ParseError::LimitExceeded(format!(
+                "more than {} bytes of type descriptions",
+                self.description_budget
+            ))
+        })?;
+        Ok(())
     }
 
     /* Parse a value from binary data, within the decode limits */
     fn parse_value(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         resolved_type: &ResolvedType,
         owner_name: &str,
     ) -> Result<Value, ParseError> {
@@ -136,7 +192,7 @@ impl<'a> Parser<'a> {
 
     fn parse_value_unbounded(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         resolved_type: &ResolvedType,
         owner_name: &str,
     ) -> Result<Value, ParseError> {
@@ -188,11 +244,11 @@ impl<'a> Parser<'a> {
                 let prev_root_type_name;
 
                 if has_variable_size {
-                    prev_root_buffer = std::mem::replace(&mut self.root_buffer, data.to_vec());
+                    prev_root_buffer = std::mem::replace(&mut self.root_buffer, data);
                     prev_root_type_name =
                         std::mem::replace(&mut self.root_type_name, target_name.clone());
                 } else {
-                    prev_root_buffer = Vec::new();
+                    prev_root_buffer = &[];
                     prev_root_type_name = String::new();
                 }
 
@@ -206,7 +262,10 @@ impl<'a> Parser<'a> {
                 let value = result?;
                 Ok(Value::TypeRef {
                     target_name: target_name.clone(),
-                    value: Box::new(ReflectedValue::new(self.reflected_type(target_type), value)),
+                    value: Box::new(ReflectedValue::new(
+                        self.reflected_type(target_type)?,
+                        value,
+                    )),
                 })
             }
         }
@@ -215,7 +274,7 @@ impl<'a> Parser<'a> {
     /* Parse a primitive value */
     fn parse_primitive(
         &self,
-        data: &[u8],
+        data: &'a [u8],
         prim_type: &PrimitiveType,
     ) -> Result<PrimitiveValue, ParseError> {
         match prim_type {
@@ -320,7 +379,7 @@ impl<'a> Parser<'a> {
     /* Parse a struct */
     fn parse_struct(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         fields: &[abi_gen::abi::resolved::ResolvedField],
         packed: bool,
         _struct_alignment: u64,
@@ -403,7 +462,7 @@ impl<'a> Parser<'a> {
                         let variant_data = &data[field_offset..variant_end];
                         let variant_value =
                             self.parse_value(variant_data, &variant.variant_type, owner_name)?;
-                        let variant_type_info = self.reflected_type(&variant.variant_type);
+                        let variant_type_info = self.reflected_type(&variant.variant_type)?;
                         let enum_value = Value::Enum {
                             variant_name: variant.name.clone(),
                             tag_value,
@@ -412,7 +471,7 @@ impl<'a> Parser<'a> {
                                 variant_value,
                             )),
                         };
-                        let enum_type_info = self.reflected_type(&field.field_type);
+                        let enum_type_info = self.reflected_type(&field.field_type)?;
                         let enum_reflected = ReflectedValue::new(enum_type_info, enum_value);
                         parsed_fields.push((field.name.clone(), enum_reflected.clone()));
                         parsed_field_map.insert(field.name.clone(), enum_reflected);
@@ -463,7 +522,7 @@ impl<'a> Parser<'a> {
                                 element_type,
                             )?;
                             let reflected_field = ReflectedValue::new(
-                                self.reflected_type(&field.field_type),
+                                self.reflected_type(&field.field_type)?,
                                 Value::Array { elements },
                             );
                             parsed_field_map.insert(field.name.clone(), reflected_field.clone());
@@ -494,7 +553,7 @@ impl<'a> Parser<'a> {
                         let elements =
                             self.parse_array_elements(field_data, count, element_type)?;
                         let reflected_field = ReflectedValue::new(
-                            self.reflected_type(&field.field_type),
+                            self.reflected_type(&field.field_type)?,
                             Value::Array { elements },
                         );
                         parsed_field_map.insert(field.name.clone(), reflected_field.clone());
@@ -537,7 +596,7 @@ impl<'a> Parser<'a> {
                 }
             };
 
-            let field_type_info = self.reflected_type(&field.field_type);
+            let field_type_info = self.reflected_type(&field.field_type)?;
             let child_owner = match &field.field_type.kind {
                 ResolvedTypeKind::Struct { .. } => field.field_type.name.as_str(),
                 _ => owner_name,
@@ -562,7 +621,7 @@ impl<'a> Parser<'a> {
      * union's bytes */
     fn parse_union(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         variants: &[abi_gen::abi::resolved::ResolvedField],
     ) -> Result<Value, ParseError> {
         if variants.is_empty() {
@@ -592,7 +651,7 @@ impl<'a> Parser<'a> {
             let variant_data = &data[..variant_size];
             let variant_value =
                 self.parse_value(variant_data, &variant.field_type, &variant.field_type.name)?;
-            let variant_type_info = self.reflected_type(&variant.field_type);
+            let variant_type_info = self.reflected_type(&variant.field_type)?;
             decoded.push((
                 variant.name.clone(),
                 ReflectedValue::new(variant_type_info, variant_value),
@@ -605,7 +664,7 @@ impl<'a> Parser<'a> {
     /* Parse an enum */
     fn parse_enum(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         tag_expression: &ExprKind,
         variants: &[abi_gen::abi::resolved::ResolvedEnumVariant],
         resolved_type: &ResolvedType,
@@ -646,7 +705,7 @@ impl<'a> Parser<'a> {
             &variant.variant_type,
             &variant.variant_type.name,
         )?;
-        let variant_type_info = self.reflected_type(&variant.variant_type);
+        let variant_type_info = self.reflected_type(&variant.variant_type)?;
 
         Ok(Value::Enum {
             variant_name: variant.name.clone(),
@@ -658,7 +717,7 @@ impl<'a> Parser<'a> {
     /* Parse an array */
     fn parse_array(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         element_type: &ResolvedType,
         size_expression: &ExprKind,
         jagged: bool,
@@ -677,7 +736,7 @@ impl<'a> Parser<'a> {
                     if let Some(root_type) = self.resolver.get_type_info(&self.root_type_name) {
                         return self.evaluate_size_expression(
                             size_expression,
-                            &self.root_buffer,
+                            self.root_buffer,
                             root_type,
                             &self.root_type_name,
                         );
@@ -702,7 +761,7 @@ impl<'a> Parser<'a> {
     /* Decode `count` fixed-size elements from the start of `data`. */
     fn parse_array_elements(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         array_size: usize,
         element_type: &ResolvedType,
     ) -> Result<Vec<ReflectedValue>, ParseError> {
@@ -732,12 +791,14 @@ impl<'a> Parser<'a> {
         }
 
         let mut elements = Vec::new();
-        let element_type_info = self.reflected_type(element_type);
+        let element_type_info = self.reflected_type(element_type)?;
+        let element_type_bytes = json_len(&element_type_info);
 
         for i in 0..array_size {
             let element_offset = i * element_size;
             let element_data = &data[element_offset..element_offset + element_size];
             let element_value = self.parse_value(element_data, element_type, &element_type.name)?;
+            self.charge_description(element_type_bytes)?;
             elements.push(ReflectedValue::new(
                 element_type_info.clone(),
                 element_value,
@@ -749,7 +810,7 @@ impl<'a> Parser<'a> {
 
     fn parse_jagged_array_elements(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         count: usize,
         element_type: &ResolvedType,
     ) -> Result<(Vec<ReflectedValue>, usize), ParseError> {
@@ -762,7 +823,8 @@ impl<'a> Parser<'a> {
             });
         }
         let mut elements = Vec::new();
-        let element_type_info = self.reflected_type(element_type);
+        let element_type_info = self.reflected_type(element_type)?;
+        let element_type_bytes = json_len(&element_type_info);
         let mut cursor = 0usize;
 
         for i in 0..count {
@@ -774,6 +836,7 @@ impl<'a> Parser<'a> {
             }
             let element_value =
                 self.parse_value(&data[cursor..], element_type, &element_type.name)?;
+            self.charge_description(element_type_bytes)?;
             let reflected = ReflectedValue::new(element_type_info.clone(), element_value);
             let consumed = reflected_runtime_size(&reflected).ok_or_else(|| {
                 ParseError::ExpressionEvaluationFailed(format!(
@@ -803,7 +866,7 @@ impl<'a> Parser<'a> {
     /* Parse a size-discriminated union */
     fn parse_size_discriminated_union(
         &mut self,
-        data: &[u8],
+        data: &'a [u8],
         variants: &[abi_gen::abi::resolved::ResolvedSizeDiscriminatedVariant],
     ) -> Result<Value, ParseError> {
         let actual_size = data.len();
@@ -819,7 +882,7 @@ impl<'a> Parser<'a> {
 
         let variant_value =
             self.parse_value(data, &variant.variant_type, &variant.variant_type.name)?;
-        let variant_type_info = self.reflected_type(&variant.variant_type);
+        let variant_type_info = self.reflected_type(&variant.variant_type)?;
 
         Ok(Value::SizeDiscriminatedUnion {
             variant_name: variant.name.clone(),
@@ -831,7 +894,7 @@ impl<'a> Parser<'a> {
     fn evaluate_tag_expression(
         &self,
         expr: &ExprKind,
-        data: &[u8],
+        data: &'a [u8],
         resolved_type: &ResolvedType,
         owner_name: &str,
     ) -> Result<u64, ParseError> {
@@ -982,7 +1045,7 @@ impl<'a> Parser<'a> {
     fn evaluate_size_expression(
         &self,
         expr: &ExprKind,
-        data: &[u8],
+        data: &'a [u8],
         resolved_type: &ResolvedType,
         owner_name: &str,
     ) -> Result<usize, ParseError> {
@@ -994,7 +1057,7 @@ impl<'a> Parser<'a> {
     fn evaluate_tag_expression_with_context(
         &self,
         expr: &ExprKind,
-        data: &[u8],
+        data: &'a [u8],
         struct_fields: &[abi_gen::abi::resolved::ResolvedField],
         parsed_fields: &std::collections::HashMap<String, ReflectedValue>,
         owner_name: &str,
@@ -1268,7 +1331,7 @@ impl<'a> Parser<'a> {
     fn resolve_field_reference_with_context(
         &self,
         path: &[String],
-        data: &[u8],
+        data: &'a [u8],
         _struct_fields: &[abi_gen::abi::resolved::ResolvedField],
         parsed_fields: &std::collections::HashMap<String, ReflectedValue>,
         owner_name: &str,
@@ -1289,7 +1352,7 @@ impl<'a> Parser<'a> {
          * the data slice may not start at the root offset. */
         if let Some(owner_type) = self.resolver.get_type_info(owner_name) {
             if owner_name == self.root_type_name {
-                return self.resolve_field_reference_in_type(&self.root_buffer, owner_type, path);
+                return self.resolve_field_reference_in_type(self.root_buffer, owner_type, path);
             }
             return self.resolve_field_reference_in_type(data, owner_type, path);
         }
@@ -1297,14 +1360,14 @@ impl<'a> Parser<'a> {
         /* If the owner type is not found (inline struct), try root type with root buffer */
         if !self.root_type_name.is_empty() {
             if let Some(root_type) = self.resolver.get_type_info(&self.root_type_name) {
-                return self.resolve_field_reference_in_type(&self.root_buffer, root_type, path);
+                return self.resolve_field_reference_in_type(self.root_buffer, root_type, path);
             }
         }
 
         /* Last resort: try root type name extracted from owner name */
         let root_name = owner_name.split("::").next().unwrap_or(owner_name);
         if let Some(root_type) = self.resolver.get_type_info(root_name) {
-            return self.resolve_field_reference_in_type(&self.root_buffer, root_type, path);
+            return self.resolve_field_reference_in_type(self.root_buffer, root_type, path);
         }
 
         Err(ParseError::FieldReferenceFailed(format!(
@@ -1317,7 +1380,7 @@ impl<'a> Parser<'a> {
     fn resolve_field_reference(
         &self,
         path: &[String],
-        data: &[u8],
+        data: &'a [u8],
         resolved_type: &ResolvedType,
     ) -> Result<u64, ParseError> {
         if path.is_empty() {
@@ -1330,7 +1393,7 @@ impl<'a> Parser<'a> {
 
     fn resolve_field_reference_in_type(
         &self,
-        data: &[u8],
+        data: &'a [u8],
         resolved_type: &ResolvedType,
         path: &[String],
     ) -> Result<u64, ParseError> {
@@ -1522,7 +1585,7 @@ impl<'a> Parser<'a> {
     fn extract_primitive_field_value(
         &self,
         field: &abi_gen::abi::resolved::ResolvedField,
-        field_data: &[u8],
+        field_data: &'a [u8],
     ) -> Result<u64, ParseError> {
         if let ResolvedTypeKind::Primitive { prim_type } = &field.field_type.kind {
             let prim_value = self.parse_primitive(field_data, prim_type)?;
@@ -1543,7 +1606,7 @@ impl<'a> Parser<'a> {
     fn extract_primitive_from_type(
         &self,
         resolved_type: &ResolvedType,
-        data: &[u8],
+        data: &'a [u8],
     ) -> Result<u64, ParseError> {
         if let ResolvedTypeKind::Primitive { prim_type } = &resolved_type.kind {
             let prim_value = self.parse_primitive(data, prim_type)?;
@@ -1727,6 +1790,24 @@ mod tests {
             parser.resolve_param_value("Container", &["payload".into(), "payload_size".into()]);
         assert_eq!(value, Some(4));
     }
+}
+
+/* Bytes `value` serializes to as JSON, counted without building the JSON */
+pub(crate) fn json_len(value: &impl serde::Serialize) -> usize {
+    struct Counter(usize);
+    impl std::io::Write for Counter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += buf.len();
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut counter = Counter(0);
+    /* Cannot fail: the counter accepts every write and all map keys are strings. */
+    let _ = serde_json::to_writer(&mut counter, value);
+    counter.0
 }
 
 /* Helper function to check data size */

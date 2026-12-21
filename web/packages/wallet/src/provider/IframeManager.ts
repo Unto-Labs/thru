@@ -12,11 +12,13 @@ import type {
   RequestKeepAliveEventPayload,
   UiHideEventPayload,
   UiEdgeEventPayload,
+  WalletCancelRequestMessage,
   WalletDeveloperModeMessage,
   WalletTheme,
   WalletThemeMessage,
 } from '../protocol';
 import {
+  WALLET_CANCEL_REQUEST_MESSAGE_TYPE,
   WALLET_DEVELOPER_MODE_MESSAGE_TYPE,
   WALLET_DEVELOPER_MODE_SEARCH_PARAM,
   WALLET_THEME_MESSAGE_TYPE,
@@ -313,21 +315,29 @@ export class IframeManager {
     this.sendDeveloperMode();
   }
 
-  /* Best effort, like sendTheme: the ready handshake sends it again. */
   private sendDeveloperMode(): void {
-    const target = this.iframe?.contentWindow;
-    const parentOrigin = getCurrentWindowOrigin();
-    if (!target || !parentOrigin) return;
-    const message: WalletDeveloperModeMessage = {
+    this.postControlMessage({
       type: WALLET_DEVELOPER_MODE_MESSAGE_TYPE,
-      origin: parentOrigin,
-      frameId: this.frameId,
       enabled: this.developerMode,
-    };
+    });
+  }
+
+  /* Best effort: a frame not on the wallet origin yet has no listener and
+     holds no request, and its ready handshake resends theme and developer
+     mode. */
+  private postControlMessage(
+    message:
+      | Pick<WalletThemeMessage, 'type' | 'theme'>
+      | Pick<WalletDeveloperModeMessage, 'type' | 'enabled'>
+      | Pick<WalletCancelRequestMessage, 'type' | 'requestId'>,
+  ): void {
+    const target = this.iframe?.contentWindow;
+    const origin = getCurrentWindowOrigin();
+    if (!target || !origin) return;
     try {
-      target.postMessage(message, this.iframeOrigin);
+      target.postMessage({ ...message, origin, frameId: this.frameId }, this.iframeOrigin);
     } catch {
-      /* The frame has not reached the wallet origin yet; ready resends. */
+      /* Not on the wallet origin yet. */
     }
   }
 
@@ -347,23 +357,8 @@ export class IframeManager {
     this.sendTheme();
   }
 
-  /* Best effort: a wallet that is not ready yet has no listener, and its ready
-     handshake sends the theme again. */
   private sendTheme(): void {
-    const target = this.iframe?.contentWindow;
-    const parentOrigin = getCurrentWindowOrigin();
-    if (!target || !parentOrigin) return;
-    const message: WalletThemeMessage = {
-      type: WALLET_THEME_MESSAGE_TYPE,
-      origin: parentOrigin,
-      frameId: this.frameId,
-      theme: this.theme,
-    };
-    try {
-      target.postMessage(message, this.iframeOrigin);
-    } catch {
-      /* The frame has not reached the wallet origin yet; ready resends. */
-    }
+    this.postControlMessage({ type: WALLET_THEME_MESSAGE_TYPE, theme: this.theme });
   }
 
   get walletOrigin(): string {
@@ -756,8 +751,12 @@ export class IframeManager {
     }
   }
 
+  /* Aborting `signal` asks the wallet to withdraw the request. The request
+     still waits for the wallet's answer, and a success that arrives after the
+     abort rejects with USER_REJECTED. */
   async sendMessage<TRequest extends PostMessageRequest>(
     request: TRequest,
+    signal?: AbortSignal,
   ): Promise<InferSuccessfulPostMessageResponse<TRequest>> {
     const queuedGeneration = this.networkState.network
       ? this.networkState.generation
@@ -808,6 +807,10 @@ export class IframeManager {
       throw Object.assign(new Error('Wallet network changed; reconnect.'), {
         code: ErrorCode.NETWORK_CHANGED,
       });
+    if (signal?.aborted)
+      throw Object.assign(new Error('User rejected the request'), {
+        code: ErrorCode.USER_REJECTED,
+      });
 
     return new Promise<InferSuccessfulPostMessageResponse<TRequest>>(
       (resolve, reject) => {
@@ -841,6 +844,14 @@ export class IframeManager {
         this.messageHandlers.delete(request.id);
         this.requestTimers.delete(request.id);
 
+        if (response.success && signal?.aborted) {
+          reject(
+            Object.assign(new Error('User rejected the request'), {
+              code: ErrorCode.USER_REJECTED,
+            }),
+          );
+          return;
+        }
         if (response.success) {
           this.record(TELEMETRY_EVENTS.BRIDGE_REQUEST_COMPLETED, {
             requestId: request.id,
@@ -874,6 +885,17 @@ export class IframeManager {
         }
           },
         );
+      signal?.addEventListener(
+        'abort',
+        () => {
+          if (this.messageHandlers.has(request.id))
+            this.postControlMessage({
+              type: WALLET_CANCEL_REQUEST_MESSAGE_TYPE,
+              requestId: request.id,
+            });
+        },
+        { once: true },
+      );
 
       try {
           this.iframe!.contentWindow!.postMessage(

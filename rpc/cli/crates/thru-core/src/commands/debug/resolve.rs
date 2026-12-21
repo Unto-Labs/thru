@@ -100,7 +100,7 @@ async fn fetch_via_grpc(config: &Config, signature_str: &str) -> Result<Response
         .insecure(config.insecure)
         .http_endpoint(rpc_url)
         .timeout(Duration::from_secs(config.timeout_seconds))
-        .auth_token(config.rpc_auth_token())
+        .auth_token(config.rpc_auth_token()?)
         .build()?;
 
     let proto_resp = client
@@ -273,6 +273,19 @@ fn parse_response_json(text: &str) -> Result<Response, CliError> {
     let raw: Value = serde_json::from_str(text).map_err(|e| CliError::Generic {
         message: format!("failed to parse response JSON: {e}"),
     })?;
+
+    if let Some(error) = raw.get("error") {
+        let message = error.get("message").unwrap_or(error);
+        let message = message
+            .as_str()
+            .map_or_else(|| message.to_string(), str::to_string);
+        return Err(CliError::Generic {
+            message: format!(
+                "response file holds an error, not a debug response: {}",
+                thru_client::escape_controls(&message)
+            ),
+        });
+    }
 
     // Unwrap CLI wrapper if present
     let obj = if let Some(inner) = raw.get("txn_debug") {
@@ -1150,4 +1163,29 @@ fn print_output_section(label: &str, text: &str) {
         println!("  {}", line);
     }
     println!();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_response_json_rejects_cli_error_output() {
+        for text in [
+            r#"{"error":{"type":"rpc","message":"txn debug failed: rate limit exceeded"}}"#,
+            r#"{"error":"txn debug failed"}"#,
+        ] {
+            let err = parse_response_json(text).err().expect(text);
+            assert!(err.to_string().contains("txn debug failed"), "{err}");
+        }
+
+        let err = parse_response_json(r#"{"error":{"message":"\u001b[2K\rFAULT: NONE"}}"#)
+            .err()
+            .expect("error response");
+        assert!(!err.to_string().chars().any(char::is_control), "{err}");
+
+        let ok = r#"{"txn_debug":{"program_counter":16,"execution_code":1,"trace":""}}"#;
+        let resp = parse_response_json(ok).expect("txn debug output");
+        assert_eq!(resp.execution_details.map(|d| d.program_counter), Some(16));
+    }
 }

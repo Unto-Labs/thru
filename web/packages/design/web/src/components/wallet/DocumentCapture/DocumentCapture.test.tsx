@@ -73,21 +73,26 @@ async function pick(file: File | null, camera = false) {
   expect(input.value).toBe("");
 }
 
-function expectDescription(error?: Element | null) {
+function expectDescription(showHint: boolean, error?: Element | null) {
   const hint = container.querySelector(".tds-field__desc");
-  expect(hint?.id).toBeTruthy();
+  if (showHint) {
+    expect(hint?.textContent).toBe("PDF, PNG or JPG, up to 25 MB");
+  } else {
+    expect(hint).toBeNull();
+  }
+  const descriptions = [hint, error].filter((element) => element != null);
+  for (const description of descriptions) {
+    expect(document.getElementById(description.id)).toBe(description);
+  }
+  const ids = descriptions.map((description) => description.id).join(" ");
   for (const button of container.querySelectorAll("button")) {
-    const ids = button.getAttribute("aria-describedby")?.split(/\s+/);
-    expect(ids).toContain(hint?.id);
-    if (error) expect(ids).toContain(error.id);
+    expect(button.getAttribute("aria-describedby")).toBe(ids || null);
   }
 }
 
 it("renders a labelled empty field with camera and file pickers", async () => {
   await act(async () => root.render(<ControlledCapture />));
   expect(container.textContent).toContain("Front");
-  expect(container.textContent).toContain("Add a photo or a file");
-  expect(container.textContent).toContain("PDF, PNG or JPG, up to 25 MB");
   expect(
     Array.from(
       container.querySelectorAll(".tds-doc-capture__actions button"),
@@ -110,7 +115,7 @@ it("renders a labelled empty field with camera and file pickers", async () => {
     document.getElementById(group?.getAttribute("aria-labelledby") ?? "")
       ?.textContent,
   ).toBe("Front");
-  expectDescription();
+  expectDescription(true);
 
   const cameraClick = vi.spyOn(fileInput(true), "click");
   const uploadClick = vi.spyOn(fileInput(), "click");
@@ -127,7 +132,9 @@ it("renders a labelled empty field with camera and file pickers", async () => {
   const area = container.querySelector<HTMLButtonElement>(
     ".tds-doc-capture__pick",
   );
-  expect(area?.textContent).toBe("Add a photo or a file");
+  expect(area?.textContent).toBe("");
+  expect(area?.getAttribute("aria-label")).toBe("Add a photo or a file");
+  expect(area?.querySelector("svg")).not.toBeNull();
   expect(area?.tabIndex).toBe(-1);
   await act(async () => area?.click());
   expect(uploadClick).toHaveBeenCalledTimes(2);
@@ -180,7 +187,9 @@ it("keeps the accepted file after rejection or cancellation and clears the rejec
   await act(async () =>
     root.render(<ControlledCapture onValueChange={onValueChange} />),
   );
+  expectDescription(true);
   await pick(new File(["png"], "front.png", { type: "image/png" }));
+  expectDescription(false);
   onValueChange.mockClear();
   await pick(new File(["gif"], "front.gif", { type: "image/gif" }));
   const error = container.querySelector(".tds-field__error");
@@ -191,12 +200,13 @@ it("keeps the accepted file after rejection or cancellation and clears the rejec
   ).toBe("true");
   expect(container.querySelector("img")?.getAttribute("src")).toBe("blob:1");
   expect(onValueChange).not.toHaveBeenCalled();
-  expectDescription(error);
+  expectDescription(true, error);
   await pick(null);
   expect(onValueChange).not.toHaveBeenCalled();
   expect(container.querySelector("img")?.getAttribute("src")).toBe("blob:1");
   await pick(new File(["pdf"], "front.pdf", { type: "application/pdf" }));
   expect(container.querySelector(".tds-field__error")).toBeNull();
+  expectDescription(false);
   expect(
     container.querySelector('[role="group"]')?.hasAttribute("aria-invalid"),
   ).toBe(false);
@@ -293,7 +303,9 @@ it("shows an invalid caller value as a rejection without previewing it", async (
   expect(container.querySelector(".tds-field__error")?.textContent).toBe(
     "Use a PDF, PNG or JPG file",
   );
-  expect(container.textContent).toContain("Add a photo or a file");
+  expect(
+    container.querySelector(".tds-doc-capture__pick")?.getAttribute("aria-label"),
+  ).toBe("Add a photo or a file");
   expect(container.textContent).not.toContain("id-front.gif");
   expect(container.querySelector("img")).toBeNull();
   expect(createObjectURL).not.toHaveBeenCalled();
@@ -328,7 +340,7 @@ it("links caller errors and disables both buttons and inputs", async () => {
   ).toBe("true");
   const error = container.querySelector(".tds-field__error");
   expect(error?.textContent).toBe("Upload failed");
-  expectDescription(error);
+  expectDescription(true, error);
   for (const control of container.querySelectorAll<
     HTMLInputElement | HTMLButtonElement
   >("input, button"))

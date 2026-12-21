@@ -1,7 +1,11 @@
 //! Transaction signing and execution commands
 
 use crate::cli::TxnCommands;
+use crate::commands::abi::{
+    AbiDecoder, AbiRoot, abi_account_header, abi_yaml_from_account_data, official_abi_accounts,
+};
 use crate::commands::debug::run_txn_debug;
+use crate::commands::program_abi::fetch_account_at;
 use crate::commands::state_proof::make_state_proof as make_state_proof_util;
 use crate::config::Config;
 use crate::error::CliError;
@@ -9,12 +13,13 @@ use crate::output;
 use crate::utils::format_vm_error;
 use base64::Engine;
 use base64::engine::general_purpose;
+use std::collections::HashMap;
 use std::io::{self, Write};
 use std::time::Duration;
 use thru_base::rpc_types::ProofType;
 use thru_base::tn_tools::Pubkey;
 use thru_base::txn_lib::{TnPubkey, Transaction};
-use thru_client::{Client, ClientBuilder};
+use thru_client::{Client, ClientBuilder, Event};
 
 /// Handle transaction-related commands
 pub async fn handle_txn_command(
@@ -89,7 +94,8 @@ pub async fn handle_txn_command(
         TxnCommands::Get {
             signature,
             retry_count,
-        } => get_transaction(config, &signature, json_format, retry_count).await,
+            raw,
+        } => get_transaction(config, &signature, json_format, retry_count, raw).await,
         TxnCommands::Debug {
             signature,
             include_state_before,
@@ -303,70 +309,10 @@ async fn execute_transaction(
         });
     }
 
+    let events_json = events_to_json(config, &client, &transaction_details.events, None).await;
+
     // Format and display the result
     if json_format {
-        let mut events_json = Vec::new();
-
-        // Parse events for JSON output
-        for event in &transaction_details.events {
-            let mut event_json = serde_json::Map::new();
-            event_json.insert(
-                "call_idx".to_string(),
-                serde_json::Value::Number(serde_json::Number::from(event.call_idx as u64)),
-            );
-            event_json.insert(
-                "program_idx".to_string(),
-                serde_json::Value::Number(serde_json::Number::from(event.program_idx as u64)),
-            );
-
-            if let Some(event_id) = &event.event_id {
-                event_json.insert(
-                    "event_id".to_string(),
-                    serde_json::Value::String(event_id.clone()),
-                );
-            }
-
-            if let Some(program) = &event.program {
-                event_json.insert(
-                    "program".to_string(),
-                    serde_json::Value::String(program.as_str().to_string()),
-                );
-            }
-
-            if event.data.len() > 8 {
-                // Extract first 8 bytes as event type
-                let event_type_bytes = &event.data[0..8];
-                let event_type = u64::from_le_bytes([
-                    event_type_bytes[0],
-                    event_type_bytes[1],
-                    event_type_bytes[2],
-                    event_type_bytes[3],
-                    event_type_bytes[4],
-                    event_type_bytes[5],
-                    event_type_bytes[6],
-                    event_type_bytes[7],
-                ]);
-                event_json.insert(
-                    "event_type".to_string(),
-                    serde_json::Value::Number(serde_json::Number::from(event_type)),
-                );
-
-                // Process remaining data
-                let remaining_data = &event.data[8..];
-                if !remaining_data.is_empty() {
-                    let parsed_data = parse_event_data_for_json(remaining_data);
-                    event_json.insert("data".to_string(), parsed_data);
-                }
-            } else if !event.data.is_empty() {
-                event_json.insert(
-                    "data_hex".to_string(),
-                    serde_json::Value::String(hex::encode(&event.data)),
-                );
-            }
-
-            events_json.push(serde_json::Value::Object(event_json));
-        }
-
         let response = serde_json::json!({
             "transaction_execute": {
             "status": "success",
@@ -432,47 +378,7 @@ async fn execute_transaction(
 
         // Display events if any are present
         if transaction_details.events_cnt > 0 {
-            println!("\nEvents:");
-            for (i, event) in transaction_details.events.iter().enumerate() {
-                println!(
-                    "  Event {}: call_idx={}, program_idx={}",
-                    i + 1,
-                    event.call_idx,
-                    event.program_idx
-                );
-
-                if let Some(event_id) = &event.event_id {
-                    println!("    Event ID: {}", event_id);
-                }
-                if let Some(program) = &event.program {
-                    println!("    Program: {}", program.as_str());
-                }
-
-                if event.data.len() > 8 {
-                    // Extract first 8 bytes as event type
-                    let event_type_bytes = &event.data[0..8];
-                    let event_type = u64::from_le_bytes([
-                        event_type_bytes[0],
-                        event_type_bytes[1],
-                        event_type_bytes[2],
-                        event_type_bytes[3],
-                        event_type_bytes[4],
-                        event_type_bytes[5],
-                        event_type_bytes[6],
-                        event_type_bytes[7],
-                    ]);
-                    println!("    Event type: {}", event_type);
-
-                    // Process remaining data
-                    let remaining_data = &event.data[8..];
-                    if !remaining_data.is_empty() {
-                        display_event_data(remaining_data);
-                    }
-                } else if !event.data.is_empty() {
-                    // If data is 8 bytes or less, just display as hex
-                    println!("    Data (hex): {}", hex::encode(&event.data));
-                }
-            }
+            print!("{}", events_text(&events_json));
         }
     }
 
@@ -575,72 +481,277 @@ fn resolve_program_public_key(config: &Config, program: &str) -> Result<TnPubkey
     config.keys.resolve_public_key(program)
 }
 
-/// Display event data as string if human-readable, otherwise as hex
-fn display_event_data(data: &[u8]) {
-    // Remove trailing zeros
-    let trimmed_data = data
-        .iter()
-        .rposition(|&b| b != 0)
-        .map(|pos| &data[..=pos])
-        .unwrap_or(&[]);
+/// A program's official on-chain ABI, as a revision and YAML.
+type ProgramAbi = Option<(u64, String)>;
 
-    if trimmed_data.is_empty() {
-        println!("    Data: (empty)");
-        return;
-    }
-
-    // Try to convert to UTF-8 string
-    if let Ok(string_data) = std::str::from_utf8(trimmed_data) {
-        // Check if it's reasonably printable (no control characters except common whitespace)
-        let is_printable = string_data
-            .chars()
-            .all(|c| c.is_ascii_graphic() || c == ' ' || c == '\t' || c == '\n' || c == '\r');
-
-        if is_printable && !string_data.is_empty() {
-            println!("    Data (string): \"{}\"", string_data);
-            return;
+/// A program's official on-chain ABI as it stood at the end of `slot`, or
+/// with no slot, as it stands now. `None` when the program had none; `Err`
+/// when the lookup itself failed. The second is the ABI as it stands now
+/// when the program had none at `slot`. A program created with
+/// `--ephemeral` has its ABI at the ephemeral address, which is read only
+/// when the permanent one holds nothing.
+async fn fetch_program_abi(
+    config: &Config,
+    client: &Client,
+    program: &Pubkey,
+    slot: Option<u64>,
+) -> Result<(ProgramAbi, ProgramAbi), CliError> {
+    let abi_manager = config.get_abi_manager_pubkey()?;
+    let program_bytes = program
+        .to_bytes()
+        .map_err(|e| CliError::Validation(e.to_string()))?;
+    let abi_of = |(_, data): (u64, Vec<u8>)| {
+        abi_account_header(&data)
+            .map(|(revision, _, _)| revision)
+            .zip(abi_yaml_from_account_data(&data))
+    };
+    let mut later = None;
+    for ephemeral in [false, true] {
+        let (_, abi_account) = official_abi_accounts(&program_bytes, &abi_manager, ephemeral)?;
+        let (then, now) = fetch_account_at(client, &abi_account, slot).await?;
+        if let Some(then) = then {
+            return Ok((abi_of(then), None));
         }
+        later = later.or(now.and_then(abi_of));
     }
-
-    // If not a valid string, display as hex
-    println!("    Data (hex): {}", hex::encode(trimmed_data));
+    Ok((None, later))
 }
 
-/// Parse event data for JSON output - returns either string or hex
-fn parse_event_data_for_json(data: &[u8]) -> serde_json::Value {
-    // Remove trailing zeros
-    let trimmed_data = data
-        .iter()
-        .rposition(|&b| b != 0)
-        .map(|pos| &data[..=pos])
-        .unwrap_or(&[]);
+/// What decodes a program's events: the revision of its official on-chain
+/// ABI and the decoder made from it. `Ok(None)` when the program has no ABI
+/// or its ABI declares no events type, which says nothing about events.
+/// `Err` is why there should have been a decode and there is none.
+type EventDecoder = Result<Option<(u64, AbiDecoder)>, String>;
 
-    if trimmed_data.is_empty() {
-        return serde_json::json!({
-            "type": "empty"
-        });
-    }
+/// The decoder for a program's events, made once from the lookup of its ABI.
+fn event_decoder<E: std::fmt::Display>(abi: Result<Option<(u64, String)>, E>) -> EventDecoder {
+    let Some((revision, yaml)) = abi.map_err(|e| format!("ABI lookup failed: {e}"))? else {
+        return Ok(None);
+    };
+    let decoder = AbiDecoder::new(&yaml, AbiRoot::Event)
+        .map_err(|reason| format!("the program's ABI (revision {revision}): {reason}"))?;
+    Ok(decoder.map(|decoder| (revision, decoder)))
+}
 
-    // Try to convert to UTF-8 string
-    if let Ok(string_data) = std::str::from_utf8(trimmed_data) {
-        // Check if it's reasonably printable (no control characters except common whitespace)
-        let is_printable = string_data
-            .chars()
-            .all(|c| c.is_ascii_graphic() || c == ' ' || c == '\t' || c == '\n' || c == '\r');
-
-        if is_printable && !string_data.is_empty() {
-            return serde_json::json!({
-                "type": "string",
-                "value": string_data
-            });
+/// The decoder for a program's events from the lookup of its ABI at a slot
+/// and, when it had none then, now. A program whose ABI, published only
+/// after the slot, declares an events type gets a reason, whether or not
+/// that ABI loads: without one its events would look like those of a
+/// program with no ABI.
+fn slot_event_decoder<E: std::fmt::Display>(
+    abi: Result<(ProgramAbi, ProgramAbi), E>,
+) -> EventDecoder {
+    let (then, later) = abi.map_err(|e| format!("ABI lookup failed: {e}"))?;
+    let later_revision = later.as_ref().map(|(revision, _)| *revision);
+    if let (None, Some(revision)) = (&then, later_revision) {
+        if !matches!(event_decoder::<E>(Ok(later)), Ok(None)) {
+            return Err(format!(
+                "the program had no ABI at this transaction's slot; its ABI (revision {revision}) was published later"
+            ));
         }
     }
+    event_decoder::<E>(Ok(then))
+}
 
-    // If not a valid string, return as hex
-    serde_json::json!({
-        "type": "hex",
-        "value": hex::encode(trimmed_data)
-    })
+/// Decoded JSON, in bytes, that the events of one transaction may add up
+/// to. Nothing caps how many events a transaction emits, so without a
+/// budget a program could make one receipt cost unbounded time and memory.
+const EVENT_DECODE_BUDGET: usize = 1 << 20;
+
+/// What one decode takes from the budget at least, whatever it produced. It
+/// caps the number of decodes at 256, and with it the time spent on events
+/// that decode to little or do not decode.
+const EVENT_DECODE_MIN_CHARGE: usize = 1 << 12;
+
+/// Programs whose ABI is looked up for one transaction. A transaction names
+/// up to 1024 accounts and each can be a program that emits, which costs up
+/// to two account reads and a decoder kept until the receipt is printed.
+const EVENT_ABI_LOOKUPS: usize = 8;
+
+/// How long the ABI lookups of one transaction may take together.
+const EVENT_ABI_LOOKUP_TIME: Duration = Duration::from_secs(10);
+
+/// The decoder of each program that emitted one of `events`, as `lookup`
+/// gives it. A program past the lookup limits gets the reason instead.
+async fn event_decoders<'a, F: Future<Output = EventDecoder>>(
+    events: &'a [Event],
+    lookup: impl Fn(&'a Pubkey) -> F,
+) -> HashMap<&'a str, EventDecoder> {
+    let programs = || events.iter().filter_map(|event| event.program.as_ref());
+    let mut decoders = HashMap::new();
+    let lookups = async {
+        for program in programs() {
+            if decoders.len() == EVENT_ABI_LOOKUPS {
+                break;
+            }
+            if !decoders.contains_key(program.as_str()) {
+                decoders.insert(program.as_str(), lookup(program).await);
+            }
+        }
+    };
+    let _ = tokio::time::timeout(EVENT_ABI_LOOKUP_TIME, lookups).await;
+    for program in programs() {
+        decoders.entry(program.as_str()).or_insert_with(|| {
+            Err(format!(
+                "its ABI was not looked up: for one transaction the CLI looks up the ABIs of {EVENT_ABI_LOOKUPS} programs, for {} seconds",
+                EVENT_ABI_LOOKUP_TIME.as_secs()
+            ))
+        });
+    }
+    decoders
+}
+
+/// Events as JSON, each with its fields as read with the official on-chain
+/// ABI of the program that emitted it, and that ABI's revision. The ABI is
+/// the one that stood at the end of `abi_slot`, the transaction's slot, so
+/// a later revision does not change how a past event reads; with no slot it
+/// is the latest. An event has no type the CLI can know without the ABI, so
+/// a program without one, or with one that declares no events type, leaves
+/// the hex only. When there should have been a decode and there is none,
+/// `not_decoded` says why.
+async fn events_to_json(
+    config: &Config,
+    client: &Client,
+    events: &[Event],
+    abi_slot: Option<u64>,
+) -> Vec<serde_json::Value> {
+    let lookup = |program| async move {
+        slot_event_decoder(fetch_program_abi(config, client, program, abi_slot).await)
+    };
+    events_json(events, &event_decoders(events, lookup).await)
+}
+
+/// The longest `not_decoded` reason, in characters. A reason quotes names
+/// from the ABI, whose publisher chooses their length, and every event of
+/// the program repeats it.
+const NOT_DECODED_MAX_CHARS: usize = 512;
+
+/// Why an event is not decoded, cut to the longest reason.
+fn not_decoded(reason: &str) -> serde_json::Value {
+    match reason.char_indices().nth(NOT_DECODED_MAX_CHARS) {
+        Some((cut, _)) => format!("{}...", &reason[..cut]).into(),
+        None => reason.into(),
+    }
+}
+
+/// The events as JSON: each one's position, program and every byte as hex,
+/// and its decode with its program's entry in `decoders`, if it has one,
+/// while the transaction's decode budget lasts.
+fn events_json(events: &[Event], decoders: &HashMap<&str, EventDecoder>) -> Vec<serde_json::Value> {
+    let none = Ok(None);
+    let mut budget = EVENT_DECODE_BUDGET;
+    let decoder_of = |event: &Event| {
+        let program = event.program.as_ref()?;
+        decoders.get(program.as_str())
+    };
+    events
+        .iter()
+        .map(|event| event_json(event, decoder_of(event).unwrap_or(&none), &mut budget))
+        .collect()
+}
+
+/// One event as JSON, decoded with `decoder` when it has one and `budget`,
+/// which the decode is taken from, is not used up.
+fn event_json(event: &Event, decoder: &EventDecoder, budget: &mut usize) -> serde_json::Value {
+    let mut json = serde_json::json!({
+        "call_idx": event.call_idx,
+        "program_idx": event.program_idx,
+        "data_hex": hex::encode(&event.data),
+    });
+    if let Some(event_id) = &event.event_id {
+        json["event_id"] = event_id.as_str().into();
+    }
+    if let Some(program) = &event.program {
+        json["program"] = program.as_str().into();
+    }
+    match decoder {
+        Ok(None) => {}
+        Ok(Some(_)) if *budget == 0 => {
+            json["not_decoded"] = format!(
+                "the events before this one reached what the CLI decodes for one transaction, {} events or {EVENT_DECODE_BUDGET} bytes of decoded fields",
+                EVENT_DECODE_BUDGET / EVENT_DECODE_MIN_CHARGE
+            )
+            .into()
+        }
+        Ok(Some((revision, decoder))) => {
+            let decoded = decoder.decode(&event.data);
+            let size = decoded.as_ref().map_or(0, |decoded| decoded.to_string().len());
+            match decoded {
+                Ok(decoded) if size <= *budget => {
+                    json["abi_revision"] = (*revision).into();
+                    json["decoded"] = decoded;
+                }
+                Ok(_) => {
+                    json["not_decoded"] = format!(
+                        "its decode is {size} bytes, more than the {budget} left of the {EVENT_DECODE_BUDGET} bytes of decoded fields the CLI prints for one transaction"
+                    )
+                    .into()
+                }
+                Err(reason) => {
+                    json["not_decoded"] =
+                        not_decoded(&format!("the program's ABI (revision {revision}): {reason}"))
+                }
+            }
+            *budget = budget.saturating_sub(size.max(EVENT_DECODE_MIN_CHARGE));
+        }
+        Err(reason) => json["not_decoded"] = not_decoded(reason),
+    }
+    json
+}
+
+/// Text that came out of an ABI, which any program can publish. Control
+/// characters could redraw the terminal and the bidirectional controls
+/// (Unicode `Bidi_Control`) could reorder how a line reads, so both are
+/// dropped.
+fn printable(text: &str) -> String {
+    let bidi_control = |c: char| {
+        matches!(
+            c,
+            '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+        )
+    };
+    text.chars()
+        .filter(|&c| !c.is_control() && !bidi_control(c))
+        .collect()
+}
+
+/// The events of `events_to_json` as the indented text block of the
+/// human-readable output.
+fn events_text(events: &[serde_json::Value]) -> String {
+    let mut text = String::from("\nEvents:\n");
+    for (i, event) in events.iter().enumerate() {
+        text += &format!(
+            "  Event {}: call_idx={}, program_idx={}\n",
+            i + 1,
+            event["call_idx"],
+            event["program_idx"]
+        );
+        if let Some(event_id) = event["event_id"].as_str() {
+            text += &format!("    Event ID: {}\n", event_id);
+        }
+        if let Some(program) = event["program"].as_str() {
+            text += &format!("    Program: {}\n", program);
+        }
+        match event["data_hex"].as_str() {
+            Some(hex) if !hex.is_empty() => text += &format!("    Data (hex): {}\n", hex),
+            _ => text += "    Data: (empty)\n",
+        }
+        if let Some(decoded) = event.get("decoded") {
+            text += &format!(
+                "    Decoded ({}, ABI revision {}):\n",
+                printable(decoded["typeName"].as_str().unwrap_or("event")),
+                event["abi_revision"]
+            );
+            let value = serde_json::to_string_pretty(&decoded["value"]).unwrap_or_default();
+            for line in value.lines() {
+                text += &format!("      {}\n", printable(line));
+            }
+        }
+        if let Some(reason) = event["not_decoded"].as_str() {
+            text += &format!("    Not decoded: {}\n", printable(reason));
+        }
+    }
+    text
 }
 
 /// Create a cryptographic state proof for a given account
@@ -713,7 +824,7 @@ pub(super) fn create_rpc_client(config: &Config) -> Result<Client, CliError> {
         .insecure(config.insecure)
         .http_endpoint(rpc_url)
         .timeout(Duration::from_secs(config.timeout_seconds))
-        .auth_token(config.rpc_auth_token())
+        .auth_token(config.rpc_auth_token()?)
         .announce_pending_signature(config.announce_pending_signature)
         .build()
         .map_err(|e| e.into())
@@ -741,6 +852,7 @@ async fn get_transaction(
     signature_str: &str,
     json_format: bool,
     retry_count: u32,
+    raw: bool,
 ) -> Result<(), CliError> {
     // Parse signature - try ts... format first, then hex
     let signature = if signature_str.starts_with("ts") && signature_str.len() == 90 {
@@ -802,71 +914,13 @@ async fn get_transaction(
         Some(details) => {
             let has_failure = details.execution_result != 0 || details.vm_error != 0;
 
+            let events_json = if raw {
+                events_json(&details.events, &HashMap::new())
+            } else {
+                events_to_json(config, &client, &details.events, Some(details.slot)).await
+            };
+
             if json_format {
-                let mut events_json = Vec::new();
-
-                // Parse events for JSON output
-                for event in &details.events {
-                    let mut event_json = serde_json::Map::new();
-                    event_json.insert(
-                        "call_idx".to_string(),
-                        serde_json::Value::Number(serde_json::Number::from(event.call_idx as u64)),
-                    );
-                    event_json.insert(
-                        "program_idx".to_string(),
-                        serde_json::Value::Number(serde_json::Number::from(
-                            event.program_idx as u64,
-                        )),
-                    );
-
-                    if let Some(event_id) = &event.event_id {
-                        event_json.insert(
-                            "event_id".to_string(),
-                            serde_json::Value::String(event_id.clone()),
-                        );
-                    }
-
-                    if let Some(program) = &event.program {
-                        event_json.insert(
-                            "program".to_string(),
-                            serde_json::Value::String(program.as_str().to_string()),
-                        );
-                    }
-
-                    if event.data.len() > 8 {
-                        // Extract first 8 bytes as event type
-                        let event_type_bytes = &event.data[0..8];
-                        let event_type = u64::from_le_bytes([
-                            event_type_bytes[0],
-                            event_type_bytes[1],
-                            event_type_bytes[2],
-                            event_type_bytes[3],
-                            event_type_bytes[4],
-                            event_type_bytes[5],
-                            event_type_bytes[6],
-                            event_type_bytes[7],
-                        ]);
-                        event_json.insert(
-                            "event_type".to_string(),
-                            serde_json::Value::Number(serde_json::Number::from(event_type)),
-                        );
-
-                        // Process remaining data
-                        let remaining_data = &event.data[8..];
-                        if !remaining_data.is_empty() {
-                            let parsed_data = parse_event_data_for_json(remaining_data);
-                            event_json.insert("data".to_string(), parsed_data);
-                        }
-                    } else if !event.data.is_empty() {
-                        event_json.insert(
-                            "data_hex".to_string(),
-                            serde_json::Value::String(hex::encode(&event.data)),
-                        );
-                    }
-
-                    events_json.push(serde_json::Value::Object(event_json));
-                }
-
                 // Extract instruction data from body if available
                 let instruction_data_hex = if let Some(body) = &details.body {
                     Transaction::from_wire(body)
@@ -1013,47 +1067,7 @@ async fn get_transaction(
 
                 // Display events if any are present
                 if details.events_cnt > 0 {
-                    println!("\nEvents:");
-                    for (i, event) in details.events.iter().enumerate() {
-                        println!(
-                            "  Event {}: call_idx={}, program_idx={}",
-                            i + 1,
-                            event.call_idx,
-                            event.program_idx
-                        );
-
-                        if let Some(event_id) = &event.event_id {
-                            println!("    Event ID: {}", event_id);
-                        }
-                        if let Some(program) = &event.program {
-                            println!("    Program: {}", program.as_str());
-                        }
-
-                        if event.data.len() > 8 {
-                            // Extract first 8 bytes as event type
-                            let event_type_bytes = &event.data[0..8];
-                            let event_type = u64::from_le_bytes([
-                                event_type_bytes[0],
-                                event_type_bytes[1],
-                                event_type_bytes[2],
-                                event_type_bytes[3],
-                                event_type_bytes[4],
-                                event_type_bytes[5],
-                                event_type_bytes[6],
-                                event_type_bytes[7],
-                            ]);
-                            println!("    Event type: {}", event_type);
-
-                            // Process remaining data
-                            let remaining_data = &event.data[8..];
-                            if !remaining_data.is_empty() {
-                                display_event_data(remaining_data);
-                            }
-                        } else if !event.data.is_empty() {
-                            // If data is 8 bytes or less, just display as hex
-                            println!("    Data (hex): {}", hex::encode(&event.data));
-                        }
-                    }
+                    print!("{}", events_text(&events_json));
                 }
             }
 
@@ -1111,6 +1125,396 @@ mod tests {
         config.rpc_base_url = "http://localhost:8080".to_string();
         config.keys = keys;
         (guard, config)
+    }
+
+    /* A 1-byte event tag, then a struct picked by it: the layout that read
+    as a made-up number when the first 8 bytes were taken as the type. */
+    const POLL_ABI: &str = r#"
+abi:
+  package: test.poll
+  abi-version: 1
+  package-version: "1.0.0"
+  description: "Poll events"
+  imports: []
+  options:
+    program-metadata:
+      root-types:
+        events: PollEvent
+types:
+  - name: Pubkey
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: bytes
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 32
+                element-type:
+                  primitive: u8
+  - name: PollCreated
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: poll
+            field-type:
+              type-ref:
+                name: Pubkey
+          - name: creator
+            field-type:
+              type-ref:
+                name: Pubkey
+          - name: option_count
+            field-type:
+              primitive: u8
+  - name: PollEvent
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: event_type
+            field-type:
+              primitive: u8
+          - name: payload
+            field-type:
+              enum:
+                packed: true
+                tag-ref:
+                  field-ref:
+                    path:
+                      - event_type
+                variants:
+                  - name: poll_created
+                    tag-value: 1
+                    variant-type:
+                      type-ref:
+                        name: PollCreated
+"#;
+
+    /* The poll_created event of betanet transaction tsFn04b7...Dx1m: tag 1,
+    poll, creator, option_count 3. */
+    const POLL_EVENT_HEX: &str = "01b1b161738d8c10df2dc0d035465f17bb67df7d19b59da4ab5952a07e3622ed462144aa9d480575821bf20b0faa921ab40d6c432f6f3f7dbb99c412903c7022b703";
+
+    fn poll_event() -> Event {
+        Event {
+            data: hex::decode(POLL_EVENT_HEX).unwrap(),
+            ..Event::default()
+        }
+    }
+
+    /* One event as JSON, for a program whose ABI lookup gave `abi`: a
+    revision and the YAML, nothing, or a failure. */
+    fn json_of(event: &Event, abi: Result<Option<(u64, &str)>, &str>) -> serde_json::Value {
+        let abi = abi.map(|found| found.map(|(revision, yaml)| (revision, yaml.to_string())));
+        event_json(event, &event_decoder(abi), &mut { EVENT_DECODE_BUDGET })
+    }
+
+    #[test]
+    fn event_is_decoded_with_the_program_abi() {
+        let json = json_of(&poll_event(), Ok(Some((4, POLL_ABI))));
+        assert_eq!(json["data_hex"], POLL_EVENT_HEX);
+        assert_eq!(json["abi_revision"], 4);
+        assert_eq!(json["decoded"]["typeName"], "PollEvent");
+
+        let text = events_text(&[json]);
+        assert!(text.contains("poll_created"), "{text}");
+        assert!(text.contains("option_count"), "{text}");
+        assert!(text.contains(POLL_EVENT_HEX), "{text}");
+        assert!(text.contains("ABI revision 4"), "{text}");
+    }
+
+    #[test]
+    fn event_without_an_abi_keeps_every_byte_and_no_type() {
+        let json = json_of(&poll_event(), Ok(None));
+        assert_eq!(json["data_hex"], POLL_EVENT_HEX);
+        assert!(json.get("event_type").is_none());
+        assert!(json.get("decoded").is_none());
+        assert!(json.get("not_decoded").is_none());
+
+        let text = events_text(&[json]);
+        assert!(
+            text.contains(&format!("Data (hex): {POLL_EVENT_HEX}")),
+            "{text}"
+        );
+        assert!(!text.contains("Event type"), "{text}");
+        /* What the first 8 bytes read as a little-endian u64. */
+        assert!(!text.contains("1192483528046129409"), "{text}");
+    }
+
+    #[test]
+    fn event_the_abi_does_not_fit_keeps_its_bytes() {
+        /* Tag 9 names no variant; the buffer is also too short for one. */
+        let event = Event {
+            data: vec![9, 0, 0],
+            ..Event::default()
+        };
+        let json = json_of(&event, Ok(Some((4, POLL_ABI))));
+        assert_eq!(json["data_hex"], "090000");
+        assert!(json.get("decoded").is_none());
+        let reason = json["not_decoded"].as_str().unwrap();
+        assert!(reason.contains("revision 4"), "{reason}");
+        assert!(events_text(&[json]).contains("Not decoded: the program's ABI"));
+    }
+
+    #[test]
+    fn event_of_an_abi_with_no_events_type_keeps_the_hex_only() {
+        /* The counter quickstart: an ABI with other root types and no events
+        type, and an event that is the count as 8 bytes. */
+        let abi = POLL_ABI.replace("events: PollEvent", "instruction-root: PollEvent");
+        assert!(!abi.contains("events:"));
+        let event = Event {
+            data: 1u64.to_le_bytes().to_vec(),
+            ..Event::default()
+        };
+        let json = json_of(&event, Ok(Some((1, &abi))));
+        assert_eq!(json["data_hex"], "0100000000000000");
+        assert!(json.get("decoded").is_none());
+        assert!(json.get("not_decoded").is_none());
+
+        let text = events_text(&[json]);
+        assert!(text.contains("Data (hex): 0100000000000000"), "{text}");
+        assert!(!text.contains("Not decoded"), "{text}");
+    }
+
+    #[test]
+    fn abi_text_keeps_control_characters_off_the_terminal() {
+        /* In YAML "\e" is the escape character and "\u202E" the
+        right-to-left override, so a type name can carry both. */
+        let abi = POLL_ABI.replace("PollEvent", "\"Poll\\e[2K\\u202EEvent\"");
+        let short = Event {
+            data: vec![1, 2, 3],
+            ..Event::default()
+        };
+        let decoded = json_of(&poll_event(), Ok(Some((1, &abi))));
+        let misfit = json_of(&short, Ok(Some((1, &abi))));
+        assert!(decoded.get("decoded").is_some(), "{decoded}");
+        assert!(misfit.get("not_decoded").is_some(), "{misfit}");
+
+        let text = events_text(&[decoded, misfit]);
+        assert!(text.contains("Decoded (Poll[2KEvent"), "{text:?}");
+        assert!(text.contains("Not decoded:"), "{text:?}");
+        let unwanted = |c: char| (c.is_control() && c != '\n') || c == '\u{202E}';
+        assert!(!text.chars().any(unwanted), "{text:?}");
+    }
+
+    #[test]
+    fn failed_abi_lookup_keeps_the_bytes_and_says_why() {
+        let json = json_of(&poll_event(), Err("rate limit exceeded"));
+        assert_eq!(json["data_hex"], POLL_EVENT_HEX);
+        assert!(json.get("decoded").is_none());
+
+        let text = events_text(&[json]);
+        assert!(
+            text.contains("Not decoded: ABI lookup failed: rate limit exceeded"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn decoding_stops_at_the_transaction_budget() {
+        let program =
+            Pubkey::new("taq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6tg".to_string()).unwrap();
+        let abi = Ok::<_, &str>(Some((4, POLL_ABI.to_string())));
+        let decoders = HashMap::from([(program.as_str(), event_decoder(abi))]);
+        /* A decode takes at least the minimum charge, so this many fit. */
+        let covered = EVENT_DECODE_BUDGET / EVENT_DECODE_MIN_CHARGE;
+        let over_budget = |json: &serde_json::Value| {
+            let why = json["not_decoded"].as_str();
+            why.is_some_and(|why| why.contains("256 events or 1048576 bytes"))
+        };
+        /* An event that decodes, then one the ABI does not fit. */
+        for data in [hex::decode(POLL_EVENT_HEX).unwrap(), vec![9, 0, 0]] {
+            let event = Event {
+                data,
+                program: Some(program.clone()),
+                ..Event::default()
+            };
+            let jsons = events_json(&vec![event.clone(); covered + 1], &decoders);
+            assert!(!jsons[..covered].iter().any(over_budget));
+            assert!(over_budget(&jsons[covered]), "{}", jsons[covered]);
+            assert_eq!(jsons[covered]["data_hex"], hex::encode(&event.data));
+        }
+    }
+
+    #[test]
+    fn a_decode_larger_than_the_budget_left_is_not_printed() {
+        let abi = Ok::<_, &str>(Some((4, POLL_ABI.to_string())));
+        let mut budget = 16;
+        let json = event_json(&poll_event(), &event_decoder(abi), &mut budget);
+        assert!(json.get("decoded").is_none(), "{json}");
+        let why = json["not_decoded"].as_str().unwrap();
+        assert!(why.contains("more than the 16 left"), "{why}");
+        assert_eq!(json["data_hex"], POLL_EVENT_HEX);
+        assert_eq!(budget, 0);
+    }
+
+    /* Events from `count` different programs, one each. */
+    fn events_of_programs(count: u8) -> Vec<Event> {
+        let event = |seed| Event {
+            data: vec![1],
+            program: Some(Pubkey::from_bytes(&[seed; 32])),
+            ..Event::default()
+        };
+        (0..count).map(event).collect()
+    }
+
+    /* The decoder from an ABI lookup that gave `then` at the slot and,
+    when that was nothing, `later` now. */
+    fn decoder_of(then: Option<(u64, &str)>, later: Option<(u64, &str)>) -> EventDecoder {
+        let own =
+            |abi: Option<(u64, &str)>| abi.map(|(revision, yaml)| (revision, yaml.to_string()));
+        slot_event_decoder(Ok::<_, String>((own(then), own(later))))
+    }
+
+    #[test]
+    fn abi_published_after_the_transaction_is_named() {
+        let later = decoder_of(None, Some((2, POLL_ABI)));
+        let json = event_json(&poll_event(), &later, &mut { EVENT_DECODE_BUDGET });
+        let why = json["not_decoded"].as_str().unwrap();
+        assert!(
+            why.contains("ABI (revision 2) was published later"),
+            "{why}"
+        );
+        assert!(json.get("decoded").is_none());
+        assert_eq!(json["data_hex"], POLL_EVENT_HEX);
+
+        /* An ABI that stood at the slot decodes, and no ABI then or now, or
+        one now with no events type, leaves the hex only. */
+        assert_eq!(decoder_of(Some((1, POLL_ABI)), None).unwrap().unwrap().0, 1);
+        assert!(decoder_of(None, None).unwrap().is_none());
+        let no_events = POLL_ABI.replace("events: PollEvent", "instruction-root: PollEvent");
+        assert!(decoder_of(None, Some((2, &no_events))).unwrap().is_none());
+
+        /* A later ABI that does not load still gets the reason. */
+        let broken = POLL_ABI.replacen(
+            "name: Pubkey\n          - name: creator",
+            "name: Missing\n          - name: creator",
+            1,
+        );
+        assert_ne!(broken, POLL_ABI);
+        let why = decoder_of(None, Some((3, &broken))).err().unwrap();
+        assert!(
+            why.contains("ABI (revision 3) was published later"),
+            "{why}"
+        );
+    }
+
+    #[tokio::test]
+    async fn abi_lookups_stop_at_the_program_limit() {
+        let events = events_of_programs(EVENT_ABI_LOOKUPS as u8 + 1);
+        let looked_up = std::cell::Cell::new(0);
+        let decoders = event_decoders(&events, |_| {
+            looked_up.set(looked_up.get() + 1);
+            async { Ok(None) }
+        })
+        .await;
+        assert_eq!(looked_up.get(), EVENT_ABI_LOOKUPS);
+
+        let jsons = events_json(&events, &decoders);
+        let (last, looked_up) = jsons.split_last().unwrap();
+        assert!(
+            looked_up
+                .iter()
+                .all(|json| json.get("not_decoded").is_none())
+        );
+        let why = last["not_decoded"].as_str().unwrap();
+        assert!(
+            why.contains("the ABIs of 8 programs, for 10 seconds"),
+            "{why}"
+        );
+        assert_eq!(last["data_hex"], "01");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn abi_lookups_stop_at_the_time_limit() {
+        let events = events_of_programs(2);
+        let decoders = event_decoders(&events, |_| std::future::pending()).await;
+        for json in events_json(&events, &decoders) {
+            let why = json["not_decoded"].as_str().unwrap();
+            assert!(why.contains("its ABI was not looked up"), "{why}");
+        }
+    }
+
+    #[test]
+    fn not_decoded_reason_has_a_longest_length() {
+        /* The ABI names a type it does not define, and the reason quotes the name. */
+        let missing = "T".repeat(1 << 16);
+        let abi = POLL_ABI.replacen(
+            "name: Pubkey\n          - name: creator",
+            &format!("name: {missing}\n          - name: creator"),
+            1,
+        );
+        assert_ne!(abi, POLL_ABI);
+        let why = json_of(&poll_event(), Ok(Some((4, &abi))))["not_decoded"].clone();
+        let why = why.as_str().unwrap();
+        assert!(why.starts_with("the program's ABI (revision 4): "), "{why}");
+        assert_eq!(why.chars().count(), NOT_DECODED_MAX_CHARS + "...".len());
+    }
+
+    #[test]
+    fn abi_aliases_cannot_repeat_more_than_the_document_holds() {
+        /* Two fields share one type through an alias, as a YAML writer emits it. */
+        let shared = POLL_ABI
+            .replacen("            field-type:\n              type-ref:\n                name: Pubkey\n", "            field-type: &key\n              type-ref:\n                name: Pubkey\n", 1)
+            .replacen("            field-type:\n              type-ref:\n                name: Pubkey\n", "            field-type: *key\n", 1);
+        assert!(shared.contains("*key"));
+        assert_eq!(
+            json_of(&poll_event(), Ok(Some((4, &shared))))["decoded"]["typeName"],
+            "PollEvent"
+        );
+
+        /* One 64 KiB scalar, named by 64 fields: 4 MiB once deserialized. */
+        let field =
+            "          - name: *big\n            field-type:\n              primitive: u8\n";
+        let inflated = POLL_ABI
+            .replacen(
+                "\"Poll events\"",
+                &format!("&big \"{}\"", "a".repeat(1 << 16)),
+                1,
+            )
+            .replacen(
+                "          - name: poll\n",
+                &format!("{}          - name: poll\n", field.repeat(64)),
+                1,
+            );
+        let why = json_of(&poll_event(), Ok(Some((4, &inflated))))["not_decoded"].clone();
+        assert!(
+            why.as_str().unwrap().contains("aliases repeat too much"),
+            "{why}"
+        );
+    }
+
+    #[test]
+    fn long_abi_names_are_not_copied_into_every_value() {
+        /* A 4 KiB event read as 4096 one-byte structs: every struct copies its
+        type's description, and with it the 4 KiB field name. */
+        let bytes = format!(
+            "  - name: Byte\n    kind:\n      struct:\n        packed: true\n        fields:\n          - name: {}\n            field-type:\n              primitive: u8\n  - name: Bytes\n    kind:\n      array:\n        size:\n          literal:\n            u64: 4096\n        element-type:\n          type-ref:\n            name: Byte\n",
+            "n".repeat(1 << 12)
+        );
+        let abi = POLL_ABI.replacen("events: PollEvent", "events: Bytes", 1) + &bytes;
+        let event = Event {
+            data: vec![0; 4096],
+            ..Event::default()
+        };
+        let json = json_of(&event, Ok(Some((4, &abi))));
+        assert_eq!(json["data_hex"], "00".repeat(4096));
+        assert!(json.get("decoded").is_none());
+        let why = json["not_decoded"].as_str().unwrap();
+        assert!(why.contains("bytes of type descriptions"), "{why}");
+    }
+
+    #[test]
+    fn oversized_abi_is_not_prepared() {
+        let padded = format!("{POLL_ABI}#{}\n", "x".repeat(1 << 20));
+        let why = json_of(&poll_event(), Ok(Some((4, &padded))))["not_decoded"].clone();
+        assert!(
+            why.as_str().unwrap().contains("an ABI of at most 1048576"),
+            "{why}"
+        );
     }
 
     #[test]

@@ -5,7 +5,9 @@ import {
   PERP_SEAT_APPROVAL_PPM_SHIFT,
   PERP_SEAT_APPROVAL_SEAT_SHIFT,
   PERP_SEAT_FLAG_FEE,
+  PERP_CONFIG_INSURANCE,
   derivePerpMarginAccountAddress,
+  derivePerpMarketConfigAddress,
   perpSettleFunding,
   type PerpMarket,
   type PerpMarketFees,
@@ -50,11 +52,17 @@ const FUNDING_JSON = {
 };
 const RISK_JSON = {
   socializeCapBps: 0, ifEpochBudgetBps: 0, bankruptLiqRewardBps: 0, feeBalance: '0', insuranceBalance: '0', epochId: 0,
-  epochIfDrawn: '0', epochSocTicks: '0', badDebtBoth: '0', lossOffsetLong: '0', lossOffsetShort: '0',
+  epochIfDrawn: '0', epochSocTicks: '0', badDebtBoth: '0', lossOffsetLong: '0', lossOffsetShort: '0', ifLiqCapBps: 0,
 };
 const FEES_JSON = {
-  takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
+  takerFeePpm: 0, makerFeePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0,
   pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: '0',
+  pendingMakerFeePpm: 0, pendingMaker: false, platformBound: false, platformFeeBalance: '0',
+};
+/* Indexer JSON of a market's config fields (all zero: no ramp, no OI cap, default funding interval). */
+const CONFIG_JSON = {
+  markSource: 0, mmRampFromBps: 0, mmRampStartNs: '0', mmRampEndNs: '0', configFlags: 0, maxOpenInterestLots: '0', positionBoundLots: '0',
+  fundingRoundNs: '0', fundingSampleNs: '0', oracleCooldownUntilNs: '0', pendingAuthority: null, pendingAuthorityProposer: null, seatBond: '0', maxOrdersPerSeat: 256, fundingForfeit: '0', seatBondBalance: '0',
 };
 
 /** The chain: OWNER is cross in BTC (seat 1, a resting bid) and ETH (seat 1),
@@ -173,7 +181,7 @@ describe('createPerpsClient', () => {
             statusFlags: 0, exchangeStatusFlags: 0, lotSize: '1', tickSize: '5000', nextOrderId: '1', priceCap: '9', maxPositionLots: '9', openInterestLots: '0', badDebt: '0',
             orderArena: A.orderArena, bidsCbook: A.bidsCbook, asksCbook: A.asksCbook, quoteVault: A.quoteVault, marketAuthority: A.marketAuthority, oracleFeed: A.oracleFeed,
             markNum: '1', markDen: '1', initialMarginBps: 500, maintenanceMarginBps: 250, liquidationFeeBps: 100, oracleExponent: -8, maxMarkAgeNs: '0', crossUpnlHaircutBps: 1000,
-            funding: FUNDING_JSON, risk: RISK_JSON, fees: FEES_JSON,
+            funding: FUNDING_JSON, risk: RISK_JSON, fees: FEES_JSON, ...CONFIG_JSON,
           },
           meta: {},
         }), { status: 200 });
@@ -193,7 +201,7 @@ describe('createPerpsClient', () => {
     expect(env.reads).toContain(A.seatArena);
   });
 
-  it('reads the platform binding from the indexer, or from the chain when an older indexer omits it', async () => {
+  it('reads the platform binding from the indexer', async () => {
     const indexed = (fees: Record<string, unknown>) => vi.fn(async (url: string) => {
       if (!url.endsWith(`/v1/markets/${A.seatArena}`)) return new Response('{}', { status: 503 });
       return new Response(JSON.stringify({
@@ -201,16 +209,19 @@ describe('createPerpsClient', () => {
           statusFlags: 0, exchangeStatusFlags: 0, lotSize: '1', tickSize: '5000', nextOrderId: '1', priceCap: '9', maxPositionLots: '9', openInterestLots: '0', badDebt: '0',
           orderArena: A.orderArena, bidsCbook: A.bidsCbook, asksCbook: A.asksCbook, quoteVault: A.quoteVault, marketAuthority: A.marketAuthority, oracleFeed: A.oracleFeed,
           markNum: '1', markDen: '1', initialMarginBps: 500, maintenanceMarginBps: 250, liquidationFeeBps: 100, oracleExponent: -8, maxMarkAgeNs: '0', crossUpnlHaircutBps: 0,
-          funding: FUNDING_JSON, risk: RISK_JSON, fees: { ...FEES_JSON, takerFeePpm: 300, ...fees },
+          funding: FUNDING_JSON, risk: RISK_JSON, fees: { ...FEES_JSON, takerFeePpm: 300, ...fees }, ...CONFIG_JSON,
         },
         meta: {},
       }), { status: 200 });
     });
     const live = { takerFeePpm: 100, makerFeePpm: 20, maxMarketTakerPpm: 0, maxMarketMakerPpm: 0, minMarketMakerPpm: 0, timelockNs: 0n };
-    const config = { admin: OWNER, pendingAdmin: null, live, pending: null, activationNs: 0n, claimedTotal: 0n, createdNs: 0n };
+    const config = {
+      admin: OWNER, pendingAdmin: null, live, pending: null, activationNs: 0n, claimedTotal: 0n, createdNs: 0n,
+      bounds: { timelockNs: 0n, oracleBandBps: 0, minImBps: 0 }, pendingBounds: null, boundsActivationNs: 0n,
+    };
 
     /* A current indexer: the binding, the signed maker fee and the platform balance come from it. */
-    const bound = await client({ indexerUrl: 'https://indexer.example', fetch: indexed({ makerFeePpm: 50, pendingMakerFeePpm: 0, pendingMaker: false, platformBound: true, platformFeeBalance: '77', accountType: 6 }) });
+    const bound = await client({ indexerUrl: 'https://indexer.example', fetch: indexed({ makerFeePpm: 50, pendingMakerFeePpm: 0, pendingMaker: false, platformBound: true, platformFeeBalance: '77' }) });
     const platformConfig = vi.spyOn(bound.client, 'getPlatformConfig').mockResolvedValue(config);
     expect(await bound.client.getFees('BTC-UUSD')).toMatchObject({
       marketFees: { takerFeePpm: 300, makerFeePpm: 50 },
@@ -229,10 +240,6 @@ describe('createPerpsClient', () => {
     expect(unboundConfig).not.toHaveBeenCalled();
     expect(unbound.env.reads).not.toContain(A.seatArena);
 
-    /* An older indexer omits the v2 fields: the binding is read from the market header on chain. */
-    const older = await client({ indexerUrl: 'https://indexer.example', fetch: indexed({}) });
-    expect(await older.client.getFees('BTC-UUSD')).toMatchObject({ platformBound: false, rates: { takerFeePpm: 0 } });
-    expect(older.env.reads).toContain(A.seatArena);
   });
 
   /* An indexer serving `total` items in pages of the requested limit. */
@@ -316,18 +323,18 @@ describe('perpMarketFromIndexer', () => {
     statusFlags: 0, exchangeStatusFlags: 0, lotSize: '1', tickSize: '5000', nextOrderId: '1', priceCap: '9', maxPositionLots: '9', openInterestLots: '2', badDebt: '0',
     orderArena: A.orderArena, bidsCbook: A.bidsCbook, asksCbook: A.asksCbook, quoteVault: A.quoteVault, marketAuthority: A.marketAuthority, oracleFeed: A.oracleFeed,
     markNum: '1', markDen: '1', initialMarginBps: 500, maintenanceMarginBps: 250, liquidationFeeBps: 100, oracleExponent: -8, maxMarkAgeNs: '0',
-    crossUpnlHaircutBps: 0, funding: FUNDING_JSON, risk: RISK_JSON, fees: FEES_JSON,
+    crossUpnlHaircutBps: 0, funding: FUNDING_JSON, risk: RISK_JSON, fees: FEES_JSON, ...CONFIG_JSON,
   };
   const risk = {
     socializeCapBps: 300, ifEpochBudgetBps: 2000, bankruptLiqRewardBps: 50, feeBalance: '7', insuranceBalance: '5000', epochId: 3,
-    epochIfDrawn: '10', epochSocTicks: '1000000', badDebtBoth: '0', lossOffsetLong: '1000000', lossOffsetShort: '-250000',
+    epochIfDrawn: '10', epochSocTicks: '1000000', badDebtBoth: '0', lossOffsetLong: '1000000', lossOffsetShort: '-250000', ifLiqCapBps: 2500,
   };
 
   it('reads the loss waterfall state, so seats settle against the side index', () => {
     const m = perpMarketFromIndexer({ ...market, risk });
     expect(m.risk).toEqual({
       socializeCapBps: 300, ifEpochBudgetBps: 2000, bankruptLiqRewardBps: 50, feeBalance: 7n, insuranceBalance: 5_000n, epochId: 3,
-      epochIfDrawn: 10n, epochSocTicks: 1_000_000n, badDebtBoth: 0n, lossOffsetLong: 1_000_000n, lossOffsetShort: -250_000n,
+      epochIfDrawn: 10n, epochSocTicks: 1_000_000n, badDebtBoth: 0n, lossOffsetLong: 1_000_000n, lossOffsetShort: -250_000n, ifLiqCapBps: 2500,
     });
     /* A long snapped before the charge pays it: 2 lots * 1e6 ticks = 2 atoms. */
     const seat = {
@@ -348,14 +355,13 @@ describe('perpMarketFromIndexer', () => {
 
   it('reads the fee rates, a seat\'s fee state and an order\'s builder code', () => {
     const fees = {
-      takerFeePpm: 300, makerRebatePpm: 100, builderFeeCapPpm: 50, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0,
+      takerFeePpm: 300, makerFeePpm: 40, builderFeeCapPpm: 50, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0,
       pendingTakerFeePpm: 400, pendingBuilderFeeCapPpm: 0, pendingActivationNs: '7200000000000',
+      pendingMakerFeePpm: 60, pendingMaker: true, platformBound: true, platformFeeBalance: '12',
     };
-    expect(perpMarketFromIndexer({ ...market, fees }).fees).toEqual({ ...fees, pendingActivationNs: 7_200_000_000_000n });
-    /* Market header v2 fields, when the indexer serves them. */
-    const v2 = { ...fees, makerFeePpm: 40, pendingMakerFeePpm: 60, pendingMaker: true, platformBound: true, platformFeeBalance: '12', accountType: 6 };
-    expect(perpMarketFromIndexer({ ...market, fees: v2 }).fees).toEqual({ ...v2, pendingActivationNs: 7_200_000_000_000n, platformFeeBalance: 12n });
-    expect(() => perpMarketFromIndexer({ ...market, fees: { ...v2, platformFeeBalance: 1.5 } })).toThrow('fees.platformFeeBalance');
+    expect(perpMarketFromIndexer({ ...market, fees }).fees).toEqual({ ...fees, pendingActivationNs: 7_200_000_000_000n, platformFeeBalance: 12n });
+    expect(() => perpMarketFromIndexer({ ...market, fees: { ...fees, platformFeeBalance: 1.5 } })).toThrow('fees.platformFeeBalance');
+    expect(() => perpMarketFromIndexer({ ...market, fees: { ...fees, makerFeePpm: undefined } })).toThrow('fees.makerFeePpm');
     expect(() => perpMarketFromIndexer({ ...market, fees: null })).toThrow('indexer field fees is not an object');
     expect(() => perpMarketFromIndexer({ ...market, fees: 'x' })).toThrow('indexer field fees is not an object');
     const seat = {
@@ -565,6 +571,8 @@ async function builderChain(extra: Record<string, unknown> = {}, more: Parameter
       }),
     },
     transactions: { sendAndTrack: vi.fn(), send: vi.fn(), getStatus: vi.fn() },
+    /* A creation proof for an account that does not exist yet (the market config account). */
+    proofs: { generate: vi.fn(async () => ({ proof: Uint8Array.of(7, 7) })) },
     helpers: await import('@thru/sdk').then(({ deriveAddress, deriveProgramAddress }) => ({ deriveAddress, deriveProgramAddress })),
   };
   const perps = await createPerpsClient({ deployment, thru: thru as never, nowNs: () => 1_000n, ...extra });
@@ -576,7 +584,10 @@ function withFees(perps: PerpsClient, fees: Partial<PerpMarketFees>, risk: Parti
   const read = perps.getMarket.bind(perps);
   vi.spyOn(perps, 'getMarket').mockImplementation(async (market, options) => {
     const info = await read(market, options);
-    const zero = { takerFeePpm: 0, makerRebatePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0, pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n };
+    const zero: PerpMarketFees = {
+      takerFeePpm: 0, makerFeePpm: 0, builderFeeCapPpm: 0, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0, pendingTakerFeePpm: 0, pendingBuilderFeeCapPpm: 0, pendingActivationNs: 0n,
+      pendingMakerFeePpm: 0, pendingMaker: false, platformBound: false, platformFeeBalance: 0n,
+    };
     return { ...info, state: { ...info.state, fees: { ...zero, ...fees }, risk: { ...info.state.risk, ...risk } } };
   });
 }
@@ -607,10 +618,10 @@ describe('builder codes and fees', () => {
   it('reads the rates in effect and a pending increase', async () => {
     const perps = await builderChain();
     expect(await perps.getFees('BTC-UUSD')).toMatchObject({ pending: null, rates: { takerFeePpm: 0, builderFeeCapPpm: 0 } });
-    withFees(perps, { takerFeePpm: 300, makerRebatePpm: 100, builderFeeCapPpm: 1000, pendingTakerFeePpm: 500, pendingActivationNs: 2_000n }, { feeBalance: 59n, insuranceBalance: 15n });
+    withFees(perps, { takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 1000, pendingTakerFeePpm: 500, pendingActivationNs: 2_000n }, { feeBalance: 59n, insuranceBalance: 15n });
     expect(await perps.getFees('BTC-UUSD')).toEqual({
       market: A.seatArena,
-      rates: { takerFeePpm: 300, makerRebatePpm: 100, makerFeePpm: -100, builderFeeCapPpm: 1000, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0 },
+      rates: { takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 1000, feeInsuranceSharePpm: 0, liqInsuranceSharePpm: 0 },
       pending: { takerFeePpm: 500, builderFeeCapPpm: 0, activationNs: 2_000n },
       feeBalance: 59n,
       insuranceBalance: 15n,
@@ -687,11 +698,11 @@ describe('builder codes and fees', () => {
 
   it('sets fees and claims the fee balance as the market authority', async () => {
     const perps = await builderChain();
-    const rates = { takerFeePpm: 300, makerRebatePpm: 100, builderFeeCapPpm: 1000, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0 };
+    const rates = { takerFeePpm: 300, makerFeePpm: -100, builderFeeCapPpm: 1000, feeInsuranceSharePpm: 250_000, liqInsuranceSharePpm: 0 };
     const set = await perps.setFees({ market: 'BTC-UUSD', authority: A.marketAuthority, ...rates });
     expect(set.transaction.instructions[1]).toMatchObject({ ix: 'market_set_fees', ...rates });
     await expect(perps.setFees({ market: 'BTC-UUSD', authority: OWNER, ...rates })).rejects.toThrow('not the market authority');
-    await expect(perps.setFees({ market: 'BTC-UUSD', authority: A.marketAuthority, ...rates, makerRebatePpm: 400 })).rejects.toThrow('makerRebatePpm');
+    await expect(perps.setFees({ market: 'BTC-UUSD', authority: A.marketAuthority, ...rates, makerFeePpm: -400 })).rejects.toThrow('makerFeePpm');
 
     await expect(perps.claimFees({ market: 'BTC-UUSD', authority: A.marketAuthority })).rejects.toThrow('no protocol fees');
     withFees(perps, rates, { feeBalance: 59n });
@@ -773,16 +784,23 @@ describe('loss waterfall', () => {
     expect((await perps.resolveBadDebt({ market: 'BTC-UUSD' })).meta.action).toBe('resolveBadDebt');
   });
 
-  it('sets risk params as the market authority, within the market\'s limits', async () => {
+  it('sets risk params as the market authority through an INSURANCE bundle, within the market\'s limits', async () => {
     const perps = await builderChain();
     /* The fixture market: initial 500, maintenance 250, liquidation fee 100 bps. */
     const risk = { socializeCapBps: 250, ifEpochBudgetBps: 2_000, bankruptLiqRewardBps: 100 };
-    const built = await perps.setRiskParams({ market: 'BTC-UUSD', authority: A.marketAuthority, ...risk });
+    const built = await perps.setRiskParams({ market: 'BTC-UUSD', authority: A.marketAuthority, ...risk, ifLiqCapBps: 1_000 });
     expect(built.meta).toMatchObject({ action: 'setRiskParams', owner: A.marketAuthority });
+    const config = (await derivePerpMarketConfigAddress({ marketAddress: A.seatArena, perpProgramAddress: deployment.perpProgram })).address;
     expect(built.transaction.instructions).toEqual([
-      expect.objectContaining({ ix: 'market_record', marketAuthority: A.marketAuthority }),
-      { ix: 'market_set_risk_params', marketRecordIndex: 1, ...risk },
+      expect.objectContaining({ ix: 'market_record', oracleFeed: A.oracleFeed }),
+      expect.objectContaining({
+        ix: 'market_config_propose', marketRecordIndex: 1, signer: A.marketAuthority, config,
+        bundle: expect.objectContaining({ present: PERP_CONFIG_INSURANCE, ...risk, ifLiqCapBps: 1_000 }),
+      }),
     ]);
+    expect(built.transaction.readWrite).toContain(config);
+    /* The config account does not exist yet: the bundle carries its creation proof. */
+    expect(built.transaction.instructions[1]).toMatchObject({ proof: '0707' });
     const set = (patch: Partial<typeof risk>, authority = A.marketAuthority) => perps.setRiskParams({ market: 'BTC-UUSD', authority, ...risk, ...patch });
     await expect(set({ socializeCapBps: 251 })).rejects.toThrow('socializeCapBps must be at most the initial minus maintenance margin, 250 bps');
     await expect(set({ ifEpochBudgetBps: 10_001 })).rejects.toThrow('ifEpochBudgetBps must be at most 10000');
@@ -807,7 +825,7 @@ describe('agent actions', () => {
     const all = describePerpsActions();
     expect(all.map((action) => action.name)).toEqual([
       'getMarkets', 'getMarket', 'getBook', 'getMark', 'getFunding', 'getSeat', 'getMarginAccounts', 'getOpenOrders',
-      'createSeat', 'placeOrder', 'placeOrders', 'cancel', 'cancelAll', 'modify', 'deposit', 'withdraw',
+      'createSeat', 'placeOrder', 'placeOrders', 'cancel', 'cancelAll', 'modify', 'deposit', 'withdraw', 'closeSeat',
       'createMarginAccount', 'linkMargin', 'unlinkMargin', 'settleFunding', 'settleAccountFunding', 'liquidate',
       'getFees', 'getBuilderCode', 'registerBuilderCode', 'approveBuilder', 'revokeBuilder', 'setFees', 'claimFees',
       'depositInsurance', 'resolveBadDebt', 'setRiskParams',

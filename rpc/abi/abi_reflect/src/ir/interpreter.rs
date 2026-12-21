@@ -24,6 +24,8 @@ pub struct IrInterpreter<'a> {
     /* Nodes evaluated by the current validation and the nesting depth */
     steps: Cell<usize>,
     depth: Cell<usize>,
+    /* Most nodes one validation may evaluate */
+    step_limit: usize,
 }
 
 impl<'a> IrInterpreter<'a> {
@@ -34,6 +36,7 @@ impl<'a> IrInterpreter<'a> {
             derived: None,
             steps: Cell::new(0),
             depth: Cell::new(0),
+            step_limit: MAX_IR_EVAL_STEPS,
         }
     }
 
@@ -45,12 +48,20 @@ impl<'a> IrInterpreter<'a> {
         derived: &'a DerivedParams,
     ) -> Self {
         Self {
-            layout_ir,
-            ir_index,
             derived: Some(derived),
-            steps: Cell::new(0),
-            depth: Cell::new(0),
+            ..Self::new(layout_ir, ir_index)
         }
+    }
+
+    /// Let each validation evaluate at most `limit` nodes.
+    pub(crate) fn with_step_limit(mut self, limit: usize) -> Self {
+        self.step_limit = limit;
+        self
+    }
+
+    /// Nodes the last validation evaluated.
+    pub(crate) fn steps_used(&self) -> usize {
+        self.steps.get()
     }
 
     fn fill_derived(&self, type_name: &str, params: &mut ParamMap) -> ReflectResult<()> {
@@ -109,9 +120,10 @@ impl<'a> IrInterpreter<'a> {
                 "nesting deeper than {MAX_DECODE_DEPTH} levels"
             )));
         }
-        if self.steps.get() >= MAX_IR_EVAL_STEPS {
+        if self.steps.get() >= self.step_limit {
             return Err(limit(format!(
-                "more than {MAX_IR_EVAL_STEPS} IR evaluation steps"
+                "more than {} IR evaluation steps",
+                self.step_limit
             )));
         }
         self.steps.set(self.steps.get() + 1);

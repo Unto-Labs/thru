@@ -1,0 +1,23 @@
+[
+  {
+    "epoch": "3",
+    "batch": "1043",
+    "candles": [
+      {
+        "series": "trade",
+        "resolutionSeconds": 60,
+        "bucketStart": 1790118300,
+        "open": "86238",
+        "high": "86238",
+        "low": "86238",
+        "close": "86238",
+        "baseVolumeAtoms": "2",
+        "quoteVolumeAtoms": "172476",
+        "count": "1",
+        "revision": "1043",
+        "quality": "observed",
+        "synthetic": false
+      }
+    ]
+  }
+]

@@ -5,7 +5,6 @@ use crate::codegen::ts_gen::{
     builder, emit_footprint_method, emit_from_array_method, emit_new_method, emit_type, runtime,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::fs;
 use std::sync::Arc;
 
 pub fn emit_functions(
@@ -31,6 +30,274 @@ pub fn emit_functions(
     output.push_str(&emit_from_array_method(resolved_type, type_ir));
 
     output
+}
+
+/* Module of a package holding the runtime helpers. */
+const RUNTIME_MODULE: &str = "types.runtime";
+
+/* First line of every generated TypeScript file. */
+pub const TS_GENERATED_MARKER: &str = "/* Auto-generated TypeScript code */";
+
+const TS_FILE_HEADER: &str = "/* Auto-generated TypeScript code */\n/* WARNING: Do not modify this file directly. It is generated from ABI definitions. */\n\n";
+
+/* One generated file of a package, named relative to its directory. */
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TsFile {
+    pub name: String,
+    pub contents: String,
+}
+
+/* Ends a generated file with exactly one newline. */
+fn finish_file(output: &mut String) {
+    while output.ends_with("\n\n") {
+        output.pop();
+    }
+    if !output.ends_with('\n') {
+        output.push('\n');
+    }
+}
+
+/* The identifiers `code` uses, outside string literals and comments (a type
+named in an error message is not a use). Code inside a template literal's
+`${...}` is scanned. */
+fn identifiers(code: &str) -> BTreeSet<&str> {
+    let mut out = BTreeSet::new();
+    let bytes = code.as_bytes();
+    let mut i = 0;
+    /* Brace depth of each open `${`, innermost last. */
+    let mut templates: Vec<usize> = Vec::new();
+    let mut depth = 0usize;
+    /* Skips a template literal's text from `i` up to its end or a `${`. */
+    fn template_text(bytes: &[u8], mut i: usize) -> (usize, bool) {
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\\' => i += 2,
+                b'`' => return (i + 1, false),
+                b'$' if bytes.get(i + 1) == Some(&b'{') => return (i + 2, true),
+                _ => i += 1,
+            }
+        }
+        (i, false)
+    }
+    while i < bytes.len() {
+        let c = bytes[i];
+        if c.is_ascii_alphabetic() || c == b'_' || c == b'$' {
+            let start = i;
+            while i < bytes.len()
+                && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'$')
+            {
+                i += 1;
+            }
+            out.insert(&code[start..i]);
+        } else if c.is_ascii_digit() {
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+        } else if c == b'"' || c == b'\'' {
+            i += 1;
+            while i < bytes.len() && bytes[i] != c && bytes[i] != b'\n' {
+                i += if bytes[i] == b'\\' { 2 } else { 1 };
+            }
+            i += 1;
+        } else if c == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if c == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            i = code[i + 2..]
+                .find("*/")
+                .map_or(bytes.len(), |end| i + 2 + end + 2);
+        } else if c == b'`' {
+            let (next, expression) = template_text(bytes, i + 1);
+            i = next;
+            if expression {
+                templates.push(depth);
+                depth += 1;
+            }
+        } else if c == b'{' {
+            depth += 1;
+            i += 1;
+        } else if c == b'}' {
+            depth = depth.saturating_sub(1);
+            i += 1;
+            if templates.last() == Some(&depth) {
+                templates.pop();
+                let (next, expression) = template_text(bytes, i);
+                i = next;
+                if expression {
+                    templates.push(depth);
+                    depth += 1;
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/* Fails when the type files' imports form a cycle, naming the types in it.
+`imports[n]` are the indices of the types file `n` imports: the sibling types
+type `n` refers to. Type containment has no cycles, so every file finishes
+loading before any file that uses it; a cycle would make load order matter
+(an `extends` or class constant reading another type at load time). */
+pub fn check_type_file_cycles(names: &[&str], imports: &[BTreeSet<usize>]) -> Result<(), String> {
+    /* 0 = unvisited, 1 = on the current path, 2 = done. */
+    fn visit(
+        n: usize,
+        imports: &[BTreeSet<usize>],
+        state: &mut [u8],
+        path: &mut Vec<usize>,
+    ) -> Option<Vec<usize>> {
+        state[n] = 1;
+        path.push(n);
+        for &m in &imports[n] {
+            if state[m] == 1 {
+                let start = path.iter().position(|&p| p == m).unwrap();
+                let mut cycle = path[start..].to_vec();
+                cycle.push(m);
+                return Some(cycle);
+            }
+            if state[m] == 0 {
+                if let Some(cycle) = visit(m, imports, state, path) {
+                    return Some(cycle);
+                }
+            }
+        }
+        path.pop();
+        state[n] = 2;
+        None
+    }
+    let mut state = vec![0u8; names.len()];
+    for n in 0..names.len() {
+        if state[n] == 0 {
+            if let Some(cycle) = visit(n, imports, &mut state, &mut Vec::new()) {
+                let chain: Vec<&str> = cycle.iter().map(|&i| names[i]).collect();
+                return Err(format!(
+                    "generated TypeScript type files would import each other in a cycle: {}",
+                    chain.join(" -> ")
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/* `runtime` with `export` before each top-level declaration. The template
+keeps every top-level declaration, and nothing else, at column 0. */
+fn export_top_level(runtime: &str) -> String {
+    let mut out = String::with_capacity(runtime.len() + 4096);
+    for line in runtime.split_inclusive('\n') {
+        if ["type ", "const ", "let ", "function "]
+            .iter()
+            .any(|kw| line.starts_with(kw))
+        {
+            out.push_str("export ");
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+/* Names a module exports, split into values and type-only names (imported
+with `import type`, as `isolatedModules` requires of type-only re-exports). */
+#[derive(Default)]
+struct TopLevelNames {
+    values: BTreeSet<String>,
+    types: BTreeSet<String>,
+}
+
+impl TopLevelNames {
+    fn add(&mut self, keyword: &str, rest: &str) {
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$')
+            .collect();
+        if name.is_empty() {
+            return;
+        }
+        if keyword == "type" || keyword == "interface" {
+            if !self.values.contains(&name) {
+                self.types.insert(name);
+            }
+        } else {
+            self.types.remove(&name);
+            self.values.insert(name);
+        }
+    }
+
+    /* The `export` declarations at column 0 of generated type code. */
+    fn add_exports(&mut self, code: &str) {
+        for line in code.lines() {
+            let Some(decl) = line.strip_prefix("export ") else {
+                continue;
+            };
+            let decl = decl.strip_prefix("abstract ").unwrap_or(decl);
+            for keyword in [
+                "class",
+                "namespace",
+                "const",
+                "let",
+                "function",
+                "enum",
+                "type",
+                "interface",
+            ] {
+                if let Some(rest) = decl.strip_prefix(keyword).and_then(|r| r.strip_prefix(' ')) {
+                    self.add(keyword, rest);
+                    break;
+                }
+            }
+        }
+    }
+
+    /* The top-level declarations of the runtime template. */
+    fn of_runtime(runtime: &str) -> Self {
+        let mut names = Self::default();
+        for line in runtime.lines() {
+            for keyword in ["type", "const", "let", "function"] {
+                if let Some(rest) = line.strip_prefix(keyword).and_then(|r| r.strip_prefix(' ')) {
+                    names.add(keyword, rest);
+                    break;
+                }
+            }
+        }
+        names
+    }
+
+    /* Import statements for the names in `used` that `module` exports. */
+    fn import_used(&self, used: &BTreeSet<&str>, module: &str) -> String {
+        let mut out = String::new();
+        let mut emit = |names: Vec<&String>, type_only: bool| {
+            if names.is_empty() {
+                return;
+            }
+            out.push_str(if type_only {
+                "import type {\n"
+            } else {
+                "import {\n"
+            });
+            for name in names {
+                out.push_str(&format!("  {},\n", name));
+            }
+            out.push_str(&format!("}} from \"./{}\";\n", module));
+        };
+        emit(
+            self.types
+                .iter()
+                .filter(|n| used.contains(n.as_str()))
+                .collect(),
+            true,
+        );
+        emit(
+            self.values
+                .iter()
+                .filter(|n| used.contains(n.as_str()))
+                .collect(),
+            false,
+        );
+        out
+    }
 }
 
 pub struct TypeScriptCodeGenerator {
@@ -70,7 +337,7 @@ impl TypeScriptCodeGenerator {
         self,
         resolved_types: &[(&ResolvedType, Option<TypeIr>)],
         all_types: Option<&[&ResolvedType]>,
-    ) -> String {
+    ) -> Result<Vec<TsFile>, String> {
         /* `sizeof(T)` / `alignof(T)` become constants in every expression the
         emitters read (counts, tags), as in the TypeScript IR. */
         let constants = type_constants(resolved_types, all_types);
@@ -89,21 +356,6 @@ impl TypeScriptCodeGenerator {
             folded_all.as_ref().map(|all| all.iter().collect());
         let resolved_types = folded_refs.as_slice();
         let all_types = folded_all_refs.as_deref();
-
-        let mut output = String::new();
-        output.push_str("/* Auto-generated TypeScript code */\n");
-        output.push_str("/* WARNING: Do not modify this file directly. It is generated from ABI definitions. */\n\n");
-
-        if let Some(imports) = self.emit_imports(resolved_types) {
-            if !imports.is_empty() {
-                output.push_str(&imports);
-                output.push('\n');
-            }
-        }
-
-        output.push_str(runtime::emit_runtime_helpers());
-        output.push_str("\n");
-        output.push_str(&self.emit_imported_type_registrations(resolved_types));
 
         // Build type_lookup from all types (including imports) if available,
         // otherwise fall back to just the types in this package
@@ -129,8 +381,10 @@ impl TypeScriptCodeGenerator {
             }
         }
 
-        /* Generate type definitions and methods for each resolved type */
+        /* One section per type: its classes, methods, builder and registrations. */
+        let mut sections = Vec::with_capacity(resolved_types.len());
         for (resolved_type, type_ir) in resolved_types {
+            let mut section = String::new();
             if self.options.emit_type_definitions {
                 let has_builder = *builder_availability
                     .get(&resolved_type.name)
@@ -153,33 +407,131 @@ impl TypeScriptCodeGenerator {
                     type_code.insert_str(insert_pos, &methods);
                 }
 
-                output.push_str(&type_code);
+                section.push_str(&type_code);
 
                 if let Some(builder_code) = builder_snippets.get(&resolved_type.name) {
-                    output.push_str(builder_code);
+                    section.push_str(builder_code);
                 }
 
-                output.push_str(&emit_type_registrations(resolved_type, type_ir.as_ref()));
+                section.push_str(&emit_type_registrations(resolved_type, type_ir.as_ref()));
             }
+            sections.push(section);
         }
 
-        /* Write to file */
-        while output.ends_with("\n\n") {
-            output.pop();
-        }
-        if !output.ends_with('\n') {
-            output.push('\n');
-        }
+        self.emit_files(resolved_types, &sections)
+    }
 
-        let types_path = format!("{}/types.ts", self.options.output_dir);
-        if let Err(e) = fs::write(&types_path, &output) {
-            eprintln!(
-                "Warning: Failed to write TypeScript types to {}: {}",
-                types_path, e
-            );
-        }
+    /* The files of a package:
 
-        output
+      types.runtime.ts   the runtime helpers, exported
+      <TypeName>.ts      one per top-level type: its classes (nested ones
+                         included), builder and registrations, importing the
+                         runtime names and sibling types it uses
+      types.ts           `export * from` every type file, in ABI order
+
+    File names follow `ts_type_file_names`, which fails the package when two
+    types would share a file. A type file imports only the sibling types its
+    type refers to (`collect_typeref_dependencies`), never a type whose name
+    merely appears in its code, and `check_type_file_cycles` fails the
+    package if those references ever form a cycle. */
+    fn emit_files(
+        &self,
+        resolved_types: &[(&ResolvedType, Option<TypeIr>)],
+        sections: &[String],
+    ) -> Result<Vec<TsFile>, String> {
+        let runtime_source = runtime::emit_runtime_helpers();
+        let mut files = Vec::with_capacity(sections.len() + 2);
+        let mut runtime_file = String::from(TS_FILE_HEADER);
+        runtime_file.push_str(&export_top_level(runtime_source));
+        finish_file(&mut runtime_file);
+        files.push(TsFile {
+            name: format!("{}.ts", RUNTIME_MODULE),
+            contents: runtime_file,
+        });
+        let runtime_names = TopLevelNames::of_runtime(runtime_source);
+
+        let file_names = ts_type_file_names(resolved_types.iter().map(|(ty, _)| &ty.name))?;
+        let modules: Vec<&String> = resolved_types
+            .iter()
+            .map(|(ty, _)| &file_names[&ty.name])
+            .collect();
+        let type_names: Vec<TopLevelNames> = sections
+            .iter()
+            .map(|section| {
+                let mut names = TopLevelNames::default();
+                names.add_exports(section);
+                names
+            })
+            .collect();
+
+        /* Each file's body and the sibling types it imports: the types in
+        this package its type refers to. A name in the code that only equals
+        a sibling's (a property such as `.Params` or `.length`) is not a
+        reference. */
+        let type_index: HashMap<&str, usize> = resolved_types
+            .iter()
+            .enumerate()
+            .map(|(n, (ty, _))| (ty.name.as_str(), n))
+            .collect();
+        let mut bodies = Vec::with_capacity(sections.len());
+        let mut imports: Vec<BTreeSet<usize>> = Vec::with_capacity(sections.len());
+        for (n, section) in sections.iter().enumerate() {
+            let this_type = [(resolved_types[n].0, resolved_types[n].1.clone())];
+            let mut body = self.emit_imported_type_registrations(&this_type);
+            body.push_str(section);
+            let mut siblings = BTreeSet::new();
+            collect_typeref_dependencies(resolved_types[n].0, &mut |type_name: &str| {
+                if let Some(&sibling) = type_index.get(type_name) {
+                    if sibling != n {
+                        siblings.insert(sibling);
+                    }
+                }
+            });
+            imports.push(siblings);
+            bodies.push(body);
+        }
+        let display: Vec<&str> = resolved_types
+            .iter()
+            .map(|(ty, _)| ty.name.as_str())
+            .collect();
+        check_type_file_cycles(&display, &imports)?;
+
+        let mut barrel = String::from(TS_FILE_HEADER);
+        for (n, body) in bodies.iter().enumerate() {
+            let this_type = [(resolved_types[n].0, resolved_types[n].1.clone())];
+            let used = identifiers(body);
+            let mut file = String::from(TS_FILE_HEADER);
+            file.push_str(&self.emit_imports_block(&this_type));
+            let mut import_lines = runtime_names.import_used(&used, RUNTIME_MODULE);
+            for &sibling in &imports[n] {
+                import_lines.push_str(&type_names[sibling].import_used(&used, modules[sibling]));
+            }
+            if !import_lines.is_empty() {
+                file.push_str(&import_lines);
+                file.push('\n');
+            }
+            file.push_str(body);
+            finish_file(&mut file);
+            files.push(TsFile {
+                name: format!("{}.ts", modules[n]),
+                contents: file,
+            });
+            barrel.push_str(&format!("export * from \"./{}\";\n", modules[n]));
+        }
+        files.push(TsFile {
+            name: "types.ts".to_string(),
+            contents: barrel,
+        });
+        Ok(files)
+    }
+
+    /* Imports of the types this package uses from other packages, followed by
+    a blank line, or nothing. */
+    fn emit_imports_block(&self, resolved_types: &[(&ResolvedType, Option<TypeIr>)]) -> String {
+        match self.emit_imports(resolved_types) {
+            Some(imports) if !imports.is_empty() => imports + "\n",
+            _ => String::new(),
+        }
     }
 
     fn emit_imports(&self, resolved_types: &[(&ResolvedType, Option<TypeIr>)]) -> Option<String> {
@@ -474,4 +826,91 @@ pub fn ts_package_paths<'p>(
             child_reserved: &[],
         },
     )
+}
+
+/* File names (without `.ts`) of a package's type files: the type's name, with
+`_` appended to a type named `types` (in any case), which would collide with
+the package's own `types.ts`. Fails when two types would be written to the
+same file on a case-insensitive file system, as names that differ only by
+case are (`Foo`, `foo`), naming both. */
+pub fn ts_type_file_names<'n>(
+    names: impl IntoIterator<Item = &'n String>,
+) -> Result<BTreeMap<String, String>, String> {
+    let mut files = BTreeMap::new();
+    /* Lower-cased file name -> the type that took it. */
+    let mut taken: BTreeMap<String, &String> = BTreeMap::new();
+    for name in names {
+        /* Type names are identifiers; anything else becomes `_`. */
+        let mut file: String = name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        if file.is_empty() || file.eq_ignore_ascii_case("types") {
+            file.push('_');
+        }
+        if let Some(other) = taken.insert(file.to_ascii_lowercase(), name) {
+            let (first, second) = if other <= name {
+                (other, name)
+            } else {
+                (name, other)
+            };
+            return Err(format!(
+                "types `{}` and `{}` would both be written to `{}.ts` (TypeScript gets one file per type, and file names are compared ignoring case, as on macOS and Windows); rename one of them",
+                first, second, file
+            ));
+        }
+        files.insert(name.clone(), file);
+    }
+    Ok(files)
+}
+
+#[cfg(test)]
+mod type_file_tests {
+    use super::{check_type_file_cycles, identifiers};
+    use std::collections::BTreeSet;
+
+    fn edges(list: &[&[usize]]) -> Vec<BTreeSet<usize>> {
+        list.iter().map(|e| e.iter().copied().collect()).collect()
+    }
+
+    #[test]
+    fn containment_imports_pass() {
+        /* Outer -> Middle -> Inner, Outer -> Inner: no cycle. */
+        let names = ["Outer", "Middle", "Inner"];
+        assert!(check_type_file_cycles(&names, &edges(&[&[1, 2], &[2], &[]])).is_ok());
+    }
+
+    #[test]
+    fn an_import_cycle_fails_naming_the_types() {
+        let names = ["Leaf", "A", "B", "C"];
+        let err = check_type_file_cycles(&names, &edges(&[&[], &[2, 0], &[3], &[1]])).unwrap_err();
+        assert!(err.contains("cycle"), "{err}");
+        assert!(err.contains("A -> B -> C -> A"), "{err}");
+        assert!(!err.contains("Leaf"), "{err}");
+
+        let err = check_type_file_cycles(&["Self"], &edges(&[&[0]])).unwrap_err();
+        assert!(err.contains("Self -> Self"), "{err}");
+    }
+
+    #[test]
+    fn identifiers_skip_strings_and_comments() {
+        let code = r#"
+const a = Used.footprint(); // Comment
+/* Block */ throw new Error("Quoted.method requires " + 'Single');
+const t = `Text ${Inner.x + `${Deep.y}`} more Text`;
+"#;
+        let ids = identifiers(code);
+        for used in ["Used", "Inner", "Deep", "a", "t"] {
+            assert!(ids.contains(used), "{used} missing");
+        }
+        for unused in ["Comment", "Block", "Quoted", "Single", "Text", "more"] {
+            assert!(!ids.contains(unused), "{unused} counted");
+        }
+    }
 }

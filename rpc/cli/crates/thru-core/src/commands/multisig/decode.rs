@@ -4,11 +4,10 @@
 //! hex with a warning.
 
 use super::{Ctx, addr, pk_bytes};
-use crate::commands::abi::{abi_yaml_from_account_data, official_abi_account};
+use crate::commands::abi::{
+    AbiDecoder, AbiRoot, abi_yaml_from_account_data, official_abi_accounts,
+};
 use crate::feature_gate_account::feature_gate_program_pubkey;
-use abi_gen::abi::resolved::TypeResolver;
-use abi_loader::AbiFile;
-use abi_reflect::{FormatOptions, Reflector, format_reflection_with_options};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use thru_base::bootstrap_addresses as programs;
@@ -1239,37 +1238,13 @@ fn decode_fg_bytes(d: &[u8]) -> Option<Decoded> {
 /// Decodes with the target program's official on-chain ABI, if it has one.
 async fn decode_with_abi(ctx: &Ctx<'_>, program: &TnPubkey, data: &[u8]) -> Option<Value> {
     let abi_manager = ctx.config.get_abi_manager_pubkey().ok()?;
-    let abi_account = official_abi_account(program, &abi_manager).ok()?;
+    let (_, abi_account) = official_abi_accounts(program, &abi_manager, false).ok()?;
     let (_, raw) = ctx.account(&abi_account.to_bytes().ok()?).await.ok()??;
     let yaml = abi_yaml_from_account_data(&raw)?;
-    reflect_with_abi_yaml(&yaml, data)
-}
-
-/// Decodes an instruction with an ABI document. Uses serde_yaml, not
-/// serde_yml: the YAML is published by an arbitrary program (serde_yml pulls
-/// in libyml, RUSTSEC-2025-0067).
-fn reflect_with_abi_yaml(yaml: &str, data: &[u8]) -> Option<Value> {
-    let abi: AbiFile = serde_yaml::from_str(yaml).ok()?;
-    let mut resolver = TypeResolver::new();
-    for t in &abi.types {
-        resolver.add_typedef(t.clone());
-    }
-    resolver.resolve_all().ok()?;
-    let roots = abi_reflect::RootTypes {
-        instruction_root: Some(abi.instruction_root()?.to_string()),
-        account_root: None,
-        errors: None,
-        events: None,
-    };
-    let reflector =
-        Reflector::with_root_types(resolver, abi_reflect::ReflectorConfig::default(), roots)
-            .ok()?;
-    let reflected = reflector.reflect_instruction(data).ok()?;
-    serde_json::to_value(format_reflection_with_options(
-        &reflected,
-        &FormatOptions::default(),
-    ))
-    .ok()
+    AbiDecoder::new(&yaml, AbiRoot::Instruction)
+        .ok()??
+        .decode(data)
+        .ok()
 }
 
 #[cfg(test)]
@@ -1519,7 +1494,11 @@ mod tests {
     fn on_chain_abi_fallback_decodes_an_instruction() {
         let yaml = include_str!("../../../abi/tn_token_program.abi.yaml");
         let data = tt::build_token_mint_to_instruction(3, 4, 2, 7).unwrap();
-        let decoded = reflect_with_abi_yaml(yaml, &data).expect("token ABI decodes mint-to");
+        let decoded = AbiDecoder::new(yaml, AbiRoot::Instruction)
+            .unwrap()
+            .expect("token ABI has an instruction root")
+            .decode(&data)
+            .expect("token ABI decodes mint-to");
         assert!(decoded.to_string().contains("mint"), "{decoded}");
     }
 

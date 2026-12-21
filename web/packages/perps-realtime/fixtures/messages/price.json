@@ -1,0 +1,27 @@
+[
+  {
+    "epoch": "3",
+    "batch": "1044",
+    "oracle": {
+      "address": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA5e",
+      "owner": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9f",
+      "expectedOwner": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9f",
+      "ownerMatches": true,
+      "feedName": "BTC-USD:ticker@coinbase",
+      "price": "8623607000",
+      "exponent": -5,
+      "lastUpdateNs": "1790117178744511932",
+      "maxStalenessNs": "30000000000",
+      "slot": "13949396",
+      "seq": "1642818",
+      "observedAtMs": 1790117180297
+    },
+    "markAtoms": "86236070"
+  },
+  {
+    "epoch": "3",
+    "batch": "1045",
+    "oracle": null,
+    "markAtoms": null
+  }
+]

@@ -24,6 +24,7 @@ export {
     ThruRateLimitError,
     isThruRateLimitError,
     toThruRateLimitError,
+    withThruRateLimitErrors,
 } from "./core/rate-limit";
 
 export function createThruClient(config: ThruClientConfig = {}): Thru {

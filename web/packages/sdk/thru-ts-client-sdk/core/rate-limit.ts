@@ -3,8 +3,9 @@ import { Code, ConnectError, type Transport } from "@connectrpc/connect";
 /** Where to send a caller for a key when the edge's message names no URL. */
 export const THRU_DEFAULT_GET_KEY_URL = "https://dev.thru.org/keys?ref=sdk";
 
-const GET_KEY_URL_PATTERN = /https:\/\/dev\.thru\.org\/keys(?:[/?#]\S*)?/;
-const TRAILING_PUNCTUATION = /[.,;:!?)\]}>"']+$/;
+/* Only the key page with a `ref` tag: the endpoint writes the message, and
+   another path such as /keys/approve would let it pick the page a caller opens. */
+const GET_KEY_URL_PATTERN = /https:\/\/dev\.thru\.org\/keys\?ref=[\w-]{1,64}(?![\w-])/;
 const UNKEYED_MARKER = "without an API key";
 const RATE_LIMIT_PREFIX = "rate limit";
 const RATE_LIMIT_BRAND = Symbol.for("thru.sdk.ThruRateLimitError");
@@ -28,6 +29,9 @@ const RATE_LIMIT_BRAND = Symbol.for("thru.sdk.ThruRateLimitError");
  * }
  * ```
  *
+ * When `keyed` is false, `message` ends with how to pass a key, so a caller
+ * that only logs `err.message` still shows the fix.
+ *
  * It is a `ConnectError` subclass (same code, metadata and raw message), so
  * existing `err instanceof ConnectError` checks keep matching. Its `name`
  * stays `"ConnectError"` for that reason: connect's `instanceof` check
@@ -49,6 +53,9 @@ export class ThruRateLimitError extends ConnectError {
         this.getKeyUrl = extractGetKeyUrl(cause.rawMessage) ?? THRU_DEFAULT_GET_KEY_URL;
         this.keyed = !cause.rawMessage.includes(UNKEYED_MARKER);
         this.retryAfterSeconds = parseRetryAfter(cause.metadata.get("retry-after"));
+        if (!this.keyed) {
+            this.message += ` Thru SDK: if this is a Thru RPC endpoint (https://rpc.*.thru.org), pass apiKey to the client, for example apiKey: process.env.THRU_API_KEY. Get a free key at ${this.getKeyUrl}`;
+        }
     }
 
     static override [Symbol.hasInstance](v: unknown): boolean {
@@ -115,11 +122,7 @@ async function* convertStreamErrors<T>(messages: AsyncIterable<T>): AsyncIterabl
 }
 
 function extractGetKeyUrl(message: string): string | undefined {
-    const match = GET_KEY_URL_PATTERN.exec(message);
-    if (!match) {
-        return undefined;
-    }
-    return match[0].replace(TRAILING_PUNCTUATION, "");
+    return GET_KEY_URL_PATTERN.exec(message)?.[0];
 }
 
 /* retry-after is either delay-seconds or an HTTP-date (RFC 9110 10.2.3). */

@@ -653,7 +653,7 @@ export function Sheet({
 }
 
 const useStyles = makeStyles((c) => ({
-  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: c.scrim },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: c.scrim },
   scrimPressable: { flex: 1 },
   panel: {
     backgroundColor: c.bg,
@@ -680,7 +680,7 @@ const useStyles = makeStyles((c) => ({
     boxShadow: `0 -20px 48px ${c.sheetShadow}`,
   } as never,
   fixedNativeLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   fixedNativePanel: {
     flex: 1,
@@ -711,12 +711,12 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.bg,
   },
   keyboardLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: "flex-end",
   },
   keyboardPanel: { width: "100%" },
   dialogLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     padding: 24,

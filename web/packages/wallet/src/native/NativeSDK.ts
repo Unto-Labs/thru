@@ -293,6 +293,7 @@ export class NativeSDK implements WalletSDK {
       this.formatDepositAmount(amountRaw, destination),
     // Bank transfers are web-only (Brale stays behind the web gate).
     getBankTransfers: async () => null,
+    getCryptoDeposits: async () => null,
   });
 
   constructor(config: NativeSDKConfig = {}) {

@@ -3,22 +3,23 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { Pubkey, deriveProgramAddress } from '@thru/sdk';
-import { derivePerpExchangeMetaAddress, derivePerpMarginAccountAddress, derivePerpPlatformConfigAddress, perpQuoteTakerFees, type PerpPlatformParams } from '../index';
+import { derivePerpExchangeMetaAddress, derivePerpMarginAccountAddress, derivePerpPlatformConfigAddress, perpConfigBundle, perpQuoteTakerFees, type PerpPlatformParams } from '../index';
 import {
   depositTx,
   encodePerpTransaction,
   feeClaimTx,
   insuranceDepositTx,
   marginLinkTx,
+  marketConfigProposeTx,
   marketSetFeesTx,
-  marketSetFeesV2Tx,
-  marketSetRiskParamsTx,
   platformConfigSetTx,
   platformFeeClaimTx,
   platformMarketBindTx,
   ordersTx,
   perpCrossAccountRef,
   resolveBadDebtTx,
+  seatCloseTx,
+  seatCreateTx,
   seatSetBuilderApprovalTx,
   seatSetFeeReceiverTx,
   settleAccountFundingTx,
@@ -43,7 +44,11 @@ import {
    builders on market 0 of that harness, and the loss waterfall session
    (fixtures/sdk_risk_txns.h, test_cross.c "SDK loss waterfall
    transactions") for insurance deposits, bad debt resolution and the risk
-   parameters.
+   parameters (a config bundle's INSURANCE family: the harness has no
+   timelock, so it applies in the proposing instruction).  The seat
+   session (fixtures/sdk_seat_txns.h) creates a seat that pays the market's
+   seat bond, closes it (refunding the bond) and creates it again on the
+   freed index.
    A change to a builder changes the header: rerun with
    PERPS_UPDATE_LITEVM_FIXTURE=1, then rerun the program's LiteVM suite,
    which includes these headers from this folder. */
@@ -52,6 +57,7 @@ const HEADER = fixture('sdk_cross_txns.h');
 const FEE_HEADER = fixture('sdk_fee_txns.h');
 const RISK_HEADER = fixture('sdk_risk_txns.h');
 const PLATFORM_HEADER = fixture('sdk_platform_txns.h');
+const SEAT_HEADER = fixture('sdk_seat_txns.h');
 
 const bytes = (...values: number[]) => {
   const out = new Uint8Array(32);
@@ -128,7 +134,8 @@ async function session(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<string, 
    seats 15 (taker), 14 (maker) and 13 and is the market authority.  The
    test adds seat 12, a fee seat of another key (the program refuses a
    builder the trader owns), and sets the market's rates: taker 300 ppm,
-   rebate 100, builder cap 1000, 25% of protocol fees to insurance. */
+   maker -100 (a rebate of 100), builder cap 1000, 25% of protocol fees to
+   insurance. */
 const TAKER = 15;
 const MAKER = 14;
 const SPARE = 13;
@@ -154,7 +161,7 @@ async function feeSession(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<strin
     { name: 'maker revokes its approval', tx: seatSetBuilderApprovalTx(ref, USER, MAKER, { builderSeatIndex: 0, maxFeePpm: 0 }) },
     {
       name: 'lower the rates',
-      tx: marketSetFeesTx(ref, USER, { takerFeePpm: 200, makerRebatePpm: 50, builderFeeCapPpm: 800, feeInsuranceSharePpm: 500_000, liqInsuranceSharePpm: 100_000 }),
+      tx: marketSetFeesTx(ref, USER, { takerFeePpm: 200, makerFeePpm: -50, builderFeeCapPpm: 800, feeInsuranceSharePpm: 500_000, liqInsuranceSharePpm: 100_000 }),
     },
   ];
   return { txns, pubkeys: { user: USER, program: PROGRAM, exchange_meta: exchangeMeta, arena: market(0).seatArena } };
@@ -162,22 +169,51 @@ async function feeSession(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<strin
 
 /* The loss waterfall session on market 0 (initial 10%, maintenance 5%,
    liquidation fee 1%), signed by user A, the market authority: the risk
-   parameters, an insurance deposit from seat 15, a resolve (the test books
-   bad debt before it and sends it three times) and a deposit from seat 14
-   while the market is frozen. */
+   parameters (an INSURANCE config bundle, no config account: the harness
+   has no timelock, so it applies at once), an insurance deposit from seat
+   15, a resolve (the test books bad debt before it and sends it three
+   times) and a deposit from seat 14 while the market is frozen. */
 async function riskSession(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<string, string> }> {
   const exchangeMeta = derivePerpExchangeMetaAddress(PROGRAM).address;
   const ref: MarketRef = { deployment: { exchangeMeta, tokenProgram: TOKEN_PROGRAM }, market: market(0) };
   const txns: FixtureTxn[] = [
     {
-      name: 'risk params: charge cap 100 bps, insurance budget 5000 bps, reward 50 bps',
-      tx: marketSetRiskParamsTx(ref, USER, { socializeCapBps: 100, ifEpochBudgetBps: 5_000, bankruptLiqRewardBps: 50 }),
+      name: 'risk params (INSURANCE bundle): charge cap 100 bps, insurance budget 5000 bps, reward 50 bps, no per-liquidation cap',
+      tx: marketConfigProposeTx(ref, USER, perpConfigBundle({ insurance: { socializeCapBps: 100, ifEpochBudgetBps: 5_000, bankruptLiqRewardBps: 50, ifLiqCapBps: 0 } })),
     },
     { name: 'seat 15 deposits 1000 into insurance', tx: insuranceDepositTx(ref, USER, TAKER, 1_000n) },
     { name: 'resolve bad debt', tx: resolveBadDebtTx(ref) },
     { name: 'seat 14 deposits 200 into insurance', tx: insuranceDepositTx(ref, USER, MAKER, 200n) },
   ];
   return { txns, pubkeys: { user: USER, program: PROGRAM, exchange_meta: exchangeMeta, arena: market(0).seatArena } };
+}
+
+/* The seat session on market 0, signed by user A: the C test sets the
+   market's seat_bond to SDK_SEAT_BOND first.  seat_create takes the bond
+   from user A's quote wallet into the vault (the market's seat bond
+   balance, not the seat's collateral) for the new seat (entry 12: the
+   harness's seats 0..2 are entries 15..13 of 16), seat_close refunds it
+   and frees the entry, and a second seat_create gets entry 12 again. */
+const SEAT_BOND = 500n;
+const NEW_SEAT = 12;
+
+async function seatSession(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<string, string>; defines: string[] }> {
+  const exchangeMeta = derivePerpExchangeMetaAddress(PROGRAM).address;
+  const ref: MarketRef = { deployment: { exchangeMeta, tokenProgram: TOKEN_PROGRAM }, market: market(0) };
+  const wallet = { address: harnessWallet() };
+  const create = seatCreateTx(ref, USER, { wallet, seatBond: SEAT_BOND });
+  const txns: FixtureTxn[] = [
+    { name: `create a seat paying the ${SEAT_BOND} seat bond`, tx: create },
+    { name: `close seat ${NEW_SEAT}`, tx: seatCloseTx(ref, USER, NEW_SEAT, wallet) },
+    { name: `create a seat again (entry ${NEW_SEAT} reused)`, tx: create },
+  ];
+  const defines = [
+    '/* The market 0 seat bond the session expects, and the seat it creates. */',
+    `#define SDK_SEAT_BOND         (${SEAT_BOND}UL)`,
+    `#define SDK_SEAT_NEW_SEAT_IDX (${NEW_SEAT}U)`,
+    '',
+  ];
+  return { txns, pubkeys: { user: USER, program: PROGRAM, exchange_meta: exchangeMeta, arena: market(0).seatArena, wallet: wallet.address }, defines };
 }
 
 /* The platform fee session on market 0, all signed by user A: the market
@@ -205,7 +241,7 @@ const PLATFORM_MARKET_FEES = { takerFeePpm: 300, makerFeePpm: -100, builderFeeCa
 const PLATFORM_FILL_NOTIONAL = 5n * 97n * 200n;
 
 function platformQuote() {
-  return perpQuoteTakerFees({ ...PLATFORM_MARKET_FEES, makerRebatePpm: 0 }, [PLATFORM_FILL_NOTIONAL], 0, PLATFORM_LIVE);
+  return perpQuoteTakerFees(PLATFORM_MARKET_FEES, [PLATFORM_FILL_NOTIONAL], 0, PLATFORM_LIVE);
 }
 
 async function platformSession(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<string, string>; defines: string[] }> {
@@ -217,7 +253,7 @@ async function platformSession(): Promise<{ txns: FixtureTxn[]; pubkeys: Record<
   const quote = platformQuote();
   const lots = (n: bigint) => n * 97n;
   const txns: FixtureTxn[] = [
-    { name: 'market fees: taker 300, maker -100, 25% to insurance', tx: marketSetFeesV2Tx(unbound, USER, PLATFORM_MARKET_FEES) },
+    { name: 'market fees: taker 300, maker -100, 25% to insurance', tx: marketSetFeesTx(unbound, USER, PLATFORM_MARKET_FEES) },
     { name: 'bind market 0 to the platform', tx: platformMarketBindTx(unbound, USER) },
     { name: 'maker rests 10 lots at 200', tx: ordersTx(bound, USER, MAKER, [{ side: 'sell', orderType: 'gtc', price: 100n * 2n, quantity: lots(10n) }]) },
     { name: 'taker buys 5 lots at 200', tx: ordersTx(bound, USER, TAKER, [{ side: 'buy', orderType: 'ioc', price: 100n * 2n, quantity: lots(5n) }]) },
@@ -346,6 +382,12 @@ describe('LiteVM fixture of the SDK builder code transactions', () => {
 describe('LiteVM fixture of the SDK loss waterfall transactions', () => {
   it('matches the checked-in C header (PERPS_UPDATE_LITEVM_FIXTURE=1 regenerates it)', async () => {
     check(RISK_HEADER, await render('risk', 'perp SDK loss waterfall transactions\n   on market 0 of the cross margin harness (cross.h)', await riskSession()));
+  });
+});
+
+describe('LiteVM fixture of the SDK seat transactions', () => {
+  it('matches the checked-in C header (PERPS_UPDATE_LITEVM_FIXTURE=1 regenerates it)', async () => {
+    check(SEAT_HEADER, await render('seat', 'perp SDK seat create (paying the seat bond)\n   and seat close transactions on market 0 of the cross margin harness\n   (cross.h)', await seatSession()));
   });
 });
 

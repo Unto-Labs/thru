@@ -27,6 +27,41 @@ use url::{Host, Url};
 pub use agent::valid_agent_client;
 use agent::{InstallPaths, KnownClient, Runner, SystemRunner};
 
+/// The key scope meaning every surface that needs no grant (access mode open
+/// or keyed), now and later. A surface that needs a grant (access mode
+/// entitled, for example `node-artifacts`) works only for a key that names
+/// it, whose organization holds the grant, so `*` may sit next to surface
+/// ids: `["*", "node-artifacts"]`.
+pub const ALL_SURFACES_SCOPE: &str = "*";
+/// A key has at most this many scopes, `*` included.
+pub const MAX_KEY_SCOPES: usize = 32;
+
+/// Whether `id` is a well-formed surface id (`^[a-z][a-z0-9-]{0,31}$`), as
+/// `--scope` takes it. Whether the surface exists is the server's to say.
+pub fn valid_surface_id(id: &str) -> bool {
+    let bytes = id.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 32
+        && bytes[0].is_ascii_lowercase()
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+}
+
+/// Key scopes as the server reports them: 1 to [`MAX_KEY_SCOPES`] entries,
+/// each `*` or a surface id, so `["*", "node-artifacts"]` is valid. Missing
+/// scopes (a server from before scopes) mean `["*"]`.
+fn all_scopes() -> Vec<String> {
+    vec![ALL_SURFACES_SCOPE.to_owned()]
+}
+fn valid_scopes(scopes: &[String]) -> bool {
+    !scopes.is_empty()
+        && scopes.len() <= MAX_KEY_SCOPES
+        && scopes
+            .iter()
+            .all(|scope| scope == ALL_SURFACES_SCOPE || valid_surface_id(scope))
+}
+
 const CLIENT_ID: &str = "thru-cli";
 const SCOPE: &str = "profile offline_access faucet:fund keys:cli";
 /// Scopes a Developers deployment that predates `keys:cli` accepts. Such a
@@ -109,6 +144,14 @@ fn valid_user_code(code: &str) -> bool {
         && code
             .bytes()
             .all(|b| b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789".contains(&b))
+}
+/// A login code as the browser shows it: `ABCD-2345`.
+pub(crate) fn display_user_code(code: &str) -> String {
+    if valid_user_code(code) {
+        format!("{}-{}", &code[..4], &code[4..])
+    } else {
+        code.to_owned()
+    }
 }
 fn valid_interval(interval: u64) -> bool {
     (1..=300).contains(&interval)
@@ -198,6 +241,10 @@ struct OrgKey {
     origin_allowlist: Option<Vec<String>>,
     #[serde(default)]
     cli_machine: Option<String>,
+    /// `*` (every surface that needs no grant), the surface ids the key
+    /// names, or both.
+    #[serde(default = "all_scopes")]
+    scopes: Vec<String>,
     /// The key's own limits, only when an operator cap holds it below the
     /// organization's; otherwise the organization limits apply.
     #[serde(default)]
@@ -210,6 +257,7 @@ impl OrgKey {
     /// Ids are path segments and text is printed, so both are checked.
     fn valid(&self) -> bool {
         valid_key_id(&self.id)
+            && valid_scopes(&self.scopes)
             && [&self.name, &self.prefix, &self.created_at]
                 .into_iter()
                 .chain(self.cli_machine.as_ref())
@@ -279,6 +327,8 @@ struct ApprovedKey {
     tags: Vec<String>,
     #[serde(default)]
     agent_client: Option<String>,
+    #[serde(default = "all_scopes")]
+    scopes: Vec<String>,
     organization: KeyOrganization,
 }
 impl std::fmt::Debug for ApprovedKey {
@@ -297,6 +347,7 @@ impl ApprovedKey {
             && valid_api_key(&self.secret)
             && self.tags.len() <= 16
             && self.agent_client.as_deref().is_none_or(valid_agent_client)
+            && valid_scopes(&self.scopes)
             && [
                 &self.name,
                 &self.prefix,
@@ -316,6 +367,7 @@ impl ApprovedKey {
             "prefix": self.prefix,
             "tags": self.tags,
             "agent_client": self.agent_client,
+            "scopes": self.scopes,
         })
     }
 }
@@ -394,6 +446,8 @@ struct CreateKey {
     name: Option<String>,
     agent: Option<String>,
     origins: Vec<String>,
+    /// `--scope`: `*` and surface ids; empty means `*` alone.
+    scopes: Vec<String>,
     print: bool,
     no_skill: bool,
     no_browser: bool,
@@ -407,12 +461,18 @@ struct CreateKey {
 struct KeyPlan {
     name: String,
     agent: Option<String>,
+    /// The scopes to request (`*` and surface ids); empty for the server's
+    /// default, `["*"]`. Absent from requests saved by older CLIs.
+    #[serde(default)]
+    scopes: Vec<String>,
     print: bool,
     no_skill: bool,
 }
 impl KeyPlan {
     fn valid(&self) -> bool {
-        valid_text(&self.name) && self.agent.as_deref().is_none_or(valid_agent_client)
+        valid_text(&self.name)
+            && self.agent.as_deref().is_none_or(valid_agent_client)
+            && (self.scopes.is_empty() || (self.agent.is_none() && valid_scopes(&self.scopes)))
     }
     /// The supported client the key is installed into, unless `--print`.
     fn install_into(&self) -> Option<KnownClient> {
@@ -686,6 +746,9 @@ fn is_loopback(url: &Url) -> bool {
     }
 }
 
+/// Why a malformed `THRU_API_KEY` is refused. Never includes the value.
+const MALFORMED_API_KEY_MESSAGE: &str = "THRU_API_KEY must contain a raw Thru API key (thru_...), without a `Bearer` prefix, header or newline. No funding request was sent.";
+
 /// Whether [`SEND_API_KEY_VAR`] is `1`.
 fn send_api_key_opted_in() -> bool {
     std::env::var(SEND_API_KEY_VAR).is_ok_and(|value| value.trim() == "1")
@@ -693,9 +756,11 @@ fn send_api_key_opted_in() -> bool {
 
 /// The `THRU_API_KEY` value (`env_key`) that faucet withdrawals send to
 /// `developers` instead of the login; `Ok(None)` when none is set, so the
-/// login is used. A malformed key is an error, and so is an origin other than
-/// [`DEFAULT_ORIGIN`] or loopback unless [`SEND_API_KEY_VAR`] opts in: the
-/// key is never sent there, and the login is not used in its place.
+/// login is used. A key that is not a Thru API key ([`valid_api_key`]: a
+/// private network's token, a header, a newline) is an error, and so is an
+/// origin other than [`DEFAULT_ORIGIN`] or loopback unless
+/// [`SEND_API_KEY_VAR`] opts in: the key is never sent there, and the login is
+/// not used in its place.
 fn faucet_api_key<'a>(
     env_key: Option<&'a str>,
     developers: &Developers,
@@ -703,12 +768,8 @@ fn faucet_api_key<'a>(
     let Some(key) = env_key else {
         return Ok(None);
     };
-    if !valid_token(key) {
-        return Err(failure(
-            "INVALID_API_KEY",
-            "THRU_API_KEY must contain a raw Bearer API key, never a header or newline",
-            None,
-        ));
+    if !valid_api_key(key) {
+        return Err(failure("INVALID_API_KEY", MALFORMED_API_KEY_MESSAGE, None));
     }
     let origin = developers.origin();
     if !(developers.send_api_key || origin == DEFAULT_ORIGIN || is_loopback(&developers.origin)) {
@@ -732,6 +793,16 @@ impl Developers {
     #[cfg(test)]
     fn new(origin: &str) -> Result<Self, CliError> {
         Self::from_url(parse_origin(origin)?)
+    }
+    /// `origin` served by `client`, e.g. one that resolves and trusts a test
+    /// TLS server.
+    #[cfg(test)]
+    fn with_client(origin: &str, client: Client) -> Result<Self, CliError> {
+        Ok(Self {
+            origin: parse_origin(origin)?,
+            client,
+            send_api_key: false,
+        })
     }
     fn from_url(url: Url) -> Result<Self, CliError> {
         let client = Client::builder()
@@ -781,9 +852,10 @@ impl Developers {
         funding: bool,
     ) -> Result<(u16, Option<u64>, Value), CliError> {
         let status = response.status().as_u16();
-        let retry_after = response
-            .headers()
+        let headers = response.headers();
+        let retry_after = headers
             .get("retry-after")
+            .or_else(|| headers.get("x-retry-after"))
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.parse().ok());
         if (300..400).contains(&status) {
@@ -808,11 +880,15 @@ impl Developers {
             if funding {
                 Self::network_error(true)
             } else {
-                failure(
-                    "INVALID_RESPONSE",
-                    "Developers returned an invalid response; no credential data was printed",
-                    Some(status),
-                )
+                CliError::Developers {
+                    code: "INVALID_RESPONSE".into(),
+                    message:
+                        "Developers returned an invalid response; no credential data was printed"
+                            .into(),
+                    status: Some(status),
+                    retry_after,
+                    signature: None,
+                }
             }
         })?;
         Ok((status, retry_after, value))
@@ -866,6 +942,9 @@ impl Developers {
             }
             "FUNDING_STATUS_UNKNOWN" => {
                 "Funding result is unknown. Check your account balance/history before retrying; no automatic retry was performed."
+            }
+            "SCOPE_NOT_ALLOWED" if funding => {
+                "The API key in THRU_API_KEY is not scoped to the faucet surface; a scoped key needs `faucet` in its scopes to fund. No funds were sent. Use a key whose scopes include faucet (or *), or unset THRU_API_KEY to fund with your `thru auth login` login."
             }
             "AUTH_REQUIRED" if !funding => {
                 "Your CLI login is invalid or expired. Run `thru auth login`."
@@ -1304,7 +1383,8 @@ impl Developers {
         let previous = store.load().await?;
         eprintln!(
             "Waiting for approval at {}\nCode: {}",
-            pending.verification_uri_complete, pending.user_code
+            pending.verification_uri_complete,
+            display_user_code(&pending.user_code)
         );
         let remaining = Duration::from_secs(pending.expires_at.saturating_sub(now()));
         let result = self
@@ -1629,9 +1709,13 @@ impl Developers {
         let device = self.request_device_authorization().await?;
         show_approval(
             &device.verification,
-            &device.user_code,
+            &display_user_code(&device.user_code),
             no_browser,
             json_format,
+        );
+        eprintln!(
+            "Waiting for approval in the browser (expires in {} minutes)...",
+            device.expires_in.div_ceil(60)
         );
         let credentials = self
             .poll_device_token(
@@ -1870,8 +1954,9 @@ impl Developers {
     }
 
     /// Polls the token endpoint for `device_code` every `interval` seconds
-    /// (plus 5 s per `slow_down`) until approval, a terminal error, or
-    /// `lifetime` elapses (`expired_token`).
+    /// (plus 5 s per `slow_down` or rate limit, waiting at least the server's
+    /// retry hint) until approval, a terminal error, or `lifetime` elapses
+    /// (`expired_token`).
     async fn poll_device_token(
         &self,
         device_code: &str,
@@ -1881,11 +1966,15 @@ impl Developers {
         let origin = self.origin();
         let deadline = tokio::time::Instant::now() + lifetime;
         let mut interval = Duration::from_secs(interval);
+        let mut hint = Duration::ZERO;
         loop {
             tokio::time::sleep(
-                interval.min(deadline.saturating_duration_since(tokio::time::Instant::now())),
+                interval
+                    .max(hint)
+                    .min(deadline.saturating_duration_since(tokio::time::Instant::now())),
             )
             .await;
+            hint = Duration::ZERO;
             if tokio::time::Instant::now() >= deadline {
                 return Err(failure(
                     "expired_token",
@@ -1904,8 +1993,20 @@ impl Developers {
             match result {
                 Ok(credentials) => return Ok(credentials),
                 Err(CliError::Developers { code, .. }) if code == "authorization_pending" => {}
-                Err(CliError::Developers { code, .. }) if code == "slow_down" => {
-                    interval = interval.saturating_add(Duration::from_secs(5))
+                Err(CliError::Developers {
+                    code,
+                    status,
+                    retry_after,
+                    ..
+                }) if code == "slow_down"
+                    || (status == Some(429)
+                        && !matches!(
+                            code.as_str(),
+                            "access_denied" | "expired_token" | "invalid_grant"
+                        )) =>
+                {
+                    interval = interval.saturating_add(Duration::from_secs(5));
+                    hint = retry_after.map_or(Duration::ZERO, Duration::from_secs);
                 }
                 Err(error) => return Err(error),
             }
@@ -2027,6 +2128,7 @@ pub async fn handle_auth(
                     name,
                     agent,
                     origins,
+                    scopes,
                     print,
                     no_skill,
                     no_browser,
@@ -2038,6 +2140,7 @@ pub async fn handle_auth(
                 name,
                 agent,
                 origins,
+                scopes,
                 print,
                 no_skill,
                 no_browser,
@@ -2157,9 +2260,54 @@ fn plan_key(
     Ok(KeyPlan {
         name,
         agent: options.agent.clone(),
+        scopes: plan_scopes(&options.scopes, agent.is_some())?,
         print: options.print,
         no_skill: options.no_skill,
     })
+}
+
+/// Validates `--scope` values: distinct entries, each `*` or a well-formed
+/// surface id, at most [`MAX_KEY_SCOPES`]. `--scope '*'` on its own is the
+/// default (every surface that needs no grant) and sends nothing; `*` with
+/// surface ids is sent as given, which is how a key names a surface that
+/// needs a grant on top of the default. Agent keys keep the default. Whether
+/// each surface exists is checked by the server.
+fn plan_scopes(scopes: &[String], agent: bool) -> Result<Vec<String>, CliError> {
+    let invalid = |message: &str| failure("INVALID_SCOPES", message, None);
+    if scopes.is_empty() || scopes == [ALL_SURFACES_SCOPE] {
+        return Ok(Vec::new());
+    }
+    if agent {
+        return Err(failure(
+            "SCOPES_NOT_ALLOWED",
+            "Agent keys work on every surface that needs no grant; --scope cannot be used with --agent.",
+            None,
+        ));
+    }
+    if let Some(bad) = scopes
+        .iter()
+        .find(|scope| *scope != ALL_SURFACES_SCOPE && !valid_surface_id(scope))
+    {
+        return Err(invalid(&format!(
+            "'{}' is not a valid surface id: use 1-32 lowercase letters, digits or '-', starting with a letter",
+            bad.chars().take(40).collect::<String>().escape_default()
+        )));
+    }
+    if let Some(repeated) = scopes
+        .iter()
+        .enumerate()
+        .find_map(|(index, scope)| scopes[..index].contains(scope).then_some(scope))
+    {
+        return Err(invalid(&format!(
+            "--scope {repeated} is given more than once"
+        )));
+    }
+    if scopes.len() > MAX_KEY_SCOPES {
+        return Err(invalid(&format!(
+            "A key may have at most {MAX_KEY_SCOPES} scopes."
+        )));
+    }
+    Ok(scopes.to_vec())
 }
 
 /// The MCP URL, for an agent key.
@@ -2277,6 +2425,9 @@ fn key_request_body(plan: &KeyPlan, machine: &str) -> Value {
     if let Some(agent) = &plan.agent {
         body["agentClient"] = json!(agent);
     }
+    if !plan.scopes.is_empty() {
+        body["scopes"] = json!(plan.scopes);
+    }
     body
 }
 
@@ -2378,16 +2529,15 @@ async fn auth_status(
         ),
     };
     let env_key = rpc.env_api_key.as_deref();
-    // The same check faucet withdrawals apply before sending the key.
-    let env_malformed = env_key.is_some_and(|key| !valid_token(key));
-    let rpc_credential = if rpc.auth_token.is_some() {
-        json!("network_auth_token")
-    } else if !rpc.rpc_auth_token_present() {
-        Value::Null
-    } else if env_key.is_some() {
-        json!("env_api_key")
-    } else {
-        json!("provisioned_api_key")
+    // The same check faucet withdrawals apply before sending the key. A
+    // private network's token is not a Thru API key.
+    let env_malformed = env_key.is_some_and(|key| !valid_api_key(key));
+    // RPC fails before sending a THRU_API_KEY no header can carry.
+    let rpc_malformed = rpc.rpc_env_api_key_malformed();
+    let rpc_credential = match rpc.rpc_credential() {
+        Some(_) if rpc_malformed => json!(STATUS_API_KEY_MALFORMED),
+        Some(credential) => json!(credential.as_str()),
+        None => Value::Null,
     };
     // Faucet withdrawals use THRU_API_KEY or the login, never the provisioned key.
     let (faucet_credential, faucet_note) = match faucet_api_key(env_key, developers) {
@@ -2403,7 +2553,7 @@ async fn auth_status(
         Err(_) if env_malformed => (
             "api_key_malformed",
             Some(
-                "Faucet withdrawals fail: THRU_API_KEY must contain the raw API key, never a header or newline."
+                "Faucet withdrawals fail: THRU_API_KEY must contain a raw Thru API key (thru_...), never a header, newline or a network's own auth token."
                     .to_owned(),
             ),
         ),
@@ -2419,7 +2569,7 @@ async fn auth_status(
         "api_key_override_configured":env_key.is_some() && !env_malformed,
         "api_key_override_malformed":env_malformed,
         "rpc_endpoint":rpc.rpc_base_url,
-        "rpc_api_key_used":rpc.rpc_auth_token_present(),
+        "rpc_api_key_used":rpc.rpc_auth_token_present() && !rpc_malformed,
         "rpc_credential":rpc_credential,
         "rpc_api_key":rpc_api_key,
         "faucet_credential":faucet_credential,
@@ -2433,7 +2583,7 @@ async fn auth_status(
             let (state, note) = if env_malformed {
                 (
                     STATUS_API_KEY_MALFORMED,
-                    "No saved browser login, and THRU_API_KEY is malformed: set it to the raw API key, without a `Bearer` prefix, header or newline. Run `thru auth login` to view your account or list and revoke keys.",
+                    "No saved browser login, and THRU_API_KEY is malformed: set it to a raw Thru API key (thru_...), without a `Bearer` prefix, header or newline. Run `thru auth login` to view your account or list and revoke keys.",
                 )
             } else if env_key.is_some() || provisioned {
                 (
@@ -2526,7 +2676,7 @@ fn stored_api_key(keys: &KeyStore) -> Result<String, CliError> {
 }
 
 /// Runs the interactive `thru auth login` (browser approval), as offered by
-/// the sign-in prompt after the no-key note or a rate-limit hint.
+/// the sign-in prompt after a rate-limit hint.
 pub async fn sign_in_interactively() -> Result<(), CliError> {
     handle_auth(
         AuthCommands::Login {
@@ -2643,6 +2793,44 @@ async fn submit_fund(
     .await
 }
 
+/// Why Thru Developers answered 401 to a withdrawal sent with `THRU_API_KEY`.
+/// The key takes precedence over the login, so the login cannot fix this.
+/// Reported as `INVALID_API_KEY` whatever code Developers sent: it answers
+/// `INVALID_CREDENTIAL` for a bearer its token pattern rejects.
+const REJECTED_API_KEY_MESSAGE: &str = "Thru Developers rejected THRU_API_KEY, so no funds were sent. THRU_API_KEY takes precedence over your `thru auth login` login, which was not used. Replace THRU_API_KEY with a valid API key, or unset it to fund with your login.";
+
+/// Sends the withdrawal `payload` to `developers` with `THRU_API_KEY`
+/// (`env_key`) when [`faucet_api_key`] accepts it, else with the saved login.
+/// A configured key replaces the login: a rejected, malformed or withheld key
+/// is never retried with, or replaced by, the login.
+async fn withdraw(
+    developers: &Developers,
+    env_key: Option<&str>,
+    payload: &Value,
+) -> Result<Value, CliError> {
+    if let Some(key) = faucet_api_key(env_key, developers)? {
+        return submit_funding(developers, key, payload)
+            .await
+            .map_err(|mut error| {
+                if let CliError::Developers {
+                    status: Some(401),
+                    code,
+                    message,
+                    ..
+                } = &mut error
+                {
+                    *code = "INVALID_API_KEY".into();
+                    *message = REJECTED_API_KEY_MESSAGE.into();
+                }
+                error
+            });
+    }
+    let store = Store::configured(&developers.origin())?;
+    let _guard = store.lock().await?;
+    let saved = developers.access(&store).await?;
+    submit_funding(developers, &saved.access_token, payload).await
+}
+
 async fn submit_funding(
     developers: &Developers,
     bearer: &str,
@@ -2754,16 +2942,7 @@ async fn fund_asset(
         json!({"network":network,"tokenAddress":account,"amount":amount})
     };
     let developers = Developers::configured()?;
-    // A configured THRU_API_KEY replaces the login; a rejected, malformed or
-    // withheld key is never retried with, or replaced by, the login.
-    let result = if let Some(key) = faucet_api_key(config.env_api_key.as_deref(), &developers)? {
-        submit_funding(&developers, key, &payload).await?
-    } else {
-        let store = Store::configured(&developers.origin())?;
-        let _guard = store.lock().await?;
-        let saved = developers.access(&store).await?;
-        submit_funding(&developers, &saved.access_token, &payload).await?
-    };
+    let result = withdraw(&developers, config.env_api_key.as_deref(), &payload).await?;
     let mut funding =
         json!({"asset":asset,"network":network,"account":account,"amount":amount,"result":result});
     if asset == "uusd" {

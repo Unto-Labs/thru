@@ -9,6 +9,7 @@ import {
   createGrpcTransport,
   Http2SessionManager,
 } from "@connectrpc/connect-node";
+import { withThruRateLimitErrors } from "@thru/sdk";
 import {
   QueryService,
   StreamingService,
@@ -113,16 +114,12 @@ export class ChainClient implements ReplayDataSource {
   private closed = false;
 
   constructor(private readonly options: ChainClientOptions) {
-    if (options.transport) {
-      this.sessionManager = null;
-      this.query = createClient(QueryService, options.transport);
-      this.streaming = createClient(StreamingService, options.transport);
-    } else {
-      const { transport, sessionManager } = this.createOwnedTransport();
-      this.sessionManager = sessionManager;
-      this.query = createClient(QueryService, transport);
-      this.streaming = createClient(StreamingService, transport);
-    }
+    const { transport, sessionManager } = options.transport
+      ? { transport: options.transport, sessionManager: null }
+      : this.createOwnedTransport();
+    this.sessionManager = sessionManager;
+    this.query = createClient(QueryService, withThruRateLimitErrors(transport));
+    this.streaming = createClient(StreamingService, withThruRateLimitErrors(transport));
     this.callOptions = options.callOptions;
   }
 

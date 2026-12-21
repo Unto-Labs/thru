@@ -202,7 +202,7 @@ impl UploaderManager {
             .insecure(config.insecure)
             .http_endpoint(rpc_url)
             .timeout(Duration::from_secs(config.timeout_seconds))
-            .auth_token(config.rpc_auth_token())
+            .auth_token(config.rpc_auth_token()?)
             .announce_pending_signature(config.announce_pending_signature)
             .build()?;
 
@@ -1716,7 +1716,7 @@ async fn get_uploader_status(
         .insecure(config.insecure)
         .http_endpoint(rpc_url.clone())
         .timeout(Duration::from_secs(config.timeout_seconds))
-        .auth_token(config.rpc_auth_token())
+        .auth_token(config.rpc_auth_token()?)
         .announce_pending_signature(config.announce_pending_signature)
         .build()?;
 

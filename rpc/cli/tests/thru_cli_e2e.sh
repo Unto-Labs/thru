@@ -108,6 +108,11 @@ declare GENERATED_ACCOUNT_PUBKEY=""
 declare ACCOUNT_CREATE_SIGNATURE=""
 declare EVENT_SIGNATURE=""
 declare EVENT_TEXT_EXPECTATION="To be, or not to be?"
+# The message event's bytes as hex: a little-endian u64 type of 1, then the
+# text, zero-padded to the 64 bytes of tn_event_message_t.message. The program
+# has no ABI, so the CLI prints the bytes whole.
+declare EVENT_DATA_HEX_PATTERN
+EVENT_DATA_HEX_PATTERN="^0100000000000000$(printf '%s' "$EVENT_TEXT_EXPECTATION" | od -An -v -tx1 | tr -d '[:space:]')(00){$((64 - ${#EVENT_TEXT_EXPECTATION}))}\$"
 declare TOKEN_MINT_ADDRESS=""
 declare ACC_0_ADDRESS=""
 declare ACC_1_ADDRESS=""
@@ -1002,9 +1007,9 @@ scenario_programs() {
   local event_tx_json
   event_tx_json=$(run_cli_json "txn execute event emission" txn execute "$PROGRAM_ACCOUNT_ID" "$event_instruction_hex" --fee-payer acc_0 --compute-units 300000000 --state-units 1 --memory-units 10000 --timeout 60)
   EVENT_SIGNATURE=$(printf '%s' "$event_tx_json" | jq -er '.transaction_execute.signature')
-  local event_payload
-  event_payload=$(printf '%s' "$event_tx_json" | jq -er '.transaction_execute.events[0].data.value // empty')
-  [[ "$event_payload" == "$EVENT_TEXT_EXPECTATION" ]] || die "Unexpected event payload: '$event_payload'"
+  local event_data_hex
+  event_data_hex=$(printf '%s' "$event_tx_json" | jq -er '.transaction_execute.events[0].data_hex // empty')
+  [[ "$event_data_hex" =~ $EVENT_DATA_HEX_PATTERN ]] || die "Unexpected event data: '$event_data_hex'"
 
   local sign_json
   sign_json=$(run_cli_json "txn sign event instruction" txn sign "$PROGRAM_ACCOUNT_ID" "$event_instruction_hex" --fee-payer acc_0 --compute-units 300000000 --state-units 1 --memory-units 10000)
@@ -1274,15 +1279,13 @@ scenario_event() {
 
   if ! printf '%s' "$event_tx_json" | jq -e \
       --arg addr "$builtin_program_addr" \
-      --arg text "$EVENT_TEXT_EXPECTATION" '
+      --arg data_hex "$EVENT_DATA_HEX_PATTERN" '
         all(.transaction_execute.events[];
             (.call_idx == 0) and
             (.program == $addr) and
             (.program_idx == 1) and
-            (.event_type == 1) and
             (.event_id | type == "string" and length > 0) and
-            (.data.type == "string") and
-            (.data.value == $text))
+            (.data_hex | test($data_hex)))
       ' >/dev/null
   then
     die "Event payload or metadata mismatch"

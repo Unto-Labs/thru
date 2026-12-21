@@ -11,6 +11,7 @@ permissions:
 jobs:
   # Build SDK artifacts
   build-sdk-artifacts:
+    if: ${{ !startsWith(github.event.release.tag_name, 'ledger-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -74,6 +75,7 @@ jobs:
 
   # Build toolchain for Linux and macOS
   build-toolchain:
+    if: ${{ !startsWith(github.event.release.tag_name, 'ledger-') }}
     permissions:
       contents: write
       actions: read
@@ -210,7 +212,7 @@ jobs:
   # not suppress artifacts built by the others.
   verify-release-artifacts:
     needs: [build-sdk-artifacts, build-toolchain]
-    if: ${{ always() && !cancelled() }}
+    if: ${{ always() && !cancelled() && !startsWith(github.event.release.tag_name, 'ledger-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

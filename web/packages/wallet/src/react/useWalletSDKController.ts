@@ -241,6 +241,7 @@ export function useWalletSDKController<TSDK extends ObservableWalletSDK>(
       waitForDeposit: waitForDepositBalance,
       formatAmount: sdk.deposits.formatAmount,
       getBankTransfers: sdk.deposits.getBankTransfers,
+      getCryptoDeposits: sdk.deposits.getCryptoDeposits,
     }),
     [
       deposit,

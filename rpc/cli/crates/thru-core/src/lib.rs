@@ -174,23 +174,11 @@ pub async fn run() -> anyhow::Result<()> {
         }
 
         // Tell a keyless user of an official endpoint, once, that a key lifts
-        // the per-IP limit, before the limit surprises them, and offer to sign
-        // in. The command then runs with the key the login provisioned, which
-        // `config` reads lazily on first use.
-        if api_key_hints::show_no_api_key_note_once(
+        // the per-IP limit, before the limit surprises them.
+        api_key_hints::show_no_api_key_note_once(
             &config,
             !cli.quiet && !cli.json && std::io::stderr().is_terminal(),
-        ) && api_key_hints::offer_sign_in(cli.json, cli.quiet)
-        {
-            match commands::developers::sign_in_interactively().await {
-                Ok(()) => eprintln!("Continuing with your command."),
-                Err(err) => {
-                    eprintln!(
-                        "warning: sign-in did not complete ({err}); continuing without an API key."
-                    )
-                }
-            }
-        }
+        );
     }
 
     // Execute the command
@@ -315,8 +303,13 @@ pub async fn run() -> anyhow::Result<()> {
     };
 
     if let Err(err) = result {
-        // A keyless caller who hits a rate limit is told how to get a key.
-        let hint = api_key_hints::rate_limit_hint(&err, || config.rpc_auth_token().is_some());
+        // A keyless caller who hits a rate limit is told how to get a key; a
+        // caller whose key the edge refused for lacking the rpc scope is told
+        // which key that was.
+        let rate_limit_hint =
+            api_key_hints::rate_limit_hint(&err, || matches!(config.rpc_auth_token(), Ok(Some(_))));
+        let hint =
+            rate_limit_hint.or_else(|| api_key_hints::scope_hint(&err, config.rpc_credential()));
         match (&err, cli.json) {
             (CliError::Reported, _) => {
                 // Command already emitted user-facing output; just exit with failure.
@@ -334,7 +327,9 @@ pub async fn run() -> anyhow::Result<()> {
                     eprintln!("hint: {hint}");
                     // The failed command is not retried: it may not be safe
                     // to repeat, so the exit code stays 1.
-                    if api_key_hints::offer_sign_in(cli.json, cli.quiet) {
+                    if rate_limit_hint.is_some()
+                        && api_key_hints::offer_sign_in(cli.json, cli.quiet)
+                    {
                         match commands::developers::sign_in_interactively().await {
                             Ok(()) => {
                                 eprintln!("Signed in. Run the command again to use your API key.")
@@ -437,11 +432,23 @@ async fn load_config_for_auth_status(cli: &Cli) -> Config {
 
 /// Thru developer API key shared by RPC and faucet requests. Blank values
 /// count as unset; RPC only sends the key to official verified HTTPS endpoints.
+/// A value that is not UTF-8 becomes [`NON_UNICODE_API_KEY`].
 fn env_api_key() -> Option<String> {
-    std::env::var("THRU_API_KEY")
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+    parse_env_api_key(std::env::var("THRU_API_KEY"))
+}
+
+/// Stands in for a `THRU_API_KEY` that is not UTF-8, so it stays a configured
+/// but malformed key instead of silently counting as unset: the faucet and
+/// `thru auth status` reject it, and RPC refuses to build a header from it.
+/// It never matches a valid key, and holds none of the original bytes.
+const NON_UNICODE_API_KEY: &str = "\0";
+
+fn parse_env_api_key(value: Result<String, std::env::VarError>) -> Option<String> {
+    match value {
+        Ok(value) => Some(value.trim().to_string()).filter(|value| !value.is_empty()),
+        Err(std::env::VarError::NotPresent) => None,
+        Err(std::env::VarError::NotUnicode(_)) => Some(NON_UNICODE_API_KEY.to_string()),
+    }
 }
 
 /// The API-key variable earlier CLI versions read for faucet withdrawals.
@@ -739,5 +746,30 @@ mod obsolete_api_key_tests {
         assert_eq!(obsolete_api_key_warning(true, true), None);
         assert_eq!(obsolete_api_key_warning(false, false), None);
         assert_eq!(obsolete_api_key_warning(false, true), None);
+    }
+
+    #[test]
+    fn non_unicode_api_key_is_configured_but_malformed() {
+        use std::env::VarError;
+        assert_eq!(parse_env_api_key(Err(VarError::NotPresent)), None);
+        assert_eq!(parse_env_api_key(Ok(" \t ".into())), None);
+        assert_eq!(
+            parse_env_api_key(Ok(" thru_key ".into())).as_deref(),
+            Some("thru_key")
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            let raw = std::ffi::OsString::from_vec(b"thru_\xff_key".to_vec());
+            let key = parse_env_api_key(Err(VarError::NotUnicode(raw))).unwrap();
+            assert_eq!(key, NON_UNICODE_API_KEY);
+            // RPC cannot build an Authorization header from it.
+            assert!(
+                tonic::metadata::MetadataValue::<tonic::metadata::Ascii>::try_from(format!(
+                    "Bearer {key}"
+                ))
+                .is_err()
+            );
+        }
     }
 }

@@ -442,7 +442,7 @@ export const DETAIL_PANEL_WIDTH = 440;
 
 const useStyles = makeStyles((c) => ({
   fill: { flex: 1, minHeight: 0 },
-  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: c.scrim },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: c.scrim },
   panel: {
     position: "absolute",
     left: 0,
@@ -467,7 +467,7 @@ const useStyles = makeStyles((c) => ({
   body: (IS_WEB ? { overscrollBehavior: "none" } : {}) as object,
   /* The drag surface: a mouse drag must not select the title. */
   handle: { userSelect: "none" } as object,
-  dialogLayer: { ...StyleSheet.absoluteFillObject },
+  dialogLayer: { ...StyleSheet.absoluteFill },
   header: {
     height: touch.navH,
     flexDirection: "row",

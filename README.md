@@ -67,9 +67,9 @@ One sentence per package, identical on npm or crates.io, in the package README, 
 ## Explore the network
 
 - [Explorer](https://scan.thru.org) for accounts, transactions, and programs.
-- The Explorer also serves an MCP endpoint at `https://scan.thru.org/api/mcp`
-  (`org.thru/thru-explorer` in the MCP registry) and an
-  [OpenAPI spec](https://scan.thru.org/api/openapi.json).
+- The [Thru MCP](https://thru.org/docs/api-ref/thru-mcp/overview/) at
+  `https://mcp.thru.org/mcp` gives agents live chain data. It works without a
+  key on a shared free tier.
 
 ## Community
 

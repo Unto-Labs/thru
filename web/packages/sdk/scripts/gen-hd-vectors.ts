@@ -259,7 +259,7 @@ export async function buildHdVectors(coinType: number = ThruHDWallet.THRU_COIN_T
     regenerate: 'cd web && pnpm --filter @thru/sdk gen:hd-vectors',
     check: 'cd web && pnpm --filter @thru/sdk check:hd-vectors',
     coin_type: coinType,
-    coin_type_note: 'Thru uses coin type 8478; SLIP-44 registration is pending.',
+    coin_type_note: 'Thru uses coin type 8478, registered in SLIP-44.',
     spec: {
       seed: 'BIP39: PBKDF2-HMAC-SHA512(NFKD(mnemonic), "mnemonic" || NFKD(passphrase), 2048 iterations) -> 64 bytes',
       derivation:

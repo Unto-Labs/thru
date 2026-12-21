@@ -35,6 +35,7 @@ export const POST_MESSAGE_REQUEST_TYPES = {
   PREPARE_DEPOSIT: "prepareDeposit",
   DEPOSIT: "deposit",
   GET_BANK_TRANSFERS: "getBankTransfers",
+  GET_CRYPTO_DEPOSITS: "getCryptoDeposits",
 } as const;
 
 export type RequestType =
@@ -248,6 +249,36 @@ export function isWalletDeveloperModeMessage(
   );
 }
 
+/**
+ * Host -> wallet control message: the host no longer wants request
+ * `requestId`, say because its user pressed Back. Fire-and-forget like
+ * `wallet:theme`. The wallet closes that request's sheet as if the user had
+ * closed it, and answers the request with USER_REJECTED. Wallets from before
+ * this message ignore it and leave the sheet up.
+ */
+export const WALLET_CANCEL_REQUEST_MESSAGE_TYPE =
+  "wallet:cancel-request" as const;
+
+export interface WalletCancelRequestMessage {
+  type: typeof WALLET_CANCEL_REQUEST_MESSAGE_TYPE;
+  origin: string;
+  frameId: string;
+  requestId: string;
+}
+
+export function isWalletCancelRequestMessage(
+  value: unknown,
+): value is WalletCancelRequestMessage {
+  if (!value || typeof value !== "object") return false;
+  const message = value as Partial<WalletCancelRequestMessage>;
+  return (
+    message.type === WALLET_CANCEL_REQUEST_MESSAGE_TYPE &&
+    typeof message.origin === "string" &&
+    typeof message.frameId === "string" &&
+    typeof message.requestId === "string"
+  );
+}
+
 export const DEFAULT_IFRAME_URL = "http://localhost:3010/embedded";
 
 const REQUEST_ID_PREFIX = "req";
@@ -407,6 +438,22 @@ export interface BankTransfer {
   rail?: string;
 }
 
+export interface GetCryptoDepositsRequestMessage extends BaseRequest {
+  type: typeof POST_MESSAGE_REQUEST_TYPES.GET_CRYPTO_DEPOSITS;
+  /** The account the app shows, and the Unifold execution ids to read: 1 to 10. The wallet
+      answers null for any other account. */
+  payload?: { walletAddress: string; ids: string[] };
+}
+
+export interface CryptoDeposit {
+  /** The provider's deposit id: Unifold's execution id. */
+  id: string;
+  state: "pending" | "complete" | "failed";
+  /** USD decimal truncated to cents, e.g. "3.00". */
+  amount: string;
+  createdAt: string;
+}
+
 export interface GetNetworkRequestMessage extends BaseRequest {
   type: "getNetwork";
   payload?: undefined;
@@ -439,7 +486,8 @@ export type PostMessageRequest =
   | RevokeSigningSessionRequestMessage
   | PrepareDepositRequestMessage
   | DepositRequestMessage
-  | GetBankTransfersRequestMessage;
+  | GetBankTransfersRequestMessage
+  | GetCryptoDepositsRequestMessage;
 
 export interface DisconnectResult {
   // Empty object keeps compatibility with existing consumers expecting a success payload
@@ -526,6 +574,8 @@ type RequestResultMap = {
   [POST_MESSAGE_REQUEST_TYPES.DEPOSIT]: DepositResult;
   /** null: the wallet could not read them without a passkey, or bank transfers are off. */
   [POST_MESSAGE_REQUEST_TYPES.GET_BANK_TRANSFERS]: BankTransfer[] | null;
+  /** null: the read failed, or this is not the deposit network. */
+  [POST_MESSAGE_REQUEST_TYPES.GET_CRYPTO_DEPOSITS]: CryptoDeposit[] | null;
 };
 
 interface ResponseErrorPayload {
@@ -674,6 +724,8 @@ export interface SignTransactionPayload {
    * otherwise, so a signer switch can never move account 0.
    */
   feePayerPublicKey?: string;
+  /** `expectedWalletNonce` of the intent, as a decimal string. */
+  expectedWalletNonce?: string;
   signingSessionId?: string;
 }
 

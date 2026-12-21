@@ -28,6 +28,7 @@ working.
 - [Loss waterfall](#loss-waterfall)
 - [Cross margin](#cross-margin)
 - [Funding](#funding)
+- [Market config](#market-config)
 - [State units](#state-units)
 - [Signers](#signers)
 - [Sending and errors](#sending-and-errors)
@@ -162,26 +163,27 @@ authority and must be the signer.
 
 | Action | Parameters | Notes |
 | --- | --- | --- |
-| `createSeat` | `market, owner` | Once per market. |
+| `createSeat` | `market, owner` | Once per market. A market with a seat bond (`seatBond`, fixed at market creation) takes it from the owner's quote token account into the vault; it is not collateral and `closeSeat` refunds it. A full seat arena grows, paid by this transaction (the state units are requested). |
 | `placeOrder` | `market, owner, side, orderType?, postOnly?, price \| priceAtoms, size \| quantityAtoms \| lots, clientId?, expiresAtNs?, rounding?, builder?` | `orderType`: `gtc` (default), `ioc`, `fok`, `alo` (post-only), `mtl`. Requests the state units the order needs. |
 | `placeOrders` | `market, owner, orders[], cancels?[], builder?` | Cancels first, then orders, in one atomic transaction. `builder: { seatIndex, feePpm }` puts a builder code on every order. |
 | `cancel` | `market, owner, orderId, orderEntryIndex?` | Looks up the entry index when it is not given. |
 | `cancelAll` | `market, owner` | Every resting order of the seat. |
 | `modify` | `market, owner, orderId, size \| quantityAtoms \| lots` | Can only reduce an order. |
 | `deposit` / `withdraw` | `market, owner, amount \| amountAtoms, seatIndex?` | Moves funds between the owner's canonical token account for the quote mint and the market's current vault. `seatIndex` picks one of the owner's seats (a builder's fee seat). |
+| `closeSeat` | `market, owner, seatIndex?` | Only a flat seat without resting orders, not cross and not a fee seat. Pays its whole collateral and its seat bond to the owner's quote token account and frees the seat index, which a later `createSeat` may reuse. |
 | `createMarginAccount` | `market, owner, accountId?` | On the market's quote vault. |
 | `linkMargin` / `unlinkMargin` | `market, owner, accountId?` | Makes the seat cross, or isolated again (only a flat seat with a nonnegative balance). |
 | `settleFunding` | `market, seatIndexes? \| owner` | Optional (see [Funding](#funding)). |
 | `settleAccountFunding` | `owner, marginAccount?` | Every linked seat of the account. |
 | `liquidate` | `market, owner, targetSeatIndex` | The owner's seat takes the target's position. Cross targets and cross liquidators get their margin records. |
-| `registerBuilderCode` | `market, owner, seatIndex?` | The owner's empty seat becomes its builder fee seat; the seat index is the builder code. Irreversible. |
+| `registerBuilderCode` | `market, owner, seatIndex?` | The owner's empty seat becomes its builder fee seat; the seat index is the builder code. Irreversible: a fee seat never closes, so the seat bond it paid is never refunded. |
 | `approveBuilder` / `revokeBuilder` | `market, owner, builder, maxFeePpm` / `market, owner` | Lets one builder charge the seat's resting orders as maker. |
-| `setFees` | `market, authority, takerFeePpm, makerRebatePpm \| makerFeePpm, builderFeeCapPpm, feeInsuranceSharePpm, liqInsuranceSharePpm` | Market authority. Raises of the taker fee, builder cap and maker fee (a rebate cut) wait an hour; a rebate above the taker fee in effect drops to it at once and the rest waits. `makerFeePpm` is signed. |
+| `setFees` | `market, authority, takerFeePpm, makerFeePpm, builderFeeCapPpm, feeInsuranceSharePpm, liqInsuranceSharePpm` | Market authority. Raises of the taker fee, builder cap and maker fee (a rebate cut) wait an hour; a rebate above the taker fee in effect drops to it at once and the rest waits. `makerFeePpm` is signed: below 0 a rebate. |
 | `getPlatformConfig` | | The platform config (admin, live and pending fees and bounds), or null. |
 | `claimFees` | `market, authority, amountAtoms?, seatIndex?` | Market authority. Moves protocol fees (default all) into its own seat. Refused while the market has bad debt. |
 | `depositInsurance` | `market, owner, amount \| amountAtoms, seatIndex?` | Moves free collateral of the seat into the market's insurance balance. Allowed while the market is frozen for bad debt. |
 | `resolveBadDebt` | `market` | Permissionless. Runs the market's bad debt through the loss waterfall. Refused when nothing could cover any of it. |
-| `setRiskParams` | `market, authority, socializeCapBps, ifEpochBudgetBps, bankruptLiqRewardBps` | Market authority. The loss waterfall's parameters. |
+| `setRiskParams` | `market, authority, socializeCapBps, ifEpochBudgetBps, bankruptLiqRewardBps, ifLiqCapBps?` | Market authority. The loss waterfall's parameters, as a config bundle (INSURANCE family). |
 
 Prices and sizes take either human units or atoms, never both:
 
@@ -205,8 +207,8 @@ fee and insurance balances. All rates are ppm of filled notional (10,000 =
 
 - the taker pays `takerFeePpm` (rounded up); the maker fee is signed
   (`makerFeePpm`): below 0 the maker of each fill gets a rebate (rounded
-  down, at most that fill's taker fee: `makerRebatePpm` is its size), above
-  0 the maker pays it (rounded down);
+  down, at most that fill's taker fee), above 0 the maker pays it (rounded
+  down);
 - a builder code adds the builder's rate, at most 1% and at most the
   market's `builderFeeCapPpm`.
 
@@ -224,7 +226,7 @@ platform config (`derivePerpPlatformConfigAddress`) in a bound market's
 order and fee-set records; the platform admin's builders are
 `platformConfigInitTx`, `platformConfigSetTx`, `platformConfigActivateTx`,
 `platformAdminProposeTx`, `platformAdminAcceptTx`, `platformFeeClaimTx`,
-`platformMarketBindTx`, and `marketConvertV1Tx` turns a v2 market back.
+`platformMarketBindTx` and `platformBoundsSetTx`.
 
 **A builder code is a fee seat index in one market.** A builder gets one
 per market:
@@ -236,7 +238,9 @@ await perps.send(code, builderSigner);
 console.log('builder code', code.meta.seatIndex);
 ```
 
-The fee seat never trades again; fees are credited to it and the builder
+The fee seat never trades again and never closes: in a market with a seat
+bond, the bond the seat paid is locked for good (not refundable; it is the
+price of a permanent seat). Fees are credited to it and the builder
 withdraws them with `withdraw({ market, owner, amount, seatIndex })`
 (`getBuilderCode(market, owner)` gives the index and the balance). Use a
 key kept for building: `registerBuilderCode` without `seatIndex` converts
@@ -284,18 +288,26 @@ withdrawals are frozen (`MARKET_WITHDRAWALS_FROZEN`).
 - `depositInsurance({ market, owner, amount })` moves free collateral of
   the owner's seat into the insurance balance. It cannot be withdrawn
   again. It is allowed while the market is frozen, which is how a frozen
-  market recovers. The program settles funding first and moves at most what
-  a withdrawal could take.
+  market recovers: in a market with bad debt the deposit repays it at once
+  with the amount it moves, past the insurance caps (the reserve already
+  held still pays only under them). Not on a market with a mark account
+  (`ema_book`, `dated`; `perpInsuranceDepositRepays`): a dated market may
+  be settling, where the winners' haircut already covers the shortfall, so
+  there the deposit only adds to insurance and `resolveBadDebt` pays the
+  debt (refused with `MARK_PHASE` until the market is SETTLED). The program
+  settles funding first and moves at most what a withdrawal could take.
 - `resolveBadDebt({ market })` runs the outstanding bad debt through the
   waterfall again. Anyone may send it. The client refuses it when nothing
   could cover any of it (no fee balance, no insurance and no
   socialization); the program fails with `NOTHING_RESOLVED` when the bad
   debt does not fall.
 - `setRiskParams({ market, authority, socializeCapBps, ifEpochBudgetBps,
-  bankruptLiqRewardBps })` is for the market authority. `socializeCapBps`
-  is at most the gap between initial and maintenance margin, and
-  `bankruptLiqRewardBps` at most the liquidation fee
-  (`perpRiskParamsProblem`).
+  bankruptLiqRewardBps, ifLiqCapBps? })` is for the market authority. It
+  proposes a config bundle (see [Market config](#market-config)).
+  `socializeCapBps` is at most the gap between initial and maintenance
+  margin, and `bankruptLiqRewardBps` at most the liquidation fee
+  (`perpRiskParamsProblem`). `ifLiqCapBps` caps what one liquidation may
+  draw from insurance (default: unchanged).
 
 `getFees(market)` returns the fee and insurance balances; `state.risk`
 (from `getMarket`) holds the parameters and the epoch counters. The LOSS
@@ -345,6 +357,48 @@ any seat can be settled.
 To compute the settled value without a transaction, use
 `perpSettleFunding(market, seat)`. `fundingUpdateTx` is the crank, which
 nobody else can share a transaction with.
+
+A market's round and sample intervals can differ from one hour and one
+minute (`perpFundingIntervals(market)`). `perpFundingRoundDue`,
+`perpFundingSampleDue`, `perpNextFundingRoundNs` and
+`perpFundingRoundsPerYear` take the market; pass its intervals to
+`perpFundingRoundRate`.
+
+## Market config
+
+A market's settings change only through config bundles; there are no
+per-parameter setters. A bundle covers any set of families (leverage,
+position and open interest caps, funding and its interval, oracle, max mark
+age, price cap, insurance draw caps, cross haircut) and applies all or
+nothing.
+
+- `marketConfigProposeTx` is signed by the market authority or the venue
+  (exchange) admin.
+- A bundle that only reduces risk applies at once.
+- A bundle with a risk-increasing change (`perpConfigTimelocked`) waits the
+  market's timelock in its config account (`derivePerpMarketConfigAddress`).
+  After that, anyone applies it with `marketConfigApplyTx`.
+- The timelock and the bounds are the venue's, made stricter by the
+  platform's for a bound market (`perpEffectiveConfigBounds`).
+
+Before you sign, preview the proposal:
+
+- `perpConfigProposePreview` returns the outcome (now, stored or graduation),
+  when it applies, the per-field diff with each field's class, and every
+  check the program makes that can be made client-side.
+- `perpConfigBundleDiff` and `perpConfigStage` give the parts separately.
+
+The market header carries the config state: the MM ramp
+(`mmRampFromBps`, `mmRampStartNs`, `mmRampEndNs`), `maxOpenInterestLots`,
+`positionBoundLots`, the funding interval (`fundingRoundNs`,
+`fundingSampleNs`), `oracleCooldownUntilNs`, `pendingAuthority` and
+`configFlags`.
+
+- During an MM increase the program uses `perpMarketMmBps(market, now)` in
+  place of `maintenanceMarginBps`.
+- With a zero timelock (a fresh exchange) every bundle applies in the
+  proposing instruction, so a deploy sets funding, risk and the cross
+  haircut with `marketConfigProposeTx` right after `market_create`.
 
 ## State units
 
@@ -495,10 +549,11 @@ quoteVault, oracleFeed } }`):
 - `settleFundingTx`, `settleAccountFundingTx`, `fundingUpdateTx`
 - fees and builder codes: `seatSetFeeReceiverTx`, `seatSetBuilderApprovalTx`,
   `marketSetFeesTx`, `feeClaimTx`
-- loss waterfall: `insuranceDepositTx`, `resolveBadDebtTx`,
-  `marketSetRiskParamsTx`
-- admin: `setFundingTx`, `marketSetStatusTx`, `marketSetCrossTx`,
-  `marketSetVaultTx`, `exchangeSetStatusTx`
+- loss waterfall: `insuranceDepositTx`, `resolveBadDebtTx`
+- market config: `marketConfigProposeTx`, `marketConfigApplyTx`,
+  `marketConfigCancelTx`, `marketAuthorityProposeTx`,
+  `marketAuthorityAcceptTx`, `exchangeConfigSetTx`
+- admin: `marketSetStatusTx`, `marketSetVaultTx`, `exchangeSetStatusTx`
 
 Each returns a `PerpTransaction`:
 

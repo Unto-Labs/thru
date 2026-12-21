@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { Pubkey } from '@thru/sdk';
 import {
+  PERP_CONFIG_INSURANCE,
   PERP_INSTRUCTION_INSURANCE_DEPOSIT,
-  PERP_INSTRUCTION_MARKET_SET_RISK_PARAMS,
   PERP_INSTRUCTION_RESOLVE_BAD_DEBT,
+  PERP_MARK_SOURCE_DATED,
+  PERP_MARK_SOURCE_EMA_BOOK,
+  PERP_MARK_SOURCE_ORACLE,
   createPerpInsuranceDepositInstruction,
-  createPerpMarketSetRiskParamsInstruction,
+  createPerpMarketConfigProposeInstruction,
   createPerpResolveBadDebtInstruction,
+  encodePerpConfigBundle,
+  perpConfigBundle,
+  perpInsuranceDepositRepays,
   perpResolveBadDebtProblem,
   perpRiskParamsProblem,
 } from './index';
-import { encodePerpInstruction, insuranceDepositTx, marketSetRiskParamsTx, perpTransactionFromJSON, perpTransactionToJSON, resolveBadDebtTx, type MarketRef } from './sdk';
+import { encodePerpInstruction, insuranceDepositTx, marketConfigProposeTx, perpTransactionFromJSON, perpTransactionToJSON, resolveBadDebtTx, type MarketRef } from './sdk';
 
 /* The loss waterfall's instructions, against the program's
    utils/instructions.h (the wire layouts) and process/risk.c (what the
@@ -39,11 +45,11 @@ describe('perp loss waterfall instruction builders', () => {
     expect([...bytes]).toEqual([PERP_INSTRUCTION_RESOLVE_BAD_DEBT, 2, 0, 0, 0, 0, 0, 0]);
   });
 
-  it('market set risk params is 8 bytes: three u16 after the record index', async () => {
-    const bytes = await createPerpMarketSetRiskParamsInstruction({ marketRecordIndex: 1, socializeCapBps: 0x0102, ifEpochBudgetBps: 10_000, bankruptLiqRewardBps: 50 })(ctx);
-    expect([...bytes]).toEqual([PERP_INSTRUCTION_MARKET_SET_RISK_PARAMS, 1, 0x02, 0x01, 0x10, 0x27, 50, 0]);
-    expect(() => createPerpMarketSetRiskParamsInstruction({ marketRecordIndex: 1, socializeCapBps: 0, ifEpochBudgetBps: 10_001, bankruptLiqRewardBps: 0 })).toThrow(/ifEpochBudgetBps/);
-    expect(() => createPerpMarketSetRiskParamsInstruction({ marketRecordIndex: 1, socializeCapBps: 65_536, ifEpochBudgetBps: 0, bankruptLiqRewardBps: 0 })).toThrow(/socializeCapBps/);
+  it('the loss waterfall parameters are a config bundle\'s INSURANCE family: four u16 at bundle bytes 152..160', () => {
+    const bundle = perpConfigBundle({ insurance: { socializeCapBps: 0x0102, ifEpochBudgetBps: 10_000, bankruptLiqRewardBps: 50, ifLiqCapBps: 2_500 } });
+    expect(bundle.present).toBe(PERP_CONFIG_INSURANCE);
+    expect([...encodePerpConfigBundle(bundle).subarray(152, 160)]).toEqual([0x02, 0x01, 0x10, 0x27, 50, 0, 0xc4, 0x09]);
+    expect(() => encodePerpConfigBundle({ ...bundle, socializeCapBps: 65_536 })).toThrow(/socializeCapBps/);
   });
 });
 
@@ -62,7 +68,7 @@ describe('perp loss waterfall rules', () => {
   it('says when resolve_bad_debt cannot resolve anything', () => {
     const risk = {
       socializeCapBps: 0, ifEpochBudgetBps: 0, bankruptLiqRewardBps: 0, feeBalance: 0n, insuranceBalance: 0n, epochId: 0, epochIfDrawn: 0n,
-      epochSocTicks: 0n, badDebtBoth: 0n, lossOffsetLong: 0n, lossOffsetShort: 0n,
+      epochSocTicks: 0n, badDebtBoth: 0n, lossOffsetLong: 0n, lossOffsetShort: 0n, ifLiqCapBps: 0,
     };
     expect(perpResolveBadDebtProblem({ badDebt: 0n, openInterestLots: 4n, risk: { ...risk, feeBalance: 5n } })).toMatch(/no bad debt/);
     expect(perpResolveBadDebtProblem({ badDebt: 9n, openInterestLots: 4n, risk })).toMatch(/socializeCapBps is 0/);
@@ -70,6 +76,19 @@ describe('perp loss waterfall rules', () => {
     expect(perpResolveBadDebtProblem({ badDebt: 9n, openInterestLots: 0n, risk: { ...risk, feeBalance: 1n } })).toBeNull();
     expect(perpResolveBadDebtProblem({ badDebt: 9n, openInterestLots: 0n, risk: { ...risk, insuranceBalance: 1n } })).toBeNull();
     expect(perpResolveBadDebtProblem({ badDebt: 9n, openInterestLots: 4n, risk: { ...risk, socializeCapBps: 10 } })).toBeNull();
+  });
+});
+
+describe('perp insurance deposit repayment', () => {
+  /* process/risk.c: insurance_deposit repays bad debt at once only where
+     market_uses_mark_account is false; a dated market may be settling
+     (the winners' haircut covers the shortfall), so a mark-account market
+     recovers by deposit then resolve_bad_debt (test_mark_review.c "Mark
+     review P2 deposit waits"). */
+  it('repays at once only on an oracle-mark market', () => {
+    expect(perpInsuranceDepositRepays({ markSource: PERP_MARK_SOURCE_ORACLE })).toBe(true);
+    expect(perpInsuranceDepositRepays({ markSource: PERP_MARK_SOURCE_EMA_BOOK })).toBe(false);
+    expect(perpInsuranceDepositRepays({ markSource: PERP_MARK_SOURCE_DATED })).toBe(false);
   });
 });
 
@@ -95,14 +114,20 @@ describe('perp loss waterfall transactions', () => {
     expect(resolve.instructions[0]).toMatchObject({ ix: 'market_record', oracleFeed: ref.market.oracleFeed });
     expect(resolve.instructions[1]).toEqual({ ix: 'resolve_bad_debt', marketRecordIndex: 1 });
 
-    const params = { socializeCapBps: 100, ifEpochBudgetBps: 2_000, bankruptLiqRewardBps: 25 };
-    const set = marketSetRiskParamsTx(ref, admin, params);
-    expect(set.instructions[0]).toMatchObject({ marketAuthority: admin });
-    expect(set.instructions[1]).toEqual({ ix: 'market_set_risk_params', marketRecordIndex: 1, ...params });
+    /* The waterfall's parameters change through a config bundle (INSURANCE). */
+    const bundle = perpConfigBundle({ insurance: { socializeCapBps: 100, ifEpochBudgetBps: 2_000, bankruptLiqRewardBps: 25, ifLiqCapBps: 0 } });
+    const set = marketConfigProposeTx(ref, admin, bundle, { config: address(13) });
+    expect(set.instructions[0]).not.toHaveProperty('marketAuthority');
+    expect(set.instructions[1]).toMatchObject({ ix: 'market_config_propose', marketRecordIndex: 1, signer: admin, config: address(13) });
     expect(perpTransactionFromJSON(JSON.parse(JSON.stringify(perpTransactionToJSON(set)))).instructions).toEqual(set.instructions);
     /* The specs encode as the createPerp* encoders do. */
     expect([...(await encodePerpInstruction(set.instructions[1]!)(ctx))]).toEqual([
-      ...(await createPerpMarketSetRiskParamsInstruction({ marketRecordIndex: 1, ...params })(ctx)),
+      ...(await createPerpMarketConfigProposeInstruction({
+        marketRecordIndex: 1,
+        signerAccountBytes: Pubkey.from(admin).toBytes(),
+        configAccountBytes: Pubkey.from(address(13)).toBytes(),
+        bundle,
+      })(ctx)),
     ]);
   });
 });

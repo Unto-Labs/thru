@@ -8,7 +8,7 @@ export function encodeAddress(bytes: Uint8Array): string {
   let checksum = 0;
   let accumulator = 0;
   let bitsCollected = 0;
-  const output: string[] = ['t', 'a'];
+  const output: number[] = ['t'.charCodeAt(0), 'a'.charCodeAt(0)];
 
   for (let i = 0; i < 30; i++) {
     const byte = bytes[i];
@@ -17,7 +17,7 @@ export function encodeAddress(bytes: Uint8Array): string {
     bitsCollected += 8;
     while (bitsCollected >= 6) {
       const index = (accumulator >> (bitsCollected - 6)) & 0x3f;
-      output.push(BASE64_URL_ALPHABET[index]);
+      output.push(BASE64_URL_ALPHABET.charCodeAt(index));
       bitsCollected -= 6;
       accumulator &= maskForBits(bitsCollected);
     }
@@ -38,12 +38,12 @@ export function encodeAddress(bytes: Uint8Array): string {
 
   while (bitsCollected >= 6) {
     const index = (accumulator >> (bitsCollected - 6)) & 0x3f;
-    output.push(BASE64_URL_ALPHABET[index]);
+    output.push(BASE64_URL_ALPHABET.charCodeAt(index));
     bitsCollected -= 6;
     accumulator &= maskForBits(bitsCollected);
   }
 
-  return output.join('');
+  return String.fromCharCode.apply(null, output);
 }
 
 export function decodeAddress(value: string): Uint8Array {

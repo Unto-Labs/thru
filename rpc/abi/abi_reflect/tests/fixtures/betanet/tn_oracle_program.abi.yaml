@@ -1,0 +1,989 @@
+abi:
+  package: thru.program.oracle
+  name: Oracle Program
+  abi-version: 1
+  package-version: '0.2.0'
+  description: ABI for the Thru oracle program instructions, feed accounts, events, and errors
+  imports: []
+  options:
+    program-metadata:
+      root-types:
+        instruction-root: OracleInstruction
+        account-root: OracleFeedAccount
+        errors: OracleError
+        events: OracleEvent
+types:
+- name: Bool
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: value
+        field-type:
+          primitive: u8
+- name: Date
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: year
+        field-type:
+          primitive: i32
+      - name: month
+        field-type:
+          primitive: u8
+      - name: day
+        field-type:
+          primitive: u8
+- name: Duration
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: seconds
+        field-type:
+          primitive: i64
+      - name: nanos
+        field-type:
+          primitive: i32
+- name: FixedPoint
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: mantissa
+        field-type:
+          primitive: i64
+      - name: scale
+        field-type:
+          primitive: u8
+- name: Hash
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: InstructionData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: program_idx
+        field-type:
+          primitive: u16
+      - name: data_size
+        field-type:
+          primitive: u64
+      - name: data
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - data_size
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Pubkey
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Signature
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 64
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Text
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: len
+        field-type:
+          primitive: u16
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - len
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Timestamp
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: seconds
+        field-type:
+          primitive: i64
+- name: BooleanUpdateEventData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Boolean value updated
+      fields:
+      - name: feed_name
+        display-name: Feed name
+        field-type:
+          type-ref:
+            name: FeedName64
+            comment: null
+      - name: feed_address
+        display-name: Feed
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: old_value
+        display-name: Previous value
+        field-type:
+          primitive: u8
+      - name: new_value
+        display-name: New value
+        field-type:
+          primitive: u8
+      - name: timestamp_ns
+        display-name: Timestamp (ns)
+        field-type:
+          primitive: u64
+      - name: time
+        display-name: Time
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Timestamp
+            comment: null
+        expression: timestamp(timestamp_ns / 1000000000)
+- name: CreateBooleanFeedData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Boolean feed settings
+      fields: []
+- name: CreateFeedArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Create feed
+      fields:
+      - name: feed
+        display-name: Feed
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(feed_account_idx)
+      - name: max_staleness_ns
+        display-name: Max staleness (ns)
+        field-type:
+          primitive: u64
+      - name: proof_size
+        user-display: false
+        field-type:
+          primitive: u64
+      - name: type_specific_size
+        user-display: false
+        field-type:
+          primitive: u64
+      - name: admin_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: admin
+        display-name: Admin
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(admin_account_idx)
+      - name: reporter_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: reporter
+        display-name: Reporter
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(reporter_account_idx)
+      - name: feed_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: feed_type
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: feed_type_name
+        display-name: Feed type
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: if feed_type == 1 { "Price" } else { if feed_type == 2 { "Boolean" } else { `Unknown (${feed_type})` } }
+      - name: feed_account_seed
+        user-display: false
+        field-type:
+          type-ref:
+            name: Seed32
+            comment: null
+      - name: feed_name
+        display-name: Feed name
+        field-type:
+          type-ref:
+            name: FeedName64
+            comment: null
+      - name: type_specific
+        user-display: false
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - feed_type
+            variants:
+            - name: price
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: CreatePriceFeedData
+                  comment: null
+            - name: boolean
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: CreateBooleanFeedData
+                  comment: null
+      - name: proof
+        user-display: false
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - proof_size
+            element-type:
+              primitive: u8
+            jagged: false
+- name: CreatePriceFeedData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Price feed settings
+      fields:
+      - name: max_variance_bps
+        user-display: false
+        field-type:
+          primitive: u32
+      - name: max_variance
+        display-name: Max variance
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: '`${toDecimal(max_variance_bps, 2)}%`'
+      - name: exponent
+        display-name: Exponent
+        field-type:
+          primitive: i32
+- name: FeedName64
+  format: text
+  kind:
+    array:
+      packed: true
+      aligned: 0
+      comment: null
+      size:
+        literal:
+          u64: 64
+      element-type:
+        primitive: u8
+      jagged: false
+- name: OracleBooleanFeedData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Boolean feed
+      fields:
+      - name: common
+        user-display: false
+        field-type:
+          type-ref:
+            name: OracleFeedCommonData
+            comment: null
+      - name: value
+        display-name: Value
+        field-type:
+          primitive: u8
+- name: OracleError
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: code
+        field-type:
+          primitive: u64
+      - name: error
+        field-type:
+          enum:
+            packed: false
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - code
+            variants:
+            - name: invalid_instruction_data_size
+              tag-value: 1
+              comment: Instruction data is too short or the wrong size for this instruction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_instruction
+              tag-value: 2
+              comment: Instruction is not a known oracle instruction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: unauthorized_operation
+              tag-value: 3
+              comment: The signer is not allowed to do this, or the feed account is not writable in this transaction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: feed_already_exists
+              tag-value: 4
+              comment: A feed already exists at this account.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_feed_account
+              tag-value: 5
+              comment: The feed account is not a feed of the expected type.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_account_idx
+              tag-value: 6
+              comment: An account index in the instruction is outside the account list of the transaction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_feed_name_length
+              tag-value: 7
+              comment: The feed name is empty or too long.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_feed_type
+              tag-value: 8
+              comment: The feed type is not known.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: update_too_stale
+              tag-value: 9
+              comment: The update is too old to be accepted.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: feed_type_mismatch
+              tag-value: 10
+              comment: The feed is of a different type than the instruction expects.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_bool_value
+              tag-value: 11
+              comment: A boolean feed value must be 0 or 1.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+- name: OracleEvent
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: event_type
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: data
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - event_type
+            variants:
+            - name: price_update
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: PriceUpdateEventData
+                  comment: null
+            - name: boolean_update
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: BooleanUpdateEventData
+                  comment: null
+- name: OracleFeedAccount
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: account_type
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - account_type
+            variants:
+            - name: price_feed_v1
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: OraclePriceFeedData
+                  comment: null
+            - name: bool_feed_v1
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: OracleBooleanFeedData
+                  comment: null
+- name: OracleFeedCommonData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Feed
+      fields:
+      - name: max_staleness_ns
+        display-name: Max staleness (ns)
+        field-type:
+          primitive: u64
+      - name: last_update_ns
+        display-name: Last update (ns)
+        field-type:
+          primitive: u64
+      - name: admin_address
+        display-name: Admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: reporter_address
+        display-name: Reporter
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: feed_name
+        display-name: Feed name
+        field-type:
+          type-ref:
+            name: FeedName64
+            comment: null
+- name: OracleInstruction
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: discriminant
+        user-display: false
+        field-type:
+          primitive: u32
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - discriminant
+            variants:
+            - name: create_feed
+              tag-value: 0
+              variant-type:
+                type-ref:
+                  name: CreateFeedArgs
+                  comment: null
+            - name: post_update
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: PostUpdateArgs
+                  comment: null
+            - name: set_params
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: SetParamsArgs
+                  comment: null
+            - name: set_admin
+              tag-value: 3
+              variant-type:
+                type-ref:
+                  name: SetAdminArgs
+                  comment: null
+            - name: set_reporter
+              tag-value: 4
+              variant-type:
+                type-ref:
+                  name: SetReporterArgs
+                  comment: null
+- name: OraclePriceFeedData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Price feed
+      fields:
+      - name: common
+        user-display: false
+        field-type:
+          type-ref:
+            name: OracleFeedCommonData
+            comment: null
+      - name: price
+        user-display: false
+        field-type:
+          primitive: u64
+      - name: price_display
+        display-name: Price
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: if exponent <= 0 { `${toDecimal(price, 0 - exponent)}` } else { `${price} x 10^${exponent}` }
+      - name: max_variance_bps
+        user-display: false
+        field-type:
+          primitive: u32
+      - name: max_variance
+        display-name: Max variance
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: '`${toDecimal(max_variance_bps, 2)}%`'
+      - name: exponent
+        display-name: Exponent
+        field-type:
+          primitive: i32
+- name: PostBooleanUpdateArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Post boolean update
+      fields:
+      - name: feed
+        display-name: Feed
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(feed_account_idx)
+      - name: value
+        display-name: Value
+        field-type:
+          primitive: u8
+      - name: timestamp_ns
+        display-name: Timestamp (ns)
+        field-type:
+          primitive: u64
+      - name: time
+        display-name: Time
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Timestamp
+            comment: null
+        expression: timestamp(timestamp_ns / 1000000000)
+      - name: feed_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+- name: PostPriceUpdateArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Post price update
+      fields:
+      - name: feed
+        display-name: Feed
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(feed_account_idx)
+      - name: price
+        display-name: Price (raw)
+        field-type:
+          primitive: u64
+      - name: timestamp_ns
+        display-name: Timestamp (ns)
+        field-type:
+          primitive: u64
+      - name: time
+        display-name: Time
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Timestamp
+            comment: null
+        expression: timestamp(timestamp_ns / 1000000000)
+      - name: feed_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+- name: PostUpdateArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: update
+        field-type:
+          size-discriminated-union:
+            packed: true
+            aligned: 0
+            comment: null
+            variants:
+            - name: price
+              expected-size: 18
+              variant-type:
+                type-ref:
+                  name: PostPriceUpdateArgs
+                  comment: null
+            - name: boolean
+              expected-size: 11
+              variant-type:
+                type-ref:
+                  name: PostBooleanUpdateArgs
+                  comment: null
+- name: PriceUpdateEventData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Price updated
+      fields:
+      - name: feed_name
+        display-name: Feed name
+        field-type:
+          type-ref:
+            name: FeedName64
+            comment: null
+      - name: feed_address
+        display-name: Feed
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: old_price
+        display-name: Previous price (raw)
+        field-type:
+          primitive: u64
+      - name: new_price
+        display-name: New price (raw)
+        field-type:
+          primitive: u64
+      - name: timestamp_ns
+        display-name: Timestamp (ns)
+        field-type:
+          primitive: u64
+      - name: time
+        display-name: Time
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Timestamp
+            comment: null
+        expression: timestamp(timestamp_ns / 1000000000)
+- name: Seed32
+  kind:
+    array:
+      packed: true
+      aligned: 0
+      comment: null
+      size:
+        literal:
+          u64: 32
+      element-type:
+        primitive: u8
+      jagged: false
+- name: SetAdminArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Set feed admin
+      fields:
+      - name: feed_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: feed
+        display-name: Feed
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(feed_account_idx)
+      - name: new_admin_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: new_admin
+        display-name: New admin
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(new_admin_account_idx)
+- name: SetParamsArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Set feed parameters
+      fields:
+      - name: feed
+        display-name: Feed
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(feed_account_idx)
+      - name: max_staleness_ns
+        display-name: Max staleness (ns)
+        field-type:
+          primitive: u64
+      - name: max_variance_bps
+        user-display: false
+        field-type:
+          primitive: u32
+      - name: max_variance
+        display-name: Max variance (price feeds only)
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: '`${toDecimal(max_variance_bps, 2)}%`'
+      - name: feed_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+- name: SetReporterArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Set feed reporter
+      fields:
+      - name: feed_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: feed
+        display-name: Feed
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(feed_account_idx)
+      - name: new_reporter_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: new_reporter
+        display-name: New reporter
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(new_reporter_account_idx)

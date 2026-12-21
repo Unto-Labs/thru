@@ -37,11 +37,32 @@ describe("deposit API", () => {
       waitForDeposit: vi.fn(),
       formatAmount: vi.fn(),
       getBankTransfers: vi.fn(),
+      getCryptoDeposits: vi.fn(),
     };
 
     const api = createDepositsApi(delegate);
 
     await expect(api.getProviders()).resolves.toEqual(["unifold"]);
+  });
+
+  it("passes the crypto deposit read through to the transport", async () => {
+    const deposits = [{ id: "exec-1", state: "pending" as const, amount: "3.00", createdAt: "2026-12-11T00:00:00Z" }];
+    const getCryptoDeposits = vi.fn(async () => deposits);
+    const api = createDepositsApi({
+      prepare: vi.fn(),
+      ensureAccount: vi.fn(),
+      open: vi.fn(),
+      getProviders: async () => [],
+      getAccountState: vi.fn(),
+      waitForDeposit: vi.fn(),
+      formatAmount: vi.fn(),
+      getBankTransfers: vi.fn(),
+      getCryptoDeposits,
+    });
+
+    const params = { walletAddress: "wallet", ids: ["exec_1234567890"] };
+    await expect(api.getCryptoDeposits(params)).resolves.toBe(deposits);
+    expect(getCryptoDeposits).toHaveBeenCalledWith(params);
   });
 
   it("lists the crypto rail's networks only where Unifold is enabled", async () => {
@@ -54,6 +75,7 @@ describe("deposit API", () => {
       waitForDeposit: vi.fn(),
       formatAmount: vi.fn(),
       getBankTransfers: vi.fn(),
+      getCryptoDeposits: vi.fn(),
     });
 
     const sources = await api(["unifold", "coinbase"]).getCryptoSources();

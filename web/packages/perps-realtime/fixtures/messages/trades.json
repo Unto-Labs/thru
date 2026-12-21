@@ -1,0 +1,39 @@
+[
+  {
+    "epoch": "3",
+    "batch": "1043",
+    "trades": [
+      {
+        "eventId": "tsUQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBS:13952570:168:0:9",
+        "signature": "tsUQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBS",
+        "slot": "13952570",
+        "transactionPosition": 168,
+        "callIndex": 0,
+        "eventOrdinal": 9,
+        "chainTimeNs": "1790118337830553243",
+        "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARU",
+        "type": "order_filled",
+        "participants": [
+          "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJS",
+          "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANT"
+        ],
+        "values": {
+          "takerSeatIndex": 996,
+          "makerSeatIndex": 997,
+          "takerSide": "buy",
+          "price": "86238",
+          "quantity": "2",
+          "makerOrderId": "42854",
+          "makerClientId": "00000000000000000000000000000000",
+          "takerLongLots": "2",
+          "takerShortLots": "0",
+          "makerLongLots": "0",
+          "makerShortLots": "2",
+          "market": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFR",
+          "takerSeatAuthority": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJS",
+          "makerSeatAuthority": "taUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANT"
+        }
+      }
+    ]
+  }
+]

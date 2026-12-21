@@ -119,6 +119,7 @@ export function perpRiskFromIndexer(json: Json): PerpMarketRisk {
     badDebtBoth: big(json.badDebtBoth, 'risk.badDebtBoth'),
     lossOffsetLong: big(json.lossOffsetLong, 'risk.lossOffsetLong'),
     lossOffsetShort: big(json.lossOffsetShort, 'risk.lossOffsetShort'),
+    ifLiqCapBps: int(json.ifLiqCapBps, 'risk.ifLiqCapBps'),
   };
 }
 
@@ -126,21 +127,17 @@ export function perpRiskFromIndexer(json: Json): PerpMarketRisk {
 export function perpFeesFromIndexer(json: Json): PerpMarketFees {
   return {
     takerFeePpm: int(json.takerFeePpm, 'fees.takerFeePpm'),
-    makerRebatePpm: int(json.makerRebatePpm, 'fees.makerRebatePpm'),
+    makerFeePpm: int(json.makerFeePpm, 'fees.makerFeePpm'),
     builderFeeCapPpm: int(json.builderFeeCapPpm, 'fees.builderFeeCapPpm'),
     feeInsuranceSharePpm: int(json.feeInsuranceSharePpm, 'fees.feeInsuranceSharePpm'),
     liqInsuranceSharePpm: int(json.liqInsuranceSharePpm, 'fees.liqInsuranceSharePpm'),
     pendingTakerFeePpm: int(json.pendingTakerFeePpm, 'fees.pendingTakerFeePpm'),
     pendingBuilderFeeCapPpm: int(json.pendingBuilderFeeCapPpm, 'fees.pendingBuilderFeeCapPpm'),
     pendingActivationNs: big(json.pendingActivationNs, 'fees.pendingActivationNs'),
-    /* Market header v2 (signed maker fee, platform binding): an older
-       indexer omits them, and getFees then reads the binding from the chain. */
-    ...(json.makerFeePpm !== undefined ? { makerFeePpm: int(json.makerFeePpm, 'fees.makerFeePpm') } : {}),
-    ...(json.pendingMakerFeePpm !== undefined ? { pendingMakerFeePpm: int(json.pendingMakerFeePpm, 'fees.pendingMakerFeePpm') } : {}),
-    ...(json.pendingMaker !== undefined ? { pendingMaker: json.pendingMaker === true } : {}),
-    ...(json.platformBound !== undefined ? { platformBound: json.platformBound === true } : {}),
-    ...(json.platformFeeBalance !== undefined ? { platformFeeBalance: big(json.platformFeeBalance, 'fees.platformFeeBalance') } : {}),
-    ...(json.accountType !== undefined ? { accountType: int(json.accountType, 'fees.accountType') } : {}),
+    pendingMakerFeePpm: int(json.pendingMakerFeePpm, 'fees.pendingMakerFeePpm'),
+    pendingMaker: json.pendingMaker === true,
+    platformBound: json.platformBound === true,
+    platformFeeBalance: big(json.platformFeeBalance, 'fees.platformFeeBalance'),
   };
 }
 
@@ -176,6 +173,23 @@ export function perpMarketFromIndexer(json: Json): PerpMarket {
     crossUpnlHaircutBps: int(json.crossUpnlHaircutBps, 'crossUpnlHaircutBps'),
     risk: perpRiskFromIndexer(obj(json.risk, 'risk')),
     fees: perpFeesFromIndexer(obj(json.fees, 'fees')),
+    markSource: int(json.markSource, 'markSource'),
+    mmRampFromBps: int(json.mmRampFromBps, 'mmRampFromBps'),
+    mmRampStartNs: big(json.mmRampStartNs, 'mmRampStartNs'),
+    mmRampEndNs: big(json.mmRampEndNs, 'mmRampEndNs'),
+    configFlags: int(json.configFlags, 'configFlags'),
+    maxOpenInterestLots: big(json.maxOpenInterestLots, 'maxOpenInterestLots'),
+    positionBoundLots: big(json.positionBoundLots, 'positionBoundLots'),
+    fundingRoundNs: big(json.fundingRoundNs, 'fundingRoundNs'),
+    fundingSampleNs: big(json.fundingSampleNs, 'fundingSampleNs'),
+    oracleCooldownUntilNs: big(json.oracleCooldownUntilNs, 'oracleCooldownUntilNs'),
+    pendingAuthority: json.pendingAuthority === null || json.pendingAuthority === undefined ? null : str(json.pendingAuthority, 'pendingAuthority'),
+    pendingAuthorityProposer:
+      json.pendingAuthorityProposer === null || json.pendingAuthorityProposer === undefined ? null : str(json.pendingAuthorityProposer, 'pendingAuthorityProposer'),
+    seatBond: big(json.seatBond, 'seatBond'),
+    seatBondBalance: big(json.seatBondBalance, 'seatBondBalance'),
+    maxOrdersPerSeat: int(json.maxOrdersPerSeat, 'maxOrdersPerSeat'),
+    fundingForfeit: big(json.fundingForfeit, 'fundingForfeit'),
   };
 }
 
@@ -200,6 +214,8 @@ export function perpSeatFromIndexer(json: Json): PerpSeatEntry {
     ...(json.builderApproval === null || json.builderApproval === undefined
       ? {}
       : { builderApproval: builderApprovalFromIndexer(obj(json.builderApproval, 'builderApproval')) }),
+    ...(json.openOrders !== undefined ? { openOrders: int(json.openOrders, 'openOrders') } : {}),
+    ...(json.bonded === true ? { bonded: true } : {}),
   };
 }
 

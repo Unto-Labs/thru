@@ -83,7 +83,7 @@ describe("NativeThruChain signing-session fallback", () => {
     );
   });
 
-  it("forwards the fee payer the app built against", async () => {
+  it("forwards the fee payer and wallet nonce the app built against", async () => {
     const sendMessage = vi.fn(async () => ({
       result: { signedTransaction: "signed" },
     }));
@@ -102,12 +102,16 @@ describe("NativeThruChain signing-session fallback", () => {
       programAddress: "thru_program",
       instructionData: "AQID",
       feePayerPublicKey: "thru_fee_payer",
+      expectedWalletNonce: 7n,
     });
 
     expect(sendMessage).toHaveBeenCalledWith(
       expect.objectContaining({
         type: POST_MESSAGE_REQUEST_TYPES.SIGN_TRANSACTION,
-        payload: expect.objectContaining({ feePayerPublicKey: "thru_fee_payer" }),
+        payload: expect.objectContaining({
+          feePayerPublicKey: "thru_fee_payer",
+          expectedWalletNonce: "7",
+        }),
       }),
     );
   });

@@ -12,10 +12,7 @@ import {
   createPerpMarginTransferInstruction,
   createPerpMarginUnlinkInstruction,
   createPerpMarketRecordInstruction,
-  createPerpMarketSetCrossInstruction,
   createPerpMarketSetFeesInstruction,
-  createPerpMarketSetFeesV2Instruction,
-  createPerpMarketConvertV1Instruction,
   createPerpPlatformAdminAcceptInstruction,
   createPerpPlatformAdminProposeInstruction,
   createPerpPlatformConfigActivateInstruction,
@@ -23,14 +20,13 @@ import {
   createPerpPlatformConfigSetInstruction,
   createPerpPlatformFeeClaimInstruction,
   createPerpPlatformMarketBindInstruction,
-  createPerpMarketSetFundingInstruction,
-  createPerpMarketSetRiskParamsInstruction,
   createPerpMarketSetStatusInstruction,
   createPerpMarketSetVaultInstruction,
   createPerpModifyOrderEntryInstruction,
   createPerpOrderEntryInstruction,
   createPerpResolveBadDebtInstruction,
   createPerpSeatCreateInstruction,
+  createPerpSeatCloseInstruction,
   createPerpSeatSetBuilderApprovalInstruction,
   createPerpSeatSetFeeReceiverInstruction,
   createPerpSettleFundingInstruction,
@@ -43,7 +39,16 @@ import {
   createPerpMarkTightenInstruction,
   createPerpMarketSeedInstruction,
   createPerpSettleSeatInstruction,
+  createPerpExchangeConfigSetInstruction,
+  createPerpMarketAuthorityAcceptInstruction,
+  createPerpMarketAuthorityProposeInstruction,
+  createPerpMarketConfigApplyInstruction,
+  createPerpMarketConfigCancelInstruction,
+  createPerpMarketConfigProposeInstruction,
+  createPerpPlatformBoundsSetInstruction,
   type InstructionData,
+  type PerpConfigBounds,
+  type PerpConfigBundle,
   type PerpOrderSide,
   type PerpOrderType,
   type PerpPlatformParams,
@@ -73,6 +78,77 @@ export function perpPlatformParamsFromSpec(spec: PerpPlatformParamsSpec): PerpPl
   return { ...spec, timelockNs: u64(spec.timelockNs, 'timelockNs') };
 }
 
+/** PerpConfigBounds with the timelock as a decimal string (ns). */
+export type PerpConfigBoundsSpec = Omit<PerpConfigBounds, 'timelockNs'> & { timelockNs: PerpU64 };
+
+export function perpConfigBoundsToSpec(bounds: PerpConfigBounds): PerpConfigBoundsSpec {
+  return { timelockNs: bounds.timelockNs.toString(), oracleBandBps: bounds.oracleBandBps, minImBps: bounds.minImBps };
+}
+
+export function perpConfigBoundsFromSpec(spec: PerpConfigBoundsSpec): PerpConfigBounds {
+  return { timelockNs: u64(spec.timelockNs, 'timelockNs'), oracleBandBps: spec.oracleBandBps, minImBps: spec.minImBps };
+}
+
+/** PerpConfigBundle with its u64 fields as decimal strings. */
+export interface PerpConfigBundleSpec {
+  present: number;
+  initialMarginBps: number;
+  maintenanceMarginBps: number;
+  liquidationFeeBps: number;
+  mmRampNs: PerpU64;
+  maxPositionLots: PerpU64;
+  maxOpenInterestLots: PerpU64;
+  funding: { interestRate: number; clampSmall: number; clampBig: number; premiumMultiplier: number; impactNotional: PerpU64 };
+  fundingRoundNs: PerpU64;
+  fundingSampleNs: PerpU64;
+  oracleFeed: string;
+  markNum: PerpU64;
+  markDen: PerpU64;
+  oracleExponent: number;
+  maxMarkAgeNs: PerpU64;
+  priceCap: PerpU64;
+  socializeCapBps: number;
+  ifEpochBudgetBps: number;
+  bankruptLiqRewardBps: number;
+  ifLiqCapBps: number;
+  crossUpnlHaircutBps: number;
+  /** SEATS (absent in specs written before the family: 0). */
+  maxOrdersPerSeat?: number;
+}
+
+export function perpConfigBundleToSpec(b: PerpConfigBundle): PerpConfigBundleSpec {
+  return {
+    ...b,
+    mmRampNs: b.mmRampNs.toString(),
+    maxPositionLots: b.maxPositionLots.toString(),
+    maxOpenInterestLots: b.maxOpenInterestLots.toString(),
+    funding: { ...b.funding, impactNotional: b.funding.impactNotional.toString() },
+    fundingRoundNs: b.fundingRoundNs.toString(),
+    fundingSampleNs: b.fundingSampleNs.toString(),
+    markNum: b.markNum.toString(),
+    markDen: b.markDen.toString(),
+    maxMarkAgeNs: b.maxMarkAgeNs.toString(),
+    priceCap: b.priceCap.toString(),
+  };
+}
+
+export function perpConfigBundleFromSpec(spec: PerpConfigBundleSpec): PerpConfigBundle {
+  return {
+    ...spec,
+    mmRampNs: u64(spec.mmRampNs, 'mmRampNs'),
+    maxPositionLots: u64(spec.maxPositionLots, 'maxPositionLots'),
+    maxOpenInterestLots: u64(spec.maxOpenInterestLots, 'maxOpenInterestLots'),
+    funding: { ...spec.funding, impactNotional: u64(spec.funding.impactNotional, 'funding.impactNotional') },
+    fundingRoundNs: u64(spec.fundingRoundNs, 'fundingRoundNs'),
+    fundingSampleNs: u64(spec.fundingSampleNs, 'fundingSampleNs'),
+    markNum: u64(spec.markNum, 'markNum'),
+    markDen: u64(spec.markDen, 'markDen'),
+    maxMarkAgeNs: u64(spec.maxMarkAgeNs, 'maxMarkAgeNs'),
+    priceCap: u64(spec.priceCap, 'priceCap'),
+    maxOrdersPerSeat: spec.maxOrdersPerSeat ?? 0,
+  };
+}
+
 export type PerpInstructionSpec =
   | {
       ix: 'market_record';
@@ -94,7 +170,15 @@ export type PerpInstructionSpec =
       /** The platform config (bound markets' fills and fee changes, platform claims and binds). */
       platformConfig?: string;
     }
-  | { ix: 'seat_create'; marketRecordIndex: number; seatAuthority: string }
+  | {
+      ix: 'seat_create';
+      marketRecordIndex: number;
+      seatAuthority: string;
+      /** A market with a seat bond: the wallet it comes from and the market's vault. */
+      from?: string;
+      to?: string;
+    }
+  | { ix: 'seat_close'; marketRecordIndex: number; /** The market's vault. */ from: string; /** The wallet paid the seat's collateral. */ to: string }
   | { ix: 'token_deposit' | 'token_withdraw'; marketRecordIndex: number; tokenProgram: string; from: string; to: string; amount: PerpU64 }
   | {
       ix: 'create_order_entry';
@@ -121,30 +205,10 @@ export type PerpInstructionSpec =
   | { ix: 'liquidate'; marketRecordIndex: number; targetSeatIndex: number }
   | { ix: 'funding_update'; marketRecordIndex: number }
   | { ix: 'settle_funding'; marketRecordIndex: number; targetSeatIndex: number }
-  | {
-      ix: 'market_set_funding';
-      marketRecordIndex: number;
-      interestRate: number;
-      clampSmall: number;
-      clampBig: number;
-      premiumMultiplier: number;
-      impactNotional: PerpU64;
-    }
   | { ix: 'market_set_status'; marketRecordIndex: number; statusFlags: number }
-  | { ix: 'market_set_cross'; marketRecordIndex: number; crossUpnlHaircutBps: number }
-  | { ix: 'market_set_vault'; marketRecordIndex: number; exchangeAdmin: string; newVault: string }
+  | { ix: 'market_set_vault'; marketRecordIndex: number; exchangeAdmin: string; newVault: string; /** seat arena of a market on newVault */ donorArena: string }
   | {
       ix: 'market_set_fees';
-      marketRecordIndex: number;
-      takerFeePpm: number;
-      makerRebatePpm: number;
-      builderFeeCapPpm: number;
-      feeInsuranceSharePpm: number;
-      liqInsuranceSharePpm: number;
-    }
-  | { ix: 'fee_claim'; marketRecordIndex: number; amount: PerpU64 }
-  | {
-      ix: 'market_set_fees_v2';
       marketRecordIndex: number;
       takerFeePpm: number;
       /** Signed: < 0 a rebate, > 0 the maker pays. */
@@ -153,7 +217,7 @@ export type PerpInstructionSpec =
       feeInsuranceSharePpm: number;
       liqInsuranceSharePpm: number;
     }
-  | { ix: 'market_convert_v1'; marketRecordIndex: number; /** The platform admin, for a bound market. */ admin?: string }
+  | { ix: 'fee_claim'; marketRecordIndex: number; amount: PerpU64 }
   | { ix: 'platform_config_init'; platformConfig: string; programMeta: string; authority: string; admin: string; params: PerpPlatformParamsSpec; /** hex */ proof: string }
   | { ix: 'platform_config_set'; platformConfig: string; admin: string; params: PerpPlatformParamsSpec }
   | { ix: 'platform_config_activate'; platformConfig: string }
@@ -165,7 +229,6 @@ export type PerpInstructionSpec =
   | { ix: 'seat_set_builder_approval'; marketRecordIndex: number; builderSeatIndex: number; maxFeePpm: number }
   | { ix: 'insurance_deposit'; marketRecordIndex: number; amount: PerpU64 }
   | { ix: 'resolve_bad_debt'; marketRecordIndex: number }
-  | { ix: 'market_set_risk_params'; marketRecordIndex: number; socializeCapBps: number; ifEpochBudgetBps: number; bankruptLiqRewardBps: number }
   | { ix: 'exchange_set_status'; exchangeMeta: string; exchangeAdmin: string; statusFlags: number }
   | { ix: 'margin_account_create'; owner: string; marginAccount: string; vault: string; accountId: number; /** hex */ proof: string }
   | {
@@ -181,7 +244,7 @@ export type PerpInstructionSpec =
   | { ix: 'mark_init'; marketRecordIndex: number; markAccount: string; terms: PerpMarkTermsSpec; /** hex */ proof: string }
   | { ix: 'mark_crank'; marketRecordIndex: number; feed?: string }
   | { ix: 'graduation_announce'; marketRecordIndex: number; targetFeed: string; targetExponent: number; conversionAtNs: PerpU64; targetMarkNum: PerpU64; targetMarkDen: PerpU64 }
-  | { ix: 'graduation_crank'; marketRecordIndex: number; targetFeed: string }
+  | { ix: 'graduation_crank'; marketRecordIndex: number; targetFeed: string; /** The config account, when the graduation carries a bundle. */ config?: string }
   | { ix: 'settle_seat'; marketRecordIndex: number; targetSeatIndex: number }
   | {
       ix: 'mark_tighten';
@@ -194,7 +257,28 @@ export type PerpInstructionSpec =
       stableNs: PerpU64;
       reduceOnlyNs: PerpU64;
     }
-  | { ix: 'market_seed'; marketRecordIndex: number; from: string; insuranceAmount: PerpU64; budgetAmount?: PerpU64; /** hex, 32 bytes */ origin?: string };
+  | { ix: 'market_seed'; marketRecordIndex: number; from: string; insuranceAmount: PerpU64; budgetAmount?: PerpU64; /** hex, 32 bytes */ origin?: string }
+  | {
+      ix: 'market_config_propose';
+      marketRecordIndex: number;
+      /** The market authority or the venue admin. */
+      signer: string;
+      /** The market's config account (needed when the bundle is stored). */
+      config?: string;
+      /** ORACLE: the bundle's feed. */
+      feed?: string;
+      /** PERP_CONFIG_PROPOSE_FLAG_*. */
+      flags?: number;
+      bundle: PerpConfigBundleSpec;
+      /** hex: the config account's creation proof, when it does not exist. */
+      proof?: string;
+    }
+  | { ix: 'market_config_apply'; marketRecordIndex: number; config: string; /** ORACLE: the bundle's feed. */ feed?: string }
+  | { ix: 'market_config_cancel'; marketRecordIndex: number; signer: string; config: string }
+  | { ix: 'exchange_config_set'; exchangeMeta: string; exchangeAdmin: string; bounds: PerpConfigBoundsSpec }
+  | { ix: 'platform_bounds_set'; platformConfig: string; admin: string; bounds: PerpConfigBoundsSpec }
+  | { ix: 'market_authority_propose'; marketRecordIndex: number; signer: string; /** The proposed authority (the system address cancels). */ newAuthority: string }
+  | { ix: 'market_authority_accept'; marketRecordIndex: number; newAuthority: string };
 
 export type PerpInstructionName = PerpInstructionSpec['ix'];
 
@@ -263,7 +347,14 @@ export function encodePerpInstruction(spec: PerpInstructionSpec): InstructionDat
         platformConfigAccountBytes: optionalKey(spec.platformConfig),
       });
     case 'seat_create':
-      return createPerpSeatCreateInstruction({ marketRecordIndex: spec.marketRecordIndex, seatAuthorityAccountBytes: key(spec.seatAuthority) });
+      return createPerpSeatCreateInstruction({
+        marketRecordIndex: spec.marketRecordIndex,
+        seatAuthorityAccountBytes: key(spec.seatAuthority),
+        fromAccountBytes: optionalKey(spec.from),
+        toAccountBytes: optionalKey(spec.to),
+      });
+    case 'seat_close':
+      return createPerpSeatCloseInstruction({ marketRecordIndex: spec.marketRecordIndex, fromAccountBytes: key(spec.from), toAccountBytes: key(spec.to) });
     case 'token_deposit':
     case 'token_withdraw': {
       const args = {
@@ -336,7 +427,49 @@ export function encodePerpInstruction(spec: PerpInstructionSpec): InstructionDat
         targetMarkDen: u64(spec.targetMarkDen, 'targetMarkDen'),
       });
     case 'graduation_crank':
-      return createPerpGraduationCrankInstruction({ marketRecordIndex: spec.marketRecordIndex, targetFeedAccountBytes: key(spec.targetFeed) });
+      return createPerpGraduationCrankInstruction({
+        marketRecordIndex: spec.marketRecordIndex,
+        targetFeedAccountBytes: key(spec.targetFeed),
+        configAccountBytes: optionalKey(spec.config),
+      });
+    case 'market_config_propose':
+      return createPerpMarketConfigProposeInstruction({
+        marketRecordIndex: spec.marketRecordIndex,
+        signerAccountBytes: key(spec.signer),
+        configAccountBytes: optionalKey(spec.config),
+        oracleFeedAccountBytes: optionalKey(spec.feed),
+        flags: spec.flags,
+        bundle: perpConfigBundleFromSpec(spec.bundle),
+        stateProof: spec.proof ? hexToBytes(spec.proof) : undefined,
+      });
+    case 'market_config_apply':
+      return createPerpMarketConfigApplyInstruction({
+        marketRecordIndex: spec.marketRecordIndex,
+        configAccountBytes: key(spec.config),
+        oracleFeedAccountBytes: optionalKey(spec.feed),
+      });
+    case 'market_config_cancel':
+      return createPerpMarketConfigCancelInstruction({ marketRecordIndex: spec.marketRecordIndex, signerAccountBytes: key(spec.signer), configAccountBytes: key(spec.config) });
+    case 'exchange_config_set':
+      return createPerpExchangeConfigSetInstruction({
+        exchangeMetaAccountBytes: key(spec.exchangeMeta),
+        exchangeAdminAccountBytes: key(spec.exchangeAdmin),
+        bounds: perpConfigBoundsFromSpec(spec.bounds),
+      });
+    case 'platform_bounds_set':
+      return createPerpPlatformBoundsSetInstruction({
+        platformConfigAccountBytes: key(spec.platformConfig),
+        adminAccountBytes: key(spec.admin),
+        bounds: perpConfigBoundsFromSpec(spec.bounds),
+      });
+    case 'market_authority_propose':
+      return createPerpMarketAuthorityProposeInstruction({
+        marketRecordIndex: spec.marketRecordIndex,
+        signerAccountBytes: key(spec.signer),
+        newAuthority: key(spec.newAuthority),
+      });
+    case 'market_authority_accept':
+      return createPerpMarketAuthorityAcceptInstruction({ marketRecordIndex: spec.marketRecordIndex, newAuthorityAccountBytes: key(spec.newAuthority) });
     case 'settle_seat':
       return createPerpSettleSeatInstruction({ marketRecordIndex: spec.marketRecordIndex, targetSeatIndex: spec.targetSeatIndex });
     case 'mark_tighten':
@@ -364,31 +497,17 @@ export function encodePerpInstruction(spec: PerpInstructionSpec): InstructionDat
       return createPerpFundingUpdateInstruction({ marketRecordIndex: spec.marketRecordIndex });
     case 'settle_funding':
       return createPerpSettleFundingInstruction({ marketRecordIndex: spec.marketRecordIndex, targetSeatIndex: spec.targetSeatIndex });
-    case 'market_set_funding':
-      return createPerpMarketSetFundingInstruction({ ...spec, impactNotional: u64(spec.impactNotional, 'impactNotional') });
     case 'market_set_status':
       return createPerpMarketSetStatusInstruction({ marketRecordIndex: spec.marketRecordIndex, statusFlags: spec.statusFlags });
-    case 'market_set_cross':
-      return createPerpMarketSetCrossInstruction({ marketRecordIndex: spec.marketRecordIndex, crossUpnlHaircutBps: spec.crossUpnlHaircutBps });
     case 'market_set_vault':
       return createPerpMarketSetVaultInstruction({
         marketRecordIndex: spec.marketRecordIndex,
         exchangeAdminAccountBytes: key(spec.exchangeAdmin),
         newVaultAccountBytes: key(spec.newVault),
+        donorArenaAccountBytes: key(spec.donorArena),
       });
     case 'market_set_fees':
       return createPerpMarketSetFeesInstruction({
-        marketRecordIndex: spec.marketRecordIndex,
-        takerFeePpm: spec.takerFeePpm,
-        makerRebatePpm: spec.makerRebatePpm,
-        builderFeeCapPpm: spec.builderFeeCapPpm,
-        feeInsuranceSharePpm: spec.feeInsuranceSharePpm,
-        liqInsuranceSharePpm: spec.liqInsuranceSharePpm,
-      });
-    case 'fee_claim':
-      return createPerpFeeClaimInstruction({ marketRecordIndex: spec.marketRecordIndex, amount: u64(spec.amount, 'amount') });
-    case 'market_set_fees_v2':
-      return createPerpMarketSetFeesV2Instruction({
         marketRecordIndex: spec.marketRecordIndex,
         takerFeePpm: spec.takerFeePpm,
         makerFeePpm: spec.makerFeePpm,
@@ -396,8 +515,8 @@ export function encodePerpInstruction(spec: PerpInstructionSpec): InstructionDat
         feeInsuranceSharePpm: spec.feeInsuranceSharePpm,
         liqInsuranceSharePpm: spec.liqInsuranceSharePpm,
       });
-    case 'market_convert_v1':
-      return createPerpMarketConvertV1Instruction({ marketRecordIndex: spec.marketRecordIndex, adminAccountBytes: optionalKey(spec.admin) });
+    case 'fee_claim':
+      return createPerpFeeClaimInstruction({ marketRecordIndex: spec.marketRecordIndex, amount: u64(spec.amount, 'amount') });
     case 'platform_config_init':
       return createPerpPlatformConfigInitInstruction({
         platformConfigAccountBytes: key(spec.platformConfig),
@@ -439,13 +558,6 @@ export function encodePerpInstruction(spec: PerpInstructionSpec): InstructionDat
       return createPerpInsuranceDepositInstruction({ marketRecordIndex: spec.marketRecordIndex, amount: u64(spec.amount, 'amount') });
     case 'resolve_bad_debt':
       return createPerpResolveBadDebtInstruction({ marketRecordIndex: spec.marketRecordIndex });
-    case 'market_set_risk_params':
-      return createPerpMarketSetRiskParamsInstruction({
-        marketRecordIndex: spec.marketRecordIndex,
-        socializeCapBps: spec.socializeCapBps,
-        ifEpochBudgetBps: spec.ifEpochBudgetBps,
-        bankruptLiqRewardBps: spec.bankruptLiqRewardBps,
-      });
     case 'exchange_set_status':
       return createPerpExchangeSetStatusInstruction({
         exchangeMetaAccountBytes: key(spec.exchangeMeta),

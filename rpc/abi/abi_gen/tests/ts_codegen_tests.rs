@@ -15,7 +15,7 @@ fn test_ts_hybrid_fam_u64_length_compiles() {
     )
     .expect("Code generation failed");
     let ts_file = test_dir.join("compliance/hybrid_u64_length/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Generated TypeScript missing");
+    let content = read_generated(&ts_file).expect("Generated TypeScript missing");
     assert!(content.contains("this.set_size(__tnToBigInt(elementCount))"));
     check_typescript_compilation(&ts_file).expect("Hybrid u64 length builder must compile");
 }
@@ -291,7 +291,7 @@ fn test_ts_state_proof_computed_tag_builder() {
         .join("types.ts");
     assert!(ts_file.exists(), "StateProof TypeScript file missing");
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read StateProof TS file");
+    let content = read_generated(&ts_file).expect("Failed to read StateProof TS file");
     assert!(
         content.contains("export class StateProofBuilder"),
         "StateProof builder not emitted"
@@ -362,7 +362,7 @@ fn test_ts_generated_code_structure() {
     generate_ts_code(abi_file, &test_dir).expect("Code generation failed");
 
     let ts_file = test_dir.join("compliance/struct/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     /* Verify essential elements are present */
     assert!(content.contains("export class"), "Missing class export");
@@ -426,8 +426,7 @@ types:
     generate_ts_code(abi_file, &test_dir).expect("Code generation failed");
 
     let ts_file = test_dir.join("compliance/dynamic/types.ts");
-    let content =
-        fs::read_to_string(&ts_file).expect("Failed to read generated dynamic struct file");
+    let content = read_generated(&ts_file).expect("Failed to read generated dynamic struct file");
 
     assert!(
         content.contains("static footprintIr("),
@@ -466,7 +465,7 @@ fn test_ts_bigint_for_64bit() {
     generate_ts_code(abi_file, &test_dir).expect("Code generation failed");
 
     let ts_file = test_dir.join("compliance/primitives/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     /* Verify bigint is used for 64-bit integers */
     assert!(
@@ -535,7 +534,7 @@ types:
     generate_ts_code(abi_file.to_str().unwrap(), &test_dir).expect("Code generation failed");
 
     let ts_file = test_dir.join("compliance/u64_field_ref_array/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
     assert!(
         content.contains("let __tnFieldValue_first_size: bigint | null = null;"),
         "u64 cached field values should be typed as bigint"
@@ -602,7 +601,7 @@ types:
     generate_ts_code(abi_file.to_str().unwrap(), &test_dir).expect("Code generation failed");
 
     let ts_file = test_dir.join("compliance/u32_tag_ref_enum_builder/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
     assert!(
         content
             .contains("payload_discriminant: (() => { if (this.__tnField_discriminant === null)"),
@@ -629,7 +628,7 @@ fn test_ts_little_endian_comments() {
     generate_ts_code(abi_file, &test_dir).expect("Code generation failed");
 
     let ts_file = test_dir.join("compliance/struct/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     /* Verify little-endian is documented */
     assert!(
@@ -648,7 +647,7 @@ fn test_ts_ir_validator_error_strings() {
     generate_ts_code(abi_file, &test_dir).expect("Code generation failed");
 
     let ts_file = test_dir.join("compliance/primitives/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     assert!(
         content.contains("tn.ir.invalid_tag"),
@@ -670,7 +669,7 @@ fn test_ts_ir_nested_call_helpers_emitted() {
     generate_ts_code(abi_file, &test_dir).expect("Code generation failed");
 
     let ts_file = test_dir.join("compliance/primitives/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     assert!(
         content.contains("const nestedResult = __tnInvokeValidate"),
@@ -697,7 +696,7 @@ fn test_ts_nested_inline_struct_field_context_helper() {
         "TypeScript file for nested array struct not generated"
     );
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated TypeScript");
+    let content = read_generated(&ts_file).expect("Failed to read generated TypeScript");
     assert!(
         content.contains("__tnFieldContext"),
         "Nested inline structs should cache parent field context"
@@ -1014,7 +1013,7 @@ types:
 
     generate_ts_code(abi_file.to_str().unwrap(), &test_dir).expect("Code generation failed");
     let ts_file = test_dir.join("compliance/tagged_enum_struct_tag_width/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     assert!(
         !content.contains("buffer[0] = this.tag"),
@@ -1121,7 +1120,7 @@ fn test_ts_enum_builder_supports_variant_selectors() {
     .expect("Code generation failed");
 
     let ts_file = test_dir.join("thru/program/token/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     assert!(
         content.contains("payloadVariantDescriptors = Object.freeze(["),
@@ -1214,7 +1213,7 @@ fn test_ts_tail_typeref_struct_builders() {
     .expect("Code generation failed");
 
     let ts_file = test_dir.join("thru/program/token/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     assert!(
         content.contains("class InitializeMintInstructionBuilder"),
@@ -1257,7 +1256,7 @@ fn test_ts_fam_struct_with_trailing_typeref_builder_roundtrip() {
     .expect("Code generation failed");
 
     let ts_file = test_dir.join("thru/program/wallet/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read passkey types.ts");
+    let content = read_generated(&ts_file).expect("Failed to read passkey types.ts");
     assert!(
         content.contains("get_target_instruction(): InstructionData"),
         "ValidateArgs should expose the trailing InstructionData field"
@@ -1388,7 +1387,7 @@ fn test_ts_jagged_typeref_array_builder_roundtrip() {
     .expect("Code generation failed");
 
     let ts_file = test_dir.join("thru/program/multicall/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read multicall types.ts");
+    let content = read_generated(&ts_file).expect("Failed to read multicall types.ts");
     assert!(
         content.contains("class MulticallArgsBuilder"),
         "MulticallArgsBuilder should be emitted for jagged type-ref arrays"
@@ -1495,7 +1494,7 @@ fn test_ts_generated_code_has_no_todo_placeholders() {
     .expect("Code generation failed");
 
     let ts_file = test_dir.join("thru/program/token/types.ts");
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated file");
+    let content = read_generated(&ts_file).expect("Failed to read generated file");
 
     assert!(
         !content.contains("TODO"),
@@ -1513,7 +1512,7 @@ fn test_ts_field_derived_dynamic_tail_builder_support() {
     let ts_file = test_dir.join("compliance/flag_tail/types.ts");
     assert!(ts_file.exists(), "Generated TypeScript file missing");
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read flag-tail types.ts");
+    let content = read_generated(&ts_file).expect("Failed to read flag-tail types.ts");
     assert!(
         content.contains("export class FlagTailInstructionBuilder"),
         "field-derived dynamic tail structs should get builders"
@@ -1548,7 +1547,7 @@ fn test_ts_flexible_array_builder_support() {
     let ts_file = test_dir.join("compliance/fam/types.ts");
     assert!(ts_file.exists(), "Generated TypeScript file missing");
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read FAM types.ts");
+    let content = read_generated(&ts_file).expect("Failed to read FAM types.ts");
     assert!(
         content.contains("proof(): __TnFamWriterResult<CounterCreateInstructionBuilder>"),
         "FAM builder should expose proof() writer returning __TnFamWriterResult"
@@ -1599,7 +1598,7 @@ fn test_ts_dynamic_offsets_resume_after_fam() {
     let ts_file = test_dir.join("compliance/array_structs/types.ts");
     assert!(ts_file.exists(), "Generated TypeScript file missing");
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read array_structs types.ts");
+    let content = read_generated(&ts_file).expect("Failed to read array_structs types.ts");
     assert!(
         content.contains(
             "static __tnComputeSequentialLayout(view: DataView, buffer: Uint8Array): { params: Record<string, bigint> | null; offsets: Record<string, number> | null; derived: Record<string, bigint> | null } | null"
@@ -1666,7 +1665,7 @@ fn test_ts_enums_fixture_compiles() {
     let ts_file = test_dir.join("compliance/enums/types.ts");
     assert!(ts_file.exists(), "Generated TypeScript file missing");
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read enums types.ts");
+    let content = read_generated(&ts_file).expect("Failed to read enums types.ts");
     assert!(
         content.contains("createPayloadBuilder: () => null"),
         "Variant descriptors without nested builders should emit null factories"
@@ -1698,7 +1697,7 @@ fn test_ts_parent_tag_ref_enum_no_duplicate_params() {
     let ts_file = test_dir.join("compliance/parent_tag_ref_enum/types.ts");
     assert!(ts_file.exists(), "Generated TypeScript file missing");
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read types.ts");
+    let content = read_generated(&ts_file).expect("Failed to read types.ts");
 
     /* Verify no duplicate parameters exist.
     Before the fix, we would see both:
@@ -1749,7 +1748,8 @@ fn test_ts_clob_program_compiles_with_u64_event_tag() {
     let ts_file = test_dir.join("thru/program/clob/types.ts");
     assert!(ts_file.exists(), "Generated CLOB TypeScript file missing");
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated CLOB types.ts");
+    /* The generated code is spread over the package's type files. */
+    let content = read_package_sources(ts_file.parent().unwrap());
 
     assert!(
         content.contains("private __tnField_event_type: bigint | null = null;"),
@@ -1803,7 +1803,7 @@ fn test_ts_oracle_create_feed_uses_raw_payload_path() {
     let ts_file = test_dir.join("thru/program/oracle/types.ts");
     assert!(ts_file.exists(), "Generated Oracle TypeScript file missing");
 
-    let content = fs::read_to_string(&ts_file).expect("Failed to read generated Oracle types.ts");
+    let content = read_generated(&ts_file).expect("Failed to read generated Oracle types.ts");
     assert!(
         !content.contains("export class CreateFeedArgsBuilder"),
         "CreateFeedArgsBuilder should not be emitted until enum-plus-tail-FAM builders are supported"
@@ -1815,15 +1815,17 @@ fn test_ts_oracle_create_feed_uses_raw_payload_path() {
 
     /* The struct's variant descriptor table (enum views also map tags to
     names when created from a field context). */
-    let table_start = content
+    let instruction = fs::read_to_string(ts_file.parent().unwrap().join("OracleInstruction.ts"))
+        .expect("OracleInstruction.ts missing");
+    let table_start = instruction
         .find("payloadVariantDescriptors = Object.freeze([")
         .expect("OracleInstruction payloadVariantDescriptors missing");
     let descriptor_start = table_start
-        + content[table_start..]
+        + instruction[table_start..]
             .find("name: \"create_feed\"")
             .expect("OracleInstruction create_feed descriptor missing");
-    let descriptor_end = (descriptor_start + 500).min(content.len());
-    let descriptor = &content[descriptor_start..descriptor_end];
+    let descriptor_end = (descriptor_start + 500).min(instruction.len());
+    let descriptor = &instruction[descriptor_start..descriptor_end];
     assert!(
         descriptor.contains("payloadSize: null"),
         "create_feed should remain a dynamically sized raw payload"
@@ -5823,7 +5825,7 @@ fn test_ts_package_dirs_never_collide() {
             "missing {d}/types.ts"
         );
     }
-    let user = fs::read_to_string(test_dir.join("pkguser/types.ts")).unwrap();
+    let user = read_generated(&test_dir.join("pkguser/types.ts")).unwrap();
     assert!(user.contains("../cases/foo_/types"), "{user}");
     assert!(user.contains("../cases/Foo/types"), "{user}");
     if !ensure_tsc_available() {
@@ -5962,4 +5964,309 @@ console.log("deep tag ok");
         .status()
         .expect("Failed to run node");
     assert!(node_status.success(), "node failed for deep tag chain");
+}
+
+/* A package's generated sources: the files of the package whose types.ts is
+`types_file` (the barrel, types.runtime.ts and one file per type),
+concatenated in name order. Generated code is spread over the type files, so
+content checks read all of them. */
+fn read_generated(types_file: &Path) -> std::io::Result<String> {
+    types_file.metadata()?;
+    Ok(read_package_sources(types_file.parent().unwrap()))
+}
+
+/* Every generated file of a package, concatenated in name order. */
+fn read_package_sources(dir: &Path) -> String {
+    let mut paths: Vec<PathBuf> = fs::read_dir(dir)
+        .expect("package directory missing")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "ts"))
+        .collect();
+    paths.sort();
+    paths
+        .iter()
+        .map(|p| fs::read_to_string(p).unwrap())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/* The `export` declarations at column 0 of generated files. */
+fn exported_names<'a>(files: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+    let mut names: Vec<String> = files
+        .into_iter()
+        .flat_map(|content| content.lines())
+        .filter_map(|line| line.strip_prefix("export "))
+        .filter_map(|decl| decl.split_once(' '))
+        .map(|(_, rest)| {
+            rest.chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect()
+        })
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/* A package is written as types.runtime.ts, one <Type>.ts per top-level
+type and a types.ts barrel re-exporting them in ABI order; regenerating
+removes the files of types that are gone. */
+#[test]
+fn test_ts_package_is_one_file_per_type() {
+    let test_dir = setup_test_dir("one_file_per_type");
+    generate_ts_code_with_includes(
+        "rpc/abi/type-library/tn_token_program.abi.yaml",
+        &["rpc/abi/type-library"],
+        &test_dir,
+    )
+    .expect("Code generation failed");
+    let package_dir = test_dir.join("thru/program/token");
+    let mut names: Vec<String> = fs::read_dir(&package_dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert!(names.contains(&"types.ts".to_string()));
+    assert!(names.contains(&"types.runtime.ts".to_string()));
+
+    let barrel = fs::read_to_string(package_dir.join("types.ts")).unwrap();
+    let modules: Vec<&str> = barrel
+        .lines()
+        .filter_map(|l| l.strip_prefix("export * from \"./"))
+        .map(|l| l.strip_suffix("\";").unwrap())
+        .collect();
+    assert!(
+        modules.len() > 10,
+        "expected one module per type: {:?}",
+        modules
+    );
+    /* One file per barrel entry, each defining the type it is named after. */
+    let mut exported = Vec::new();
+    for module in &modules {
+        let file = format!("{}.ts", module);
+        assert!(names.contains(&file), "{} missing", file);
+        let content = fs::read_to_string(package_dir.join(&file)).unwrap();
+        assert!(content.starts_with("/* Auto-generated TypeScript code */"));
+        assert!(
+            content.contains(&format!("export class {} ", module))
+                || content.contains(&format!("export class {}{{", module)),
+            "{} does not define {}",
+            file,
+            module
+        );
+        exported.extend(exported_names([&content]));
+    }
+    assert_eq!(
+        names.len(),
+        modules.len() + 2,
+        "only the barrel, runtime and type files"
+    );
+    let unique: std::collections::BTreeSet<_> = exported.iter().collect();
+    assert_eq!(
+        unique.len(),
+        exported.len(),
+        "a name is exported by two type files"
+    );
+    check_typescript_compilation(&package_dir.join("types.ts"))
+        .expect("per-type bindings must compile");
+
+    /* A generated file of a type that no longer exists is removed; others stay. */
+    let gone = package_dir.join("GoneType.ts");
+    fs::write(&gone, "/* Auto-generated TypeScript code */\n").unwrap();
+    let handwritten = package_dir.join("Notes.ts");
+    fs::write(&handwritten, "// not generated\n").unwrap();
+    generate_ts_code_with_includes(
+        "rpc/abi/type-library/tn_token_program.abi.yaml",
+        &["rpc/abi/type-library"],
+        &test_dir,
+    )
+    .expect("Code generation failed");
+    assert!(!gone.exists());
+    assert!(handwritten.exists());
+}
+
+/* A type's file is named after it; a type named `types` (in any case) gets
+`_` appended, so it cannot collide with the package's own types.ts. */
+#[test]
+fn test_ts_type_file_names() {
+    use abi_gen::codegen::ts::ts_type_file_names;
+    let names: Vec<String> = ["Foo", "Bar", "Types", "foo_bar"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let files = ts_type_file_names(&names).expect("distinct names");
+    assert_eq!(files["Foo"], "Foo");
+    assert_eq!(files["Bar"], "Bar");
+    assert_eq!(files["foo_bar"], "foo_bar");
+    assert_eq!(files["Types"], "Types_");
+    let lower: std::collections::BTreeSet<String> =
+        files.values().map(|f| f.to_ascii_lowercase()).collect();
+    assert_eq!(lower.len(), names.len(), "{:?}", files);
+    assert!(!lower.contains("types"));
+}
+
+/* Two types that would share a file on a case-insensitive file system fail,
+naming both: names that differ only by case, and a name that collides with
+the file a type named `types` is given. */
+#[test]
+fn test_ts_type_file_names_reject_case_clashes() {
+    use abi_gen::codegen::ts::ts_type_file_names;
+    let clash = |list: &[&str]| {
+        let names: Vec<String> = list.iter().map(|s| s.to_string()).collect();
+        ts_type_file_names(&names).expect_err("the names share a file")
+    };
+    let err = clash(&["Bar", "Foo", "foo"]);
+    assert!(err.contains("`Foo`") && err.contains("`foo`"), "{err}");
+    assert!(!err.contains("Bar"), "{err}");
+    let err = clash(&["order", "ORDER"]);
+    assert!(err.contains("`ORDER`") && err.contains("`order`"), "{err}");
+    let err = clash(&["types", "Types"]);
+    assert!(err.contains("`Types`") && err.contains("`types`"), "{err}");
+    let err = clash(&["types", "types_"]);
+    assert!(err.contains("`types`") && err.contains("`types_`"), "{err}");
+}
+
+/* An ABI with two type names that differ only by case fails TypeScript
+codegen with an error naming them, and writes nothing. */
+#[test]
+fn test_ts_case_only_type_names_fail_codegen() {
+    let test_dir = setup_test_dir("case_only_type_names");
+    let abi_file = test_dir.join("case_clash.abi.yaml");
+    fs::write(
+        &abi_file,
+        r#"abi:
+  package: "caseclash"
+  abi-version: 1
+  package-version: "1.0.0"
+  description: "Two type names that differ only by case"
+
+types:
+  - name: "Order"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "id"
+            field-type:
+              primitive: u8
+  - name: "order"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "id"
+            field-type:
+              primitive: u8
+"#,
+    )
+    .unwrap();
+    let out = test_dir.join("out");
+    let err = generate_ts_code(abi_file.to_str().unwrap(), &out)
+        .expect_err("case-only type names must fail TypeScript codegen");
+    assert!(err.contains("`Order`") && err.contains("`order`"), "{err}");
+    assert!(err.contains("caseclash"), "{err}");
+    assert!(
+        !out.join("caseclash").exists(),
+        "nothing is written when codegen fails"
+    );
+}
+
+/* A type file imports the sibling types its type refers to, not every type
+whose name appears in its code. A type named like a property of the generated
+code (`Item.Params`, `.length`, `ok:`, `.byteLength`, `footprint(`) that
+contains another type used to look like an import in both directions and
+fail as a cycle; each of these compiled as a single file. */
+#[test]
+fn test_ts_type_named_like_a_generated_property_is_not_an_import() {
+    for name in ["Params", "length", "ok", "byteLength", "footprint"] {
+        let test_dir = setup_test_dir(&format!("property_named_type_{name}"));
+        let abi_file = test_dir.join("probe.abi.yaml");
+        fs::write(
+            &abi_file,
+            format!(
+                r#"abi:
+  package: "probe"
+  abi-version: 1
+  package-version: "1.0.0"
+  description: "A type named like a property of the generated code"
+
+types:
+  - name: "Item"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "proof_size"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_size"]
+                element-type:
+                  primitive: u8
+  - name: "{name}"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "tag"
+            field-type:
+              primitive: u8
+          - name: "item"
+            field-type:
+              type-ref:
+                name: "Item"
+"#
+            ),
+        )
+        .unwrap();
+        let out = test_dir.join("out");
+        generate_ts_code(abi_file.to_str().unwrap(), &out)
+            .unwrap_or_else(|err| panic!("a type named `{name}` must generate: {err}"));
+        let package_dir = out.join("probe");
+        /* `Item` does not refer to the other type, so it does not import it. */
+        let item = fs::read_to_string(package_dir.join("Item.ts")).unwrap();
+        assert!(
+            !item.contains(&format!("from \"./{name}\"")),
+            "Item.ts imports ./{name}"
+        );
+        /* The containing type imports `Item`. */
+        let outer = fs::read_to_string(package_dir.join(format!("{name}.ts"))).unwrap();
+        assert!(
+            outer.contains("from \"./Item\""),
+            "{name}.ts does not import ./Item"
+        );
+        check_typescript_compilation(&package_dir.join("types.ts"))
+            .unwrap_or_else(|err| panic!("bindings with a type named `{name}`: {err}"));
+    }
+}
+
+/* A type from another package named like a class a local type generates
+(`MsgBuilder`, the builder of the local `Msg`) is imported from that package
+only. Matching names in the code also imported the local class, a duplicate
+identifier. */
+#[test]
+fn test_ts_imported_type_named_like_a_local_builder_compiles() {
+    let test_dir = setup_test_dir("imported_type_named_like_local_builder");
+    generate_ts_code_with_includes(
+        "rpc/abi/abi_gen/tests/cross_package/shadow_user.abi.yaml",
+        &["rpc/abi/abi_gen/tests/cross_package"],
+        &test_dir,
+    )
+    .expect("Code generation failed");
+    let package_dir = test_dir.join("test/cross_package/shadow_user");
+    let holder = fs::read_to_string(package_dir.join("Holder.ts")).unwrap();
+    assert!(
+        holder.contains("MsgBuilder") && holder.contains("../shadow_dep/types"),
+        "Holder.ts should use the imported MsgBuilder"
+    );
+    assert!(
+        !holder.contains("from \"./Msg\""),
+        "Holder.ts does not refer to the local Msg and must not import it"
+    );
+    check_typescript_compilation(&package_dir.join("types.ts"))
+        .expect("bindings that import a type named like a local builder must compile");
 }

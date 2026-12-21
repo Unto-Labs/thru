@@ -544,6 +544,118 @@ fn type_library_typescript_codegen_compiles() -> anyhow::Result<()> {
     Ok(())
 }
 
+/* Every generated TypeScript type file loads in Node as the first module.
+A type file imports only the sibling types its type refers to, and codegen
+fails if those imports form a cycle (`ts::check_type_file_cycles`), so each
+file's imports finish loading before it runs. This loads every file on its
+own as a second check: a file that read a type it does not import, or one
+not yet loaded, would fail here. Each type-library ABI's output is compiled
+to CommonJS with the vendored tsc, then every type file is `require`d with an
+empty module cache. Skipped when the toolchain is missing unless
+`ABI_REQUIRE_TSC` is set. */
+#[test]
+fn type_library_typescript_type_files_load_first() -> anyhow::Result<()> {
+    let tsc =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ts_toolchain/node_modules/.bin/tsc");
+    if !tsc.exists() {
+        if std::env::var_os("ABI_REQUIRE_TSC").is_some() {
+            panic!("ABI_REQUIRE_TSC is set but {} is missing", tsc.display());
+        }
+        eprintln!("skipping: {} not installed", tsc.display());
+        return Ok(());
+    }
+    const LOADER: &str = r#"
+const path = require("path");
+const failures = [];
+for (const file of process.argv.slice(1)) {
+  for (const key of Object.keys(require.cache)) delete require.cache[key];
+  try {
+    require(path.resolve(file));
+  } catch (err) {
+    failures.push(`${file}: ${err && err.message}`);
+  }
+}
+if (failures.length) {
+  console.error(failures.join("\n"));
+  process.exit(1);
+}
+console.log(`loaded ${process.argv.length - 1} type files first`);
+"#;
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("type-library-ts-load");
+    let mut failures = Vec::new();
+    let mut loaded = 0;
+    for (stem, dir) in generate_type_library(Language::TypeScript, &out)? {
+        let mut barrels = Vec::new();
+        files_named(&dir, "types.ts", &mut barrels)?;
+        let js = out.join(format!("{stem}-cjs"));
+        let _ = fs::remove_dir_all(&js);
+        let output = Command::new(&tsc)
+            .args([
+                "--strict",
+                "--skipLibCheck",
+                "--target",
+                "es2020",
+                "--module",
+                "commonjs",
+                "--moduleResolution",
+                "node",
+                "--rootDir",
+            ])
+            .arg(&dir)
+            .arg("--outDir")
+            .arg(&js)
+            .args(&barrels)
+            .output()?;
+        if !output.status.success() {
+            failures.push(format!(
+                "{stem} (tsc):\n{}",
+                String::from_utf8_lossy(&output.stdout)
+            ));
+            continue;
+        }
+        let mut type_files = Vec::new();
+        js_type_files(&js, &mut type_files)?;
+        loaded += type_files.len();
+        let output = Command::new("node")
+            .arg("-e")
+            .arg(LOADER)
+            .args(&type_files)
+            .output()
+            .context("running node")?;
+        if !output.status.success() {
+            failures.push(format!(
+                "{stem}:\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+    }
+    assert!(loaded > 0, "no generated TypeScript type files were loaded");
+    if !failures.is_empty() {
+        panic!(
+            "{} type-library TypeScript load failures:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+    Ok(())
+}
+
+/* Compiled type files (every `.js` but the `types` barrel), recursively. */
+fn js_type_files(dir: &Path, out: &mut Vec<PathBuf>) -> anyhow::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            js_type_files(&path, out)?;
+        } else if path.extension().and_then(|e| e.to_str()) == Some("js")
+            && path.file_name().and_then(|n| n.to_str()) != Some("types.js")
+        {
+            out.push(path);
+        }
+    }
+    out.sort();
+    Ok(())
+}
+
 /* Every type-library ABI's generated Go module (and every
 `tests/go_fixtures` ABI's) passes `go vet` and `go build` (no cgo) and is
 gofmt-clean. Skipped when `go` is missing unless

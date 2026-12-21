@@ -33,6 +33,7 @@ jobs:
   # download. Asset platform names must match SUPPORTED_PLATFORMS in
   # web/packages/cli/scripts/platform.mjs.
   build-cli-artifacts:
+    if: ${{ !startsWith(github.event.release.tag_name || inputs.tag, 'ledger-') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # Windows support is best-effort for now: a failed Windows build must not

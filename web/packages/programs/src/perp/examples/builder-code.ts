@@ -41,7 +41,7 @@ const trader = traderSigner.address;
 
 await ensurePerpsAccounts(perps, builderKey, { quotes: [record.quoteSymbol] });
 const fees = await perps.getFees(market);
-console.log(`${market} fees (ppm): taker ${fees.rates.takerFeePpm}, maker rebate ${fees.rates.makerRebatePpm}, builder cap ${fees.rates.builderFeeCapPpm}`);
+console.log(`${market} fees (ppm): taker ${fees.rates.takerFeePpm}, maker ${fees.rates.makerFeePpm} (signed: < 0 a rebate), builder cap ${fees.rates.builderFeeCapPpm}`);
 
 try {
   /* 1. The builder's code: one fee seat per market. */

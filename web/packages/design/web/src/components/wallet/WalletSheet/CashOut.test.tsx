@@ -87,7 +87,7 @@ it("lists the banks as a radio group named To, with the hidden label before each
   );
   // Each radio is named by its row.
   expect(rows.map((row) => row.contains(row.querySelector('[role="radio"]')) && row.tagName)).toEqual(["LABEL", "LABEL"]);
-  expect(container.textContent).toContain("US bank accounts only.");
+  expect(container.textContent).not.toContain("US bank accounts only.");
 
   await click(rows[1]);
   expect(onBankChange).toHaveBeenLastCalledWith("b2");
@@ -143,7 +143,7 @@ it("collects the bank's details, digits only for the numbers, and masks the acco
   const onSubmit = vi.fn();
   await renderBank({ onFieldChange, onSubmit });
   expect(container.textContent).toContain("US bank account");
-  expect(container.textContent).toContain("Only the format is checked. Wrong numbers bounce back.");
+  expect(container.textContent).not.toContain("Only the format is checked. Wrong numbers bounce back.");
   expect(container.querySelector("[name], [action], [method]")).toBeNull();
 
   await type(field("Name on account"), "Test Holder");
@@ -381,7 +381,6 @@ it("offers the speeds as a radio group named Speed and holds Review while disabl
 });
 
 const reviewRows = [
-  { label: "Speed", value: "Same-day ACH" },
   { label: "Arrives", value: "Today" },
 ];
 const renderReview = (props: Partial<WalletSheetCashOutReviewProps> = {}) =>
@@ -390,7 +389,6 @@ const renderReview = (props: Partial<WalletSheetCashOutReviewProps> = {}) =>
       amount="$25.00"
       bank={banks[0]}
       rows={reviewRows}
-      note="Funds leave your wallet now."
       onConfirm={() => {}}
       {...props}
     />,
@@ -401,10 +399,9 @@ it("reviews the amount, the bank and the rows, and confirms with the passkey but
   await renderReview({ onConfirm });
   expect(container.querySelector(".tds-screen__header")?.textContent).toBe("Review$25.00to Checking ····ending in 1234");
   expect(Array.from(container.querySelectorAll("dl > div")).map((row) => [row.querySelector("dt")?.textContent, row.querySelector("dd")?.textContent])).toEqual([
-    ["Speed", "Same-day ACH"],
     ["Arrives", "Today"],
   ]);
-  expect(container.textContent).toContain("Funds leave your wallet now.");
+  expect(container.querySelector(".tds-cashout__note")).toBeNull();
   expect(container.querySelector('[role="alert"]')).toBeNull();
   const confirm = buttonNamed("Confirm with passkey");
   expect(confirm?.querySelector(".tds-passkey-icon")).not.toBeNull();
@@ -434,7 +431,7 @@ it("holds the confirm button while submitting and reports an error", async () =>
 });
 
 const renderStatus = (status: WalletSheetCashOutStatusProps["status"], props: Partial<WalletSheetCashOutStatusProps> = {}) =>
-  render(<WalletSheet.CashOutStatus status={status} amount="$25.00" bank={banks[0]} arrives="Today" onDone={() => {}} {...props} />);
+  render(<WalletSheet.CashOutStatus status={status} amount="$25.00" bank={banks[0]} onDone={() => {}} {...props} />);
 const steps = () =>
   Array.from(container.querySelectorAll(".tds-steps__row")).map((row) => [
     row.textContent,
@@ -451,18 +448,18 @@ it("follows a payout from the wallet to the bank in one status region", async ()
   expect(steps()).toEqual([
     ["Sent from wallet", "active"],
     ["Processing", "pending"],
-    ["In your bankToday", "pending"],
+    ["In your bank", "pending"],
   ]);
   expect(container.querySelector('[aria-current="step"]')?.textContent).toBe("Sent from wallet");
 
   await renderStatus("processing", { onDone });
   // The same node, so a screen reader hears the new headline.
   expect(container.querySelector('[role="status"]')).toBe(status);
-  expect(status?.textContent).toBe("Withdrawal submittedPending. You can close this.");
+  expect(status?.textContent).toBe("Withdrawal submitted");
   expect(steps()).toEqual([
     ["Done: Sent from wallet", "done"],
     ["Processing", "active"],
-    ["In your bankToday", "pending"],
+    ["In your bank", "pending"],
   ]);
   // Submitted is an end state: a check, not a spinner that reads as a hang.
   expect(container.querySelector(".tds-screen__badge--success")).not.toBeNull();
@@ -483,9 +480,9 @@ it("follows a payout from the wallet to the bank in one status region", async ()
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 
-it("draws no amount, bank line or arrival hint it was not given", async () => {
-  await renderStatus("processing", { amount: undefined, bank: undefined, arrives: undefined });
-  expect(container.querySelector(".tds-screen__header")?.textContent).toBe("Withdrawal submittedPending. You can close this.");
+it("draws no amount or bank line it was not given", async () => {
+  await renderStatus("processing", { amount: undefined, bank: undefined });
+  expect(container.querySelector(".tds-screen__header")?.textContent).toBe("Withdrawal submitted");
   expect(container.querySelector(".tds-screen__sub")).toBeNull();
   expect(container.querySelector(".tds-steps__detail")).toBeNull();
   expect(steps()).toHaveLength(3);

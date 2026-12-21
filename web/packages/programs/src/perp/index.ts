@@ -5,10 +5,13 @@ import { deriveManagedProgramAddresses } from '../manager/derivation';
 import type { OracleFeed } from '../oracle/types';
 import {
   PERP_MARK_ACCOUNT_SIZE,
+  PERP_MARK_LIMITS,
+  PERP_MARK_PHASE_ANNOUNCED,
   PERP_MARK_SEED_PREFIX,
   PERP_MARK_SOURCE_DATED,
   PERP_MARK_SOURCE_EMA_BOOK,
   PERP_MARK_SOURCE_NAMES,
+  PERP_MARK_SOURCE_ORACLE,
   type PerpMarkSourceName,
   type PerpMarkState,
 } from './mark';
@@ -80,12 +83,19 @@ import {
   MarginRecordEntryBuilder,
   MarginTransferInstructionBuilder,
   MarketAccountPayload,
-  MarketSetCrossInstructionBuilder,
   MarketSetFeesInstructionBuilder,
-  MarketSetFeesV2InstructionBuilder,
-  MarketConvertV1InstructionBuilder,
-  MarketV2AccountPayload,
-  MarketV3AccountPayload,
+  MarketConfigBundle,
+  MarketConfigBundleBuilder,
+  MarketConfigAccountPayload,
+  MarketConfigProposeInstructionBuilder,
+  MarketConfigApplyInstructionBuilder,
+  MarketConfigCancelInstructionBuilder,
+  MarketAuthorityProposeInstructionBuilder,
+  MarketAuthorityAcceptInstructionBuilder,
+  ConfigBounds,
+  ConfigBoundsBuilder,
+  ExchangeConfigSetInstructionBuilder,
+  PlatformBoundsSetInstructionBuilder,
   MarkAccountPayload,
   MarkInitInstructionBuilder,
   MarkCrankInstructionBuilder,
@@ -104,15 +114,10 @@ import {
   PlatformMarketBindInstructionBuilder,
   PlatformParams,
   PlatformParamsBuilder,
-  SeatArenaV2Account,
-  SeatArenaV3Account,
-  MarketSetRiskParamsInstructionBuilder,
   MarketSetVaultInstructionBuilder,
   MarketCreateInstructionBuilder,
   MarketRecordInstructionBuilder,
-  MarketSetFundingInstructionBuilder,
   SettleFundingInstructionBuilder,
-  MarketSetOracleInstructionBuilder,
   MarketSetStatusInstructionBuilder,
   ModifyOrderEntryInstructionBuilder,
   OrderArenaAccount,
@@ -124,6 +129,7 @@ import {
   SeatArenaAccount,
   SeatArenaHeader,
   SeatCreateInstructionBuilder,
+  SeatCloseInstructionBuilder,
   SeatEntry as SeatEntryView,
   SeatSetBuilderApprovalInstructionBuilder,
   SeatSetFeeReceiverInstructionBuilder,
@@ -192,9 +198,7 @@ export const PERP_INSTRUCTION_EXCHANGE_SET_ADMIN = 13;
 export const PERP_INSTRUCTION_EXCHANGE_RECOVER_ADMIN = 14;
 export const PERP_INSTRUCTION_MARKET_SET_EXCHANGE_STATUS = 15;
 export const PERP_INSTRUCTION_LIQUIDATE = 0x10;
-export const PERP_INSTRUCTION_MARKET_SET_ORACLE = 0x11;
 export const PERP_INSTRUCTION_FUNDING_UPDATE = 0x12;
-export const PERP_INSTRUCTION_MARKET_SET_FUNDING = 0x13;
 export const PERP_INSTRUCTION_SETTLE_FUNDING = 0x14;
 export const PERP_INSTRUCTION_MARGIN_ACCOUNT_CREATE = 0x15;
 export const PERP_INSTRUCTION_MARGIN_RECORD = 0x16;
@@ -202,13 +206,10 @@ export const PERP_INSTRUCTION_MARGIN_LINK = 0x17;
 export const PERP_INSTRUCTION_MARGIN_UNLINK = 0x18;
 export const PERP_INSTRUCTION_MARGIN_TRANSFER = 0x19;
 export const PERP_INSTRUCTION_MARKET_SET_VAULT = 0x1a;
-export const PERP_INSTRUCTION_MARKET_SET_CROSS = 0x1b;
 /* The loss waterfall. */
 export const PERP_INSTRUCTION_INSURANCE_DEPOSIT = 0x1e;
 export const PERP_INSTRUCTION_RESOLVE_BAD_DEBT = 0x21;
-export const PERP_INSTRUCTION_MARKET_SET_RISK_PARAMS = 0x22;
 /* Trading fees and builder codes. */
-export const PERP_INSTRUCTION_MARKET_SET_FEES = 0x1c;
 export const PERP_INSTRUCTION_FEE_CLAIM = 0x1d;
 export const PERP_INSTRUCTION_SEAT_SET_FEE_RECEIVER = 0x1f;
 export const PERP_INSTRUCTION_SEAT_SET_BUILDER_APPROVAL = 0x20;
@@ -221,9 +222,9 @@ export const PERP_INSTRUCTION_PLATFORM_ADMIN_PROPOSE = 0x26;
 export const PERP_INSTRUCTION_PLATFORM_ADMIN_ACCEPT = 0x27;
 export const PERP_INSTRUCTION_PLATFORM_FEE_CLAIM = 0x28;
 export const PERP_INSTRUCTION_PLATFORM_MARKET_BIND = 0x29;
-export const PERP_INSTRUCTION_MARKET_SET_FEES_V2 = 0x2a;
-export const PERP_INSTRUCTION_MARKET_CONVERT_V1 = 0x2b;
-/* Mark sources (./mark.ts) */
+/** The market's fee rates (a signed maker fee: < 0 a rebate). */
+export const PERP_INSTRUCTION_MARKET_SET_FEES = 0x2a;
+/* Mark sources (tickets 33 and 37; ./mark.ts) */
 export const PERP_INSTRUCTION_MARK_INIT = 0x2c;
 export const PERP_INSTRUCTION_MARK_CRANK = 0x2d;
 export const PERP_INSTRUCTION_GRADUATION_ANNOUNCE = 0x2e;
@@ -231,6 +232,14 @@ export const PERP_INSTRUCTION_GRADUATION_CRANK = 0x2f;
 export const PERP_INSTRUCTION_SETTLE_SEAT = 0x30;
 export const PERP_INSTRUCTION_MARK_TIGHTEN = 0x31;
 export const PERP_INSTRUCTION_MARKET_SEED = 0x32;
+/* Market config (the program's utils/config.h) */
+export const PERP_INSTRUCTION_MARKET_CONFIG_PROPOSE = 0x33;
+export const PERP_INSTRUCTION_MARKET_CONFIG_APPLY = 0x34;
+export const PERP_INSTRUCTION_MARKET_CONFIG_CANCEL = 0x35;
+export const PERP_INSTRUCTION_EXCHANGE_CONFIG_SET = 0x36;
+export const PERP_INSTRUCTION_PLATFORM_BOUNDS_SET = 0x37;
+export const PERP_INSTRUCTION_MARKET_AUTHORITY_PROPOSE = 0x38;
+export const PERP_INSTRUCTION_MARKET_AUTHORITY_ACCEPT = 0x39;
 /** Market record slot the demo tooling uses for its single market per transaction. */
 export const PERP_DEFAULT_MARKET_RECORD_INDEX = 1;
 
@@ -250,7 +259,6 @@ export const PERP_ERR_INVALID_MARGIN_PARAMS = -214n;
 export const PERP_ERR_NOT_LIQUIDATABLE = -215n;
 export const PERP_ERR_SELF_LIQUIDATION = -216n;
 export const PERP_ERR_FUNDING_DISABLED = -217n;
-export const PERP_ERR_INVALID_FUNDING_PARAMS = -218n;
 /** funding_update shared its transaction with an instruction that could move the book. */
 export const PERP_ERR_FUNDING_UPDATE_NOT_ALONE = -219n;
 /** A cross seat needs its account and no margin record lists it. */
@@ -263,9 +271,8 @@ export const PERP_ERR_MARGIN_VAULT_MISMATCH = -224n;
 export const PERP_ERR_MARGIN_SEAT_NOT_FLAT = -225n;
 export const PERP_ERR_MARGIN_ACCOUNT_INVALID = -226n;
 export const PERP_ERR_MARGIN_UNAUTHORIZED = -227n;
-export const PERP_ERR_INVALID_CROSS_PARAMS = -228n;
 /** Fee rates out of range (taker fee or builder cap above PERP_FEE_MAX_PPM,
-    rebate above the taker fee, a share above 100%), or a fee claim of 0. */
+    a rebate above the taker fee, a share above 100%), or a fee claim of 0. */
 export const PERP_ERR_FEE_PARAM_INVALID = -231n;
 /** A fee seat cannot trade, rest, link or liquidate; a seat with a
     position, orders or a margin link cannot become one. */
@@ -283,7 +290,8 @@ export const PERP_ERR_PLATFORM_CONFIG_MISSING = -236n;
 /** The platform admin, pending admin or upgrade authority did not sign. */
 export const PERP_ERR_PLATFORM_UNAUTHORIZED = -237n;
 /** Platform fees, bounds or timelock out of range (perpPlatformParamsProblem),
-    or a change that would leave a level's rebate above its taker fee. */
+    a zero admin, or a set whose cuts leave an invalid live set (a rebate
+    above the taker fee in effect is clamped, not refused). */
 export const PERP_ERR_PLATFORM_PARAM_INVALID = -238n;
 /** platform_config_activate with nothing pending or before activation. */
 export const PERP_ERR_PLATFORM_NOT_DUE = -239n;
@@ -291,9 +299,6 @@ export const PERP_ERR_PLATFORM_NOT_DUE = -239n;
 export const PERP_ERR_FEE_OUT_OF_BOUNDS = -240n;
 /** platform_fee_claim while the market has bad debt, for 0 or more than its platform fee balance. */
 export const PERP_ERR_PLATFORM_CLAIM_BLOCKED = -241n;
-/** market_convert_v1: platform fees held, a positive or pending maker fee,
-    or a bound market without the platform admin. */
-export const PERP_ERR_MARKET_NOT_CONVERTIBLE = -242n;
 /* Mark sources (./mark.ts) */
 export const PERP_ERR_MARK_SOURCE_INVALID = -243n;
 export const PERP_ERR_MARK_PARAM_INVALID = -244n;
@@ -310,6 +315,36 @@ export const PERP_ERR_MARK_LOCKED = -254n;
 export const PERP_ERR_MARK_LOOSEN = -255n;
 export const PERP_ERR_SEED_INVALID = -256n;
 export const PERP_ERR_MARK_CRANK_NOT_ALONE = -257n;
+/* Market config (utils/config.h) */
+/** A graduation bundle with a risk-increasing change: the graduation comes sooner than the timelock. */
+export const PERP_ERR_CONFIG_TIMELOCKED = -258n;
+/** A config bundle field, family mask or bound is invalid. */
+export const PERP_ERR_CONFIG_INVALID = -259n;
+/** The market already has a pending config proposal. */
+export const PERP_ERR_CONFIG_PENDING = -260n;
+/** The market has no config proposal in the state the instruction needs. */
+export const PERP_ERR_CONFIG_NOT_PENDING = -261n;
+/** The config proposal's timelock has not passed. */
+export const PERP_ERR_CONFIG_NOT_DUE = -262n;
+/** Neither the market authority nor the venue admin signed (or not the proposed authority). */
+export const PERP_ERR_CONFIG_UNAUTHORIZED = -263n;
+/** Not the market's config account (owner, address, account type or size). */
+export const PERP_ERR_CONFIG_ACCOUNT_INVALID = -264n;
+/** An oracle switch would move the mark more than the continuity band. */
+export const PERP_ERR_ORACLE_DISCONTINUOUS = -265n;
+/** A funding change needs a round boundary (an interval change one of both intervals). */
+export const PERP_ERR_FUNDING_NOT_AT_ROUND = -266n;
+/** An emergency oracle switch needs the venue admin, a stale feed and an oracle-only bundle. */
+export const PERP_ERR_CONFIG_EMERGENCY = -267n;
+/** Venue bounds only tighten. */
+export const PERP_ERR_CONFIG_BOUNDS_LOOSEN = -268n;
+/* Seat limits (utils/market.h) */
+/** The seat already rests the market's maxOrdersPerSeat orders (market create: a cap above PERP_MAX_ORDERS_PER_SEAT). */
+export const PERP_ERR_SEAT_ORDER_LIMIT = -269n;
+/** seat_close: the seat has a position, resting orders, a margin account link or is a builder fee seat. */
+export const PERP_ERR_SEAT_NOT_EMPTY = -270n;
+/** seat_create without the market's seat bond (wallet or vault missing or wrong). */
+export const PERP_ERR_SEAT_BOND = -271n;
 export const PERP_ERR_INSUFFICIENT_COLLATERAL = -403n;
 export const PERP_ERR_INSUFFICIENT_FUNDS_QUOTE = -401n;
 
@@ -340,8 +375,25 @@ export const PERP_EVENT_MARK_KINDS = [
 ] as const;
 export type PerpMarkEventKind = (typeof PERP_EVENT_MARK_KINDS)[number];
 /* Kinds of a PLATFORM event (process/event_emission.h). */
-export const PERP_EVENT_PLATFORM_KINDS = ['init', 'set', 'activate', 'propose', 'accept', 'claim', 'bind', 'convert'] as const;
+export const PERP_EVENT_PLATFORM_KINDS = ['init', 'set', 'activate', 'propose', 'accept', 'claim', 'bind', 'convert', 'bounds'] as const;
 export type PerpPlatformEventKind = (typeof PERP_EVENT_PLATFORM_KINDS)[number];
+/** A market config bundle stored, applied, cancelled or discarded, or the
+    market authority moving (utils/config.h). */
+export const PERP_EVENT_MARKET_CONFIG = 23;
+/* Kinds of a MARKET_CONFIG event: PERP_EVENT_MARKET_CONFIG_KINDS[kind - 1]. */
+export const PERP_EVENT_MARKET_CONFIG_PROPOSED = 1;
+export const PERP_EVENT_MARKET_CONFIG_APPLIED = 2;
+export const PERP_EVENT_MARKET_CONFIG_CANCELLED = 3;
+export const PERP_EVENT_MARKET_CONFIG_DISCARDED = 4;
+export const PERP_EVENT_MARKET_CONFIG_EMERGENCY = 5;
+export const PERP_EVENT_MARKET_CONFIG_AUTHORITY_PROPOSED = 6;
+export const PERP_EVENT_MARKET_CONFIG_AUTHORITY_ACCEPTED = 7;
+/** seat_close: a seat left its market (same layout as SEAT_ASSIGNED). */
+export const PERP_EVENT_SEAT_CLOSED = 24;
+export const PERP_EVENT_MARKET_CONFIG_KINDS = [
+  'proposed', 'applied', 'cancelled', 'discarded', 'emergency', 'authority_proposed', 'authority_accepted',
+] as const;
+export type PerpMarketConfigEventKind = (typeof PERP_EVENT_MARKET_CONFIG_KINDS)[number];
 /* Kinds of a FEE event (utils/fees.h). */
 export const PERP_EVENT_FEE_TRADE = 0;
 export const PERP_EVENT_FEE_CLAIM = 1;
@@ -380,26 +432,21 @@ export const PERP_MODIFY_FLAG_HAS_CLIENT_ID = 1 << 1;
 export const PERP_MODIFY_FLAG_HAS_ORDER_ID = 1 << 2;
 
 /* Account discriminators (PerpProgramAccount.account_type, byte 0 of every
-   account the program owns; the program's base.h).  A layout
-   is never edited in place: a changed or new layout takes the next unused
-   value. */
+   account the program owns; the program's base.h), one layout
+   per kind. */
 export const PERP_ACCOUNT_TYPE_EXCHANGE_META = 1;
-/** A market's seat arena: the 512-byte market header, then the seats. */
+/** A market's seat arena: the PERP_MARKET_ACCOUNT_SIZE-byte market header, then the seats. */
 export const PERP_ACCOUNT_TYPE_MARKET = 2;
 export const PERP_ACCOUNT_TYPE_MARGIN = 3;
 export const PERP_ACCOUNT_TYPE_ORDER_ARENA = 4;
 /** A bids or asks book. */
 export const PERP_ACCOUNT_TYPE_CBOOK = 5;
-/** A market's seat arena with the v2 header (signed maker fee, platform
-    binding, platform fee balance; utils/market.h).  v1 markets stay type
-    2 until they need v2. */
-export const PERP_ACCOUNT_TYPE_MARKET_V2 = 6;
 /** The platform config (utils/platform.h), at derivePerpPlatformConfigAddress. */
-export const PERP_ACCOUNT_TYPE_PLATFORM_CONFIG = 7;
-/** Market v3: v2 with byte 319 the mark source (./mark.ts). */
-export const PERP_ACCOUNT_TYPE_MARKET_V3 = 8;
+export const PERP_ACCOUNT_TYPE_PLATFORM_CONFIG = 6;
 /** The mark account of an ema_book or dated market (./mark.ts). */
-export const PERP_ACCOUNT_TYPE_MARK = 9;
+export const PERP_ACCOUNT_TYPE_MARK = 7;
+/** A market's config account (its proposal; derivePerpMarketConfigAddress). */
+export const PERP_ACCOUNT_TYPE_MARKET_CONFIG = 8;
 /** platform_config_t, byte 0 its discriminator. */
 export const PERP_PLATFORM_CONFIG_ACCOUNT_SIZE = 200;
 export const PERP_PLATFORM_CONFIG_SEED = fixedSeed('platform_config');
@@ -408,21 +455,31 @@ export const PERP_PLATFORM_CONFIG_SEED = fixedSeed('platform_config');
 export const PERP_PLATFORM_TIMELOCK_MIN_NS = 3_600_000_000_000n;
 export const PERP_PLATFORM_TIMELOCK_MAX_NS = 30n * 86_400_000_000_000n;
 export const PERP_PLATFORM_TIMELOCK_DEFAULT_NS = 86_400_000_000_000n;
-/* market fee_flags (v2) */
+/* market fee_flags */
 export const PERP_MARKET_FEE_FLAG_BOUND = 1;
 export const PERP_MARKET_FEE_FLAG_PENDING_MAKER = 2;
 /** The market header (market_t, byte 0 its discriminator). */
-export const PERP_MARKET_ACCOUNT_SIZE = 512;
+export const PERP_MARKET_ACCOUNT_SIZE = 768;
+/* market config_flags */
+/** A config bundle waits for the graduation (the final graduation crank applies it). */
+export const PERP_MARKET_CONFIG_FLAG_GRAD_BUNDLE = 1;
+/** Every notional the program forms (position bound lots * lot size * price
+    cap) is at most this. */
+export const PERP_MAX_NOTIONAL = 1n << 62n;
 
 /* Funding: mirrors the program's utils/funding.h.  Rates are integer ticks of 1e-6. */
 export const PERP_FUNDING_RATE_TICK = 1_000_000n;
 export const PERP_FUNDING_SAMPLE_NS = 60_000_000_000n;
 export const PERP_FUNDING_ROUND_NS = 3_600_000_000_000n;
-export const PERP_FUNDING_PREMIUM_DIVISOR = 60n;
-export const PERP_FUNDING_HOURS_PER_RATE = 8n;
 export const PERP_FUNDING_PARAM_MAX = 1_000_000;
 export const PERP_FUNDING_MULTIPLIER_ONE = 100;
 export const PERP_FUNDING_PREMIUM_MAX = 1_000_000n;
+/** The shortest premium sample interval a market may set. */
+export const PERP_FUNDING_SAMPLE_MIN_NS = 10_000_000_000n;
+/** The fewest premium samples a funding round averages (funding_interval_valid). */
+export const PERP_FUNDING_SAMPLES_MIN = 8n;
+/** Rates are quoted per 8 hours, also the longest funding round. */
+export const PERP_FUNDING_RATE_PERIOD_NS = 28_800_000_000_000n;
 
 /* Trading fees: mirrors the program's utils/fees.h.  Rates are
    parts per million of filled notional. */
@@ -439,6 +496,20 @@ export const PERP_SEAT_FLAG_ACTIVE = 1n;
 export const PERP_SEAT_FLAG_CROSS = 2n;
 /** A builder's fee seat: isolated, flat, never trades; irreversible. */
 export const PERP_SEAT_FLAG_FEE = 4n;
+/** Paid its market's seat bond (refunded with the collateral by seat_close). */
+export const PERP_SEAT_FLAG_BONDED = 8n;
+/** Bits 48-63 of a seat's flags count its resting orders (perpSeatOpenOrders). */
+export const PERP_SEAT_ORDERS_SHIFT = 48n;
+/* Seat and order limits (utils/market.h).  The seat and order arenas grow
+   (doubling, paid by the transaction that needs the entry: seat_create,
+   platform_market_bind's admin seat, an order that rests) up to
+   PERP_MAX_ARENA_CAPACITY entries; a seat rests at most the market's
+   maxOrdersPerSeat orders; a book spans at most PERP_MAX_BOOK_LEVELS ticks
+   (priceCap / tickSize). */
+export const PERP_MAX_ARENA_CAPACITY = 65_536;
+export const PERP_DEFAULT_ORDERS_PER_SEAT = 256;
+export const PERP_MAX_ORDERS_PER_SEAT = 4096;
+export const PERP_MAX_BOOK_LEVELS = 1n << 19n;
 /* A seat's builder approval lives in its flags (utils/fees.h): bits 8-21
    the highest rate approved (ppm), bits 22-41 the builder's seat index
    (0 = no approval). */
@@ -478,6 +549,74 @@ export const PERP_NULL_INDEX = 0xfffff;
 export const PERP_NULL_ACCOUNT_INDEX = NULL_ACCOUNT_INDEX;
 export const PERP_MAX_ORDER_EXPIRATION_TIME = 9_223_372_036_854_775_807n;
 
+/* Market config (mirrors the program's utils/config.h) ********
+
+   A bundle changes any set of a market's settings at once, all or nothing:
+   `present` names its families and only their fields are read.  The market
+   authority (its market) and the venue (exchange) admin (every market of
+   its venue) propose bundles; a bundle that only reduces risk applies at
+   once, one with any risk-increasing change (perpConfigTimelocked) waits
+   the market's timelock in its config account and anyone applies it once
+   due.  With a zero timelock every bundle applies at once.  The timelock
+   and the bounds are the venue's, made stricter by the platform's for a
+   market bound to the platform (perpEffectiveConfigBounds). */
+
+/** Bundle families (PerpConfigBundle.present). */
+export const PERP_CONFIG_LEVERAGE = 1 << 0;
+export const PERP_CONFIG_POSITION_CAP = 1 << 1;
+export const PERP_CONFIG_OI_CAP = 1 << 2;
+export const PERP_CONFIG_FUNDING = 1 << 3;
+export const PERP_CONFIG_FUNDING_INTERVAL = 1 << 4;
+export const PERP_CONFIG_ORACLE = 1 << 5;
+export const PERP_CONFIG_MAX_MARK_AGE = 1 << 6;
+export const PERP_CONFIG_PRICE_CAP = 1 << 7;
+export const PERP_CONFIG_INSURANCE = 1 << 8;
+/** The cross haircut (crossUpnlHaircutBps). */
+export const PERP_CONFIG_CROSS = 1 << 9;
+/** The per-seat resting order cap (maxOrdersPerSeat; the seat bond is fixed at market_create). */
+export const PERP_CONFIG_SEATS = 1 << 10;
+export const PERP_CONFIG_ALL = 0x7ff;
+/** Family names by bit index (PERP_CONFIG_FAMILY_NAMES[i] is family 1 << i). */
+export const PERP_CONFIG_FAMILY_NAMES = [
+  'leverage', 'position_cap', 'oi_cap', 'funding', 'funding_interval', 'oracle', 'max_mark_age', 'price_cap', 'insurance', 'cross', 'seats',
+] as const;
+export type PerpConfigFamilyName = (typeof PERP_CONFIG_FAMILY_NAMES)[number];
+/** An MM increase ramps in over the bundle's mmRampNs: 0 = 24 hours, else 1 hour..30 days. */
+export const PERP_CONFIG_MM_RAMP_DEFAULT_NS = 86_400_000_000_000n;
+export const PERP_CONFIG_MM_RAMP_MIN_NS = 3_600_000_000_000n;
+/** The longest timelock (and the longest MM ramp). */
+export const PERP_CONFIG_TIMELOCK_MAX_NS = 30n * 86_400_000_000_000n;
+/** The oracle continuity band a zero band field stands for. */
+export const PERP_CONFIG_ORACLE_BAND_DEFAULT_BPS = 200;
+/** How long a market stays reduce-only after an emergency oracle switch. */
+export const PERP_CONFIG_COOLDOWN_NS = 3_600_000_000_000n;
+/** The lowest nonzero max mark age a bundle may set. */
+export const PERP_CONFIG_MARK_AGE_MIN_NS = 10_000_000_000n;
+/** The config account's seed is sha256("perp_config" || market). */
+export const PERP_CONFIG_SEED_PREFIX = 'perp_config';
+/* A config account's status. */
+export const PERP_CONFIG_STATUS_NONE = 0;
+/** Applies from effectiveNs (market_config_apply, permissionless). */
+export const PERP_CONFIG_STATUS_PENDING = 1;
+/** Applies with the market's graduation (graduation_crank). */
+export const PERP_CONFIG_STATUS_GRADUATION = 2;
+export const PERP_CONFIG_STATUS_NAMES = ['none', 'pending', 'graduation'] as const;
+/* market_config_propose flags. */
+/** Venue admin only, oracle family only, the current feed stale: switches at
+    once without the continuity band; the market is reduce-only for
+    PERP_CONFIG_COOLDOWN_NS. */
+export const PERP_CONFIG_PROPOSE_FLAG_EMERGENCY = 1;
+/** Stores the bundle for the announced graduation of an ema_book market. */
+export const PERP_CONFIG_PROPOSE_FLAG_GRADUATION = 2;
+/** market_config_bundle_t. */
+export const PERP_CONFIG_BUNDLE_SIZE = 168;
+/** tn_perp_config_bounds_t. */
+export const PERP_CONFIG_BOUNDS_SIZE = 16;
+/** market_config_t, byte 0 its discriminator. */
+export const PERP_MARKET_CONFIG_ACCOUNT_SIZE = 264;
+/** State units of a market_config_propose that creates the config account. */
+export const PERP_MARKET_CONFIG_STATE_UNITS = 1;
+
 type PerpInstructionVariant =
   | 'market_record'
   | 'seat_create'
@@ -493,9 +632,7 @@ type PerpInstructionVariant =
   | 'exchange_recover_admin'
   | 'market_set_exchange_status'
   | 'liquidate'
-  | 'market_set_oracle'
   | 'funding_update'
-  | 'market_set_funding'
   | 'settle_funding'
   | 'margin_account_create'
   | 'margin_record'
@@ -503,14 +640,12 @@ type PerpInstructionVariant =
   | 'margin_unlink'
   | 'margin_transfer'
   | 'market_set_vault'
-  | 'market_set_cross'
   | 'market_set_fees'
   | 'fee_claim'
   | 'seat_set_fee_receiver'
   | 'seat_set_builder_approval'
   | 'insurance_deposit'
   | 'resolve_bad_debt'
-  | 'market_set_risk_params'
   | 'platform_config_init'
   | 'platform_config_set'
   | 'platform_config_activate'
@@ -518,15 +653,21 @@ type PerpInstructionVariant =
   | 'platform_admin_accept'
   | 'platform_fee_claim'
   | 'platform_market_bind'
-  | 'market_set_fees_v2'
-  | 'market_convert_v1'
   | 'mark_init'
   | 'mark_crank'
   | 'graduation_announce'
   | 'graduation_crank'
   | 'settle_seat'
   | 'mark_tighten'
-  | 'market_seed';
+  | 'market_seed'
+  | 'market_config_propose'
+  | 'market_config_apply'
+  | 'market_config_cancel'
+  | 'exchange_config_set'
+  | 'platform_bounds_set'
+  | 'market_authority_propose'
+  | 'market_authority_accept'
+  | 'seat_close';
 
 export type PerpOrderSide = OrderSide;
 export type PerpOrderType = OrderType;
@@ -603,6 +744,14 @@ export interface PerpMarketCreateArgs extends PerpMarginParams, PerpOracleParams
   bidsCbookStateProof: Uint8Array;
   asksCbookStateProof: Uint8Array;
   quoteVaultStateProof: Uint8Array;
+  /** Resting orders one seat may hold: 1..PERP_MAX_ORDERS_PER_SEAT, or 0 /
+      absent for PERP_DEFAULT_ORDERS_PER_SEAT. */
+  maxOrdersPerSeat?: number;
+  /** Quote atoms every seat_create pays as its bond: held outside the
+      seat's collateral until seat_close refunds it.  Fixed for the market's
+      life.  Required: pass 0n explicitly for a market without a bond (a
+      forgotten field must not create one silently). */
+  seatBond: bigint;
 }
 
 export interface PerpExchangeInitializeArgs {
@@ -629,6 +778,19 @@ export interface PerpExchangeSetAdminArgs {
 export interface PerpSeatCreateArgs {
   marketRecordIndex: number;
   seatAuthorityAccountBytes: Uint8Array;
+  /** A market with a seat bond takes it from this wallet (the seat
+      authority's quote token account) into its vault, with the record's
+      token program; both are ignored (and may be left out) otherwise. */
+  fromAccountBytes?: Uint8Array;
+  toAccountBytes?: Uint8Array;
+}
+
+export interface PerpSeatCloseArgs {
+  marketRecordIndex: number;
+  /** The market's vault. */
+  fromAccountBytes: Uint8Array;
+  /** The wallet that receives the seat's whole collateral and its bond. */
+  toAccountBytes: Uint8Array;
 }
 
 export interface PerpTokenTransferArgs {
@@ -672,12 +834,6 @@ export interface PerpLiquidateArgs {
   targetSeatIndex: number;
 }
 
-export interface PerpMarketSetOracleArgs extends PerpOracleParams {
-  marketRecordIndex: number;
-  /** The new feed account; also has to be the record's oracle feed account. */
-  oracleFeedAccountBytes: Uint8Array;
-}
-
 export interface PerpFundingUpdateArgs {
   marketRecordIndex: number;
 }
@@ -697,10 +853,6 @@ export interface PerpFundingParams {
   premiumMultiplier: number;
   /** Quote atoms walked into each side of the book for the impact prices. */
   impactNotional: bigint;
-}
-
-export interface PerpMarketSetFundingArgs extends PerpFundingParams {
-  marketRecordIndex: number;
 }
 
 /** A market's funding state. */
@@ -753,11 +905,50 @@ export interface PerpMarket {
   risk: PerpMarketRisk;
   /** Trading fee rates.  Every rate 0 charges nothing. */
   fees: PerpMarketFees;
-  /** The mark source (PERP_MARK_SOURCE_*; v1 and v2 markets are oracle).
-      ema_book and dated markets read their mark from the mark account,
-      whose address oracleFeed then holds (./mark.ts).  Absent in headers
-      built by hand: oracle. */
-  markSource?: number;
+  /** The mark source (PERP_MARK_SOURCE_*).  ema_book and dated markets
+      read their mark from the mark account, whose address oracleFeed then
+      holds (./mark.ts). */
+  markSource: number;
+  /* Market config (utils/config.h): set by config bundles and the authority
+     transfer; zero is the default of each. */
+  /** The maintenance margin an MM increase ramps in from (perpMarketMmBps). */
+  mmRampFromBps: number;
+  mmRampStartNs: bigint;
+  /** 0 = no ramp: maintenanceMarginBps applies. */
+  mmRampEndNs: bigint;
+  /** PERP_MARKET_CONFIG_FLAG_*. */
+  configFlags: number;
+  /** Market-wide cap on the (long) open interest, lots (0 = none). */
+  maxOpenInterestLots: bigint;
+  /** The largest maxPositionLots ever set, when above it (0 =
+      maxPositionLots): notional bounds use it (perpMarketPositionBoundLots). */
+  positionBoundLots: bigint;
+  /** The funding round and premium sample intervals (0 = an hour / a
+      minute; perpFundingIntervals). */
+  fundingRoundNs: bigint;
+  fundingSampleNs: bigint;
+  /** Reduce-only until then after an emergency oracle switch. */
+  oracleCooldownUntilNs: bigint;
+  /** The proposed market authority (market_authority_propose), or null. */
+  pendingAuthority: string | null;
+  /** Who proposed pendingAuthority (the market authority or the venue
+      admin): market_authority_accept needs it still to hold that role.
+      null when nothing is pending. */
+  pendingAuthorityProposer: string | null;
+  /** Quote atoms seat_create pays as a bond (0 = none; fixed at
+      market_create).  Not collateral: held in seatBondBalance until
+      seat_close refunds it. */
+  seatBond: bigint;
+  /** Resting orders one seat may hold (market_create, SEATS family). */
+  maxOrdersPerSeat: number;
+  /** Sub-atom funding credit (rate ticks) of seats that closed: the funding
+      balance keeps it, so fundingBalance * tick equals the seats' pending
+      credit and carry plus this (plus any loss charge dust). */
+  fundingForfeit: bigint;
+  /** The bonds of the market's bonded seats, held in its vault (part of its
+      ledger share: vault + badDebt == collateral + funding + fees +
+      insurance + platform fees + seatBondBalance + short entry - long entry). */
+  seatBondBalance: bigint;
 }
 
 /** A market's trading fee rates, parts per million of filled notional
@@ -771,20 +962,13 @@ export interface PerpMarketFees extends PerpFeeParams {
   pendingBuilderFeeCapPpm: number;
   /** Block time (ns) the pending increases take effect (0: nothing pending). */
   pendingActivationNs: bigint;
-  /* Signed maker fees and platform fees (market header v2).  Parsers
-     always set them (a v1 market: makerFeePpm = -makerRebatePpm, the rest
-     zero / false); they are optional so older literals still type. */
-  /** The market's signed maker fee, ppm: < 0 a rebate (-makerRebatePpm), > 0 the maker pays. */
-  makerFeePpm?: number;
-  /** A pending maker fee raise (a rebate cut counts), valid while pendingMaker. */
-  pendingMakerFeePpm?: number;
-  pendingMaker?: boolean;
+  /** A pending maker fee raise (a rebate cut counts), valid while pendingMaker (0 otherwise). */
+  pendingMakerFeePpm: number;
+  pendingMaker: boolean;
   /** The market pays platform fees (platform_market_bind): its fills need the platform config. */
-  platformBound?: boolean;
+  platformBound: boolean;
   /** Platform fees held in the market's vault for the platform admin (platform_fee_claim). */
-  platformFeeBalance?: bigint;
-  /** 2 (v1 header) or 6 (v2 header). */
-  accountType?: number;
+  platformFeeBalance: bigint;
 }
 
 /** A level's taker fee and signed maker fee, ppm (the platform's or a market's). */
@@ -819,6 +1003,13 @@ export interface PerpPlatformConfig {
   /** Platform fees claimed so far, every market. */
   claimedTotal: bigint;
   createdNs: bigint;
+  /** The market config bounds of bound markets (platform_bounds_set;
+      perpPlatformConfigBounds: the set in effect at a time). */
+  bounds: PerpConfigBounds;
+  /** A loosening waiting for boundsActivationNs, or null. */
+  pendingBounds: PerpConfigBounds | null;
+  /** 0 when nothing is pending. */
+  boundsActivationNs: bigint;
 }
 
 /** The loss waterfall's market state. */
@@ -842,12 +1033,104 @@ export interface PerpMarketRisk {
       funding index for longs (>= 0) and shorts (<= 0). */
   lossOffsetLong: bigint;
   lossOffsetShort: bigint;
+  /** Insurance one waterfall run (a liquidation) may draw, bps of the balance (0 = no cap). */
+  ifLiqCapBps: number;
 }
 
 export interface PerpExchangeMeta {
   statusFlags: number;
   tokenProgram: string;
   exchangeAdmin: string;
+  /** The venue's market config bounds (exchange_config_set; zero: the loosest). */
+  configBounds: PerpConfigBounds;
+}
+
+/** Market config bounds (tn_perp_config_bounds_t): the venue's in its
+    exchange meta, the platform's in the platform config.  Zero is the
+    loosest value of each field. */
+export interface PerpConfigBounds {
+  /** Risk-increasing config changes wait this long (ns; at most PERP_CONFIG_TIMELOCK_MAX_NS). */
+  timelockNs: bigint;
+  /** The largest mark move an oracle switch may make, bps (0 = PERP_CONFIG_ORACLE_BAND_DEFAULT_BPS). */
+  oracleBandBps: number;
+  /** The lowest initial margin a config change may set, bps. */
+  minImBps: number;
+}
+
+/** A market config bundle (market_config_bundle_t).  Only the fields of the
+    families in `present` are read (perpConfigBundle builds one from
+    families). */
+export interface PerpConfigBundle {
+  /** PERP_CONFIG_* families. */
+  present: number;
+  /* LEVERAGE */
+  initialMarginBps: number;
+  maintenanceMarginBps: number;
+  liquidationFeeBps: number;
+  /** An MM increase ramps in over this (0 = PERP_CONFIG_MM_RAMP_DEFAULT_NS). */
+  mmRampNs: bigint;
+  /* POSITION_CAP */
+  maxPositionLots: bigint;
+  /* OI_CAP (0 = none) */
+  maxOpenInterestLots: bigint;
+  /* FUNDING (perpFundingParamsProblem) */
+  funding: PerpFundingParams;
+  /* FUNDING_INTERVAL (0 = an hour / a minute) */
+  fundingRoundNs: bigint;
+  fundingSampleNs: bigint;
+  /* ORACLE */
+  oracleFeed: string;
+  markNum: bigint;
+  markDen: bigint;
+  oracleExponent: number;
+  /* MAX_MARK_AGE (0 = the feed's own staleness) */
+  maxMarkAgeNs: bigint;
+  /* PRICE_CAP (raise only) */
+  priceCap: bigint;
+  /* INSURANCE (perpRiskParamsProblem, plus the per-liquidation cap) */
+  socializeCapBps: number;
+  ifEpochBudgetBps: number;
+  bankruptLiqRewardBps: number;
+  ifLiqCapBps: number;
+  /* CROSS: the share of a cross seat's positive unrealized PnL initial margin leaves out, bps */
+  crossUpnlHaircutBps: number;
+  /* SEATS: resting orders per seat (1..PERP_MAX_ORDERS_PER_SEAT) */
+  maxOrdersPerSeat: number;
+}
+
+/** The families of a bundle, each optional (perpConfigBundle). */
+export interface PerpConfigFamilies {
+  leverage?: Pick<PerpMarginParams, 'initialMarginBps' | 'maintenanceMarginBps' | 'liquidationFeeBps'> & { mmRampNs?: bigint };
+  maxPositionLots?: bigint;
+  /** 0 removes the cap. */
+  maxOpenInterestLots?: bigint;
+  funding?: PerpFundingParams;
+  fundingInterval?: { roundNs: bigint; sampleNs: bigint };
+  oracle?: { feed: string; markNum: bigint; markDen: bigint; oracleExponent: number };
+  maxMarkAgeNs?: bigint;
+  priceCap?: bigint;
+  insurance?: { socializeCapBps: number; ifEpochBudgetBps: number; bankruptLiqRewardBps: number; ifLiqCapBps: number };
+  /** The cross haircut, bps (0..10000). */
+  crossUpnlHaircutBps?: number;
+  /** Seat limits: resting orders per seat (1..4096). */
+  seats?: { maxOrdersPerSeat: number };
+}
+
+/** A market's config account (market_config_t). */
+export interface PerpMarketConfigAccount {
+  /** PERP_CONFIG_STATUS_*. */
+  status: number;
+  statusName: (typeof PERP_CONFIG_STATUS_NAMES)[number] | 'unknown';
+  market: string;
+  /** The signer of the stored bundle. */
+  proposer: string;
+  proposedNs: bigint;
+  /** When a pending bundle may apply. */
+  effectiveNs: bigint;
+  /** Bundles stored for the market so far. */
+  seq: bigint;
+  /** The stored bundle (meaningful while status is not none). */
+  bundle: PerpConfigBundle;
 }
 
 export interface PerpArenaHeader {
@@ -898,6 +1181,13 @@ export interface PerpSeatEntry {
       to maxFeePpm (seat flags bits 8-41).  Absent when the seat approves
       none. */
   builderApproval?: PerpBuilderApproval;
+  /** Resting orders the seat holds (seat flags bits 48-63), at most the
+      market's maxOrdersPerSeat. */
+  openOrders?: number;
+  /** The seat paid its market's seat bond (seat flags bit 3,
+      PERP_SEAT_FLAG_BONDED): seat_close refunds it with the collateral.
+      Absent on a seat that paid none. */
+  bonded?: boolean;
 }
 
 export interface PerpBuilderApproval {
@@ -973,11 +1263,9 @@ export interface PerpMarketSetVaultArgs {
   marketRecordIndex: number;
   exchangeAdminAccountBytes: Uint8Array;
   newVaultAccountBytes: Uint8Array;
-}
-
-export interface PerpMarketSetCrossArgs {
-  marketRecordIndex: number;
-  crossUpnlHaircutBps: number;
+  /** The seat arena of a live market whose current quote vault is the new
+      vault (the donor): a market only moves into a vault a market uses. */
+  donorArenaAccountBytes: Uint8Array;
 }
 
 /** A market's fee rates, ppm of filled notional (market_set_fees; see
@@ -986,9 +1274,10 @@ export interface PerpFeeParams {
   /** Charged to the taker: ceil(N * rate / 1e6) per create_order, N its
       cumulative filled notional.  At most PERP_FEE_MAX_PPM. */
   takerFeePpm: number;
-  /** Paid to the maker of each fill: floor(n * rate / 1e6), out of the
-      taker fee (at most takerFeePpm). */
-  makerRebatePpm: number;
+  /** The signed maker fee of each fill: < 0 a rebate of floor(n * -rate /
+      1e6) paid out of the same fill's taker fee (-takerFeePpm <= rate),
+      > 0 the maker pays ceil(n * rate / 1e6) (at most PERP_FEE_MAX_PPM). */
+  makerFeePpm: number;
   /** The highest builder rate the market lets a record or an order charge
       (at most PERP_FEE_MAX_PPM). */
   builderFeeCapPpm: number;
@@ -1001,14 +1290,6 @@ export interface PerpFeeParams {
 }
 
 export interface PerpMarketSetFeesArgs extends PerpFeeParams {
-  marketRecordIndex: number;
-}
-
-/** market_set_fees_v2's rates: PerpFeeParams with a signed maker fee in
-    place of the rebate (-takerFeePpm <= makerFeePpm <= PERP_FEE_MAX_PPM). */
-export type PerpFeeParamsV2 = Omit<PerpFeeParams, 'makerRebatePpm'> & { makerFeePpm: number };
-
-export interface PerpMarketSetFeesV2Args extends PerpFeeParamsV2 {
   marketRecordIndex: number;
 }
 
@@ -1065,13 +1346,6 @@ export interface PerpPlatformMarketBindArgs {
   adminSeatIndex?: number;
 }
 
-export interface PerpMarketConvertV1Args {
-  /** Unbound: a managed record (the market authority signs).  Bound: a record naming the platform config. */
-  marketRecordIndex: number;
-  /** The platform admin, the signer, for a bound market; absent = 0xffff. */
-  adminAccountBytes?: Uint8Array;
-}
-
 export interface PerpFeeClaimArgs {
   marketRecordIndex: number;
   /** Quote atoms moved from the market's fee balance into the record's seat (> 0). */
@@ -1090,14 +1364,10 @@ export interface PerpSeatSetBuilderApprovalArgs {
   maxFeePpm: number;
 }
 
-/** The loss waterfall's parameters (market_set_risk_params), bps; see
-    PerpMarketRisk for what each one does and perpRiskParamsProblem for
-    the limits. */
+/** The loss waterfall's parameters (a config bundle's INSURANCE family
+    with ifLiqCapBps), bps; see PerpMarketRisk for what each one does and
+    perpRiskParamsProblem for the limits. */
 export type PerpRiskParams = Pick<PerpMarketRisk, 'socializeCapBps' | 'ifEpochBudgetBps' | 'bankruptLiqRewardBps'>;
-
-export interface PerpMarketSetRiskParamsArgs extends PerpRiskParams {
-  marketRecordIndex: number;
-}
 
 export interface PerpInsuranceDepositArgs {
   marketRecordIndex: number;
@@ -1196,6 +1466,15 @@ export interface ParsedPerpEventBase {
 export type ParsedPerpEvent =
   | (ParsedPerpEventBase & {
       variant: 'seat_assigned';
+      seatIndex: number;
+      seatAuthority: string;
+      market: string;
+    })
+  | (ParsedPerpEventBase & {
+      /** seat_close: the seat left the market (its collateral paid out in a
+          token_withdraw before this); a later seat_create may reuse the index
+          for another authority. */
+      variant: 'seat_closed';
       seatIndex: number;
       seatAuthority: string;
       market: string;
@@ -1392,9 +1671,8 @@ export type ParsedPerpEvent =
       waivedFills: number[];
       /** The fills whose maker paid its order's builder (maker_fee_map). */
       makerBuilderFeeFills: number[];
-      /* Platform fees and signed maker fees (appended to the event; the
-         fields above are the market level's).  An event from before them
-         decodes with makerFeePpm = -makerRebatePpm and the rest 0. */
+      /* Platform fees and signed maker fees (the fields above are the
+         market level's). */
       /** The market's signed maker fee applied. */
       makerFeePpm: number;
       platformTakerFeePpm: number;
@@ -1460,6 +1738,26 @@ export type ParsedPerpEvent =
       amount: bigint;
       /** claim / bind / convert: the market's platform fee balance after it. */
       balance: bigint;
+    })
+  | (ParsedPerpEventBase & {
+      /** A market config change (utils/config.h): a bundle stored, applied,
+          cancelled, discarded or switched in an emergency, or the market
+          authority proposed or accepted. */
+      variant: 'market_config';
+      kind: PerpMarketConfigEventKind;
+      /** The config account's status after the change (PERP_CONFIG_STATUS_*;
+          0 for the kinds that do not touch it). */
+      status: number;
+      market: string;
+      /** The signer; zero (the system address) for a permissionless apply. */
+      actor: string;
+      /** authority_proposed / authority_accepted: the proposed or new authority. */
+      subject: string;
+      /** When a stored bundle may apply. */
+      effectiveNs: bigint;
+      seq: bigint;
+      /** The bundle concerned (zero for the authority kinds). */
+      bundle: PerpConfigBundle;
     })
   | (ParsedPerpEventBase & {
       variant: 'margin';
@@ -1570,13 +1868,18 @@ export async function derivePerpMarginAccountAddress(args: {
   assertU32(args.accountId, 'accountId');
   const id = new Uint8Array(4);
   new DataView(id.buffer).setUint32(0, args.accountId, true);
-  const seed = await sha256(
-    new TextEncoder().encode(PERP_MARGIN_SEED_PREFIX),
-    Pubkey.from(args.ownerAddress).toBytes(),
-    Pubkey.from(args.vaultAddress).toBytes(),
-    id,
-  );
-  const derived = deriveProgramAddress({ programAddress: args.perpProgramAddress ?? PERP_PROGRAM_ADDRESS, seed, ephemeral: false });
+  return derivePerpSeededAddress(PERP_MARGIN_SEED_PREFIX, [Pubkey.from(args.ownerAddress).toBytes(), Pubkey.from(args.vaultAddress).toBytes(), id], args.perpProgramAddress);
+}
+
+/** The program-defined address of seed sha256( prefix || parts... ) under
+    the perp program. */
+async function derivePerpSeededAddress(
+  prefix: string,
+  parts: Uint8Array[],
+  perpProgramAddress: string = PERP_PROGRAM_ADDRESS,
+): Promise<{ address: string; bytes: Uint8Array; seed: Uint8Array }> {
+  const seed = await sha256(new TextEncoder().encode(prefix), ...parts);
+  const derived = deriveProgramAddress({ programAddress: perpProgramAddress, seed, ephemeral: false });
   return { address: derived.address, bytes: derived.bytes, seed };
 }
 
@@ -1674,7 +1977,6 @@ export function perpMaxLeverage(initialMarginBps: number): number {
   }
   return Math.floor(Number(PERP_BPS_DENOMINATOR) / initialMarginBps);
 }
-
 
 /** lots * lotSize * price */
 export function perpNotional(market: Pick<PerpMarket, 'lotSize'>, lots: bigint, price: bigint): bigint {
@@ -1927,7 +2229,9 @@ export function perpCrossMakerFillAllowed(makerSide: PerpOrderSide, price: bigin
 
 /** Collateral that can leave an isolated seat at `mark`: free collateral
     floored at zero and capped at the seat's quote balance (a cross seat:
-    perpCrossWithdrawable over its account). */
+    perpCrossWithdrawable over its account).  A seat bond is not part of
+    the balance (it sits in the market's seatBondBalance until seat_close)
+    and no floor holds collateral back: all of this may be withdrawn. */
 export function perpWithdrawable(
   market: PerpFreeMarket,
   seat: PerpMarginSeat,
@@ -1960,26 +2264,24 @@ export function perpMaxSellLots(market: PerpMarginMarket, seat: PerpMarginSeat, 
   return seat.longLots + minBig(capacity, affordableLots(market, seat, price, mark, seat.longLots, feePerLot));
 }
 
+/** A duration in ns, short: 0s, 30s, 15m, 8h, 7d (the largest whole unit);
+    a fraction of a second as ns. */
+export function perpDurationText(ns: bigint): string {
+  if (ns % 1_000_000_000n !== 0n) return `${ns}ns`;
+  const s = ns / 1_000_000_000n;
+  if (s === 0n) return '0s';
+  if (s % 86_400n === 0n) return `${s / 86_400n}d`;
+  if (s % 3_600n === 0n) return `${s / 3_600n}h`;
+  if (s % 60n === 0n) return `${s / 60n}m`;
+  return `${s}s`;
+}
+
 /* Funding (bigint exact): mirrors the program's utils/funding.h */
 
 export type PerpFundingSeat = PerpMarginSeat & Pick<PerpSeatEntry, 'fundingSnapshot' | 'fundingCarry'>;
 
 export function perpFundingEnabled(market: Pick<PerpMarket, 'funding'>): boolean {
   return market.funding.premiumMultiplier !== 0;
-}
-
-/** The hourly rate (ticks) a round turns premiumSum into. */
-export function perpFundingHourlyRate(
-  premiumSum: bigint,
-  params: Pick<PerpFundingParams, 'interestRate' | 'clampSmall' | 'clampBig' | 'premiumMultiplier'>,
-): bigint {
-  const one = BigInt(PERP_FUNDING_MULTIPLIER_ONE);
-  const multiplier = BigInt(params.premiumMultiplier);
-  const avg = ((premiumSum / PERP_FUNDING_PREMIUM_DIVISOR) * multiplier) / one;
-  const small = (BigInt(params.clampSmall) * multiplier) / one;
-  const big = BigInt(params.clampBig);
-  const r8 = clampBig(avg + clampBig(BigInt(params.interestRate) - avg, -small, small), -big, big);
-  return r8 / PERP_FUNDING_HOURS_PER_RATE;
 }
 
 /** One premium sample (ticks); a zero impact price counts as the index.
@@ -1993,9 +2295,15 @@ export function perpFundingPremiumSample(index: bigint, impactBid: bigint, impac
   return clampBig(((above - below) * PERP_FUNDING_RATE_TICK) / index, -PERP_FUNDING_PREMIUM_MAX, PERP_FUNDING_PREMIUM_MAX);
 }
 
-/** Why market_set_funding would reject params, or null. */
+/** The market's funding round and sample intervals (perpFundingIntervals). */
+export type PerpFundingIntervalMarket = Pick<PerpMarket, 'fundingRoundNs' | 'fundingSampleNs'>;
+
+/** Why the program would refuse funding params on the market (the funding
+    family of a config bundle), or null: one round of the market's funding
+    round (perpFundingIntervals) at the clamp may move a seat at most the
+    initial - maintenance margin gap. */
 export function perpFundingParamsProblem(
-  market: Pick<PerpMarket, 'initialMarginBps' | 'maintenanceMarginBps'>,
+  market: Pick<PerpMarket, 'initialMarginBps' | 'maintenanceMarginBps'> & PerpFundingIntervalMarket,
   params: PerpFundingParams,
 ): string | null {
   const { interestRate, clampSmall, clampBig: big, premiumMultiplier, impactNotional } = params;
@@ -2007,32 +2315,50 @@ export function perpFundingParamsProblem(
   for (const [label, value] of [['interestRate', interestRate], ['clampSmall', clampSmall], ['clampBig', big]] as const) {
     if (!Number.isInteger(value) || value < 0 || value > PERP_FUNDING_PARAM_MAX) return `${label} must be 0..${PERP_FUNDING_PARAM_MAX}`;
   }
-  const gapTicks = (market.initialMarginBps - market.maintenanceMarginBps) * 100;
-  const hourlyCap = Math.floor(big / Number(PERP_FUNDING_HOURS_PER_RATE));
-  if (hourlyCap > gapTicks) {
-    return `clampBig / ${PERP_FUNDING_HOURS_PER_RATE} (${hourlyCap} ticks per hour) exceeds the initial - maintenance margin gap (${gapTicks} ticks)`;
+  if (market.initialMarginBps <= market.maintenanceMarginBps) return 'funding needs an initial margin above the maintenance margin';
+  const gapTicks = BigInt(market.initialMarginBps - market.maintenanceMarginBps) * 100n;
+  const roundNs = perpFundingIntervals(market).roundNs;
+  const roundCap = perpFundingRoundCap(big, roundNs);
+  if (roundCap > gapTicks) {
+    return `clampBig scaled to the ${perpDurationText(roundNs)} funding round (${roundCap} ticks per round) exceeds the initial - maintenance margin gap (${gapTicks} ticks)`;
   }
   return null;
 }
 
-/** The largest clampBig the market's margins allow: one hour at the cap
-    moves a seat by at most the initial - maintenance margin gap. */
-export function perpFundingMaxClampBig(market: Pick<PerpMarket, 'initialMarginBps' | 'maintenanceMarginBps'>): number {
-  const gapTicks = Math.max(market.initialMarginBps - market.maintenanceMarginBps, 0) * 100;
-  return Math.min(gapTicks * Number(PERP_FUNDING_HOURS_PER_RATE), PERP_FUNDING_PARAM_MAX);
+/** The largest clampBig the market's margins allow: one round of the
+    market's funding round at the cap moves a seat by at most the initial -
+    maintenance margin gap. */
+export function perpFundingMaxClampBig(market: Pick<PerpMarket, 'initialMarginBps' | 'maintenanceMarginBps'> & PerpFundingIntervalMarket): number {
+  const gapTicks = BigInt(Math.max(market.initialMarginBps - market.maintenanceMarginBps, 0)) * 100n;
+  const max = (gapTicks * PERP_FUNDING_RATE_PERIOD_NS) / perpFundingIntervals(market).roundNs;
+  return Number(max < BigInt(PERP_FUNDING_PARAM_MAX) ? max : BigInt(PERP_FUNDING_PARAM_MAX));
 }
 
-/** Block time (ns) of the next hour boundary: the earliest the next round runs. */
-export function perpNextFundingRoundNs(funding: Pick<PerpFunding, 'lastRoundNs'>): bigint {
-  return (funding.lastRoundNs / PERP_FUNDING_ROUND_NS + 1n) * PERP_FUNDING_ROUND_NS;
+/** Block time (ns) of the next boundary of the market's funding round: the
+    earliest the next round runs. */
+export function perpNextFundingRoundNs(market: { funding: Pick<PerpFunding, 'lastRoundNs'> } & PerpFundingIntervalMarket): bigint {
+  const { roundNs } = perpFundingIntervals(market);
+  return (market.funding.lastRoundNs / roundNs + 1n) * roundNs;
 }
 
-export function perpFundingRoundDue(funding: Pick<PerpFunding, 'lastRoundNs'>, nowNs: bigint): boolean {
-  return nowNs / PERP_FUNDING_ROUND_NS > funding.lastRoundNs / PERP_FUNDING_ROUND_NS;
+/** Whether a funding round of the market is due at nowNs. */
+export function perpFundingRoundDue(market: { funding: Pick<PerpFunding, 'lastRoundNs'> } & PerpFundingIntervalMarket, nowNs: bigint): boolean {
+  const { roundNs } = perpFundingIntervals(market);
+  return nowNs / roundNs > market.funding.lastRoundNs / roundNs;
 }
 
-export function perpFundingSampleDue(funding: Pick<PerpFunding, 'lastSampleNs'>, nowNs: bigint): boolean {
-  return nowNs / PERP_FUNDING_SAMPLE_NS > funding.lastSampleNs / PERP_FUNDING_SAMPLE_NS;
+/** Whether a premium sample of the market is due at nowNs. */
+export function perpFundingSampleDue(market: { funding: Pick<PerpFunding, 'lastSampleNs'> } & PerpFundingIntervalMarket, nowNs: bigint): boolean {
+  const { sampleNs } = perpFundingIntervals(market);
+  return nowNs / sampleNs > market.funding.lastSampleNs / sampleNs;
+}
+
+const PERP_NS_PER_YEAR = 365n * 86_400_000_000_000n;
+
+/** Whole funding rounds of the market in a 365-day year: a round's rate
+    times this is its annual rate. */
+export function perpFundingRoundsPerYear(market: PerpFundingIntervalMarket): bigint {
+  return PERP_NS_PER_YEAR / perpFundingIntervals(market).roundNs;
 }
 
 /** The index a seat settles against: the funding index plus the loss
@@ -2106,6 +2432,16 @@ export function perpCeilPpm(x: bigint, ppm: number | bigint): bigint {
 }
 
 /** Whether a seat's flags word marks it a builder's fee seat. */
+/** The resting orders a seat's flags word counts (bits 48-63). */
+export function perpSeatOpenOrders(flags: bigint): number {
+  return Number((flags >> PERP_SEAT_ORDERS_SHIFT) & 0xffffn);
+}
+
+/** Whether a seat's flags word marks it bonded (it paid the market's seat bond). */
+export function perpSeatIsBonded(flags: bigint): boolean {
+  return (flags & PERP_SEAT_FLAG_BONDED) !== 0n;
+}
+
 export function perpSeatIsFeeReceiver(flags: bigint): boolean {
   return (flags & PERP_SEAT_FLAG_FEE) !== 0n;
 }
@@ -2122,49 +2458,25 @@ export function perpFeesPendingDue(fees: Pick<PerpMarketFees, 'pendingActivation
   return fees.pendingActivationNs !== 0n && nowNs >= fees.pendingActivationNs;
 }
 
-/** The market's signed maker fee as stored (market_maker_fee_ppm): a v1
-    market's rebate reads as -makerRebatePpm. */
-export function perpMarketMakerFeePpm(fees: Pick<PerpMarketFees, 'makerRebatePpm' | 'makerFeePpm'>): number {
-  return fees.makerFeePpm ?? 0 - fees.makerRebatePpm;
-}
-
 /** The rates in effect at block time nowNs (fee_taker_ppm,
     fee_builder_cap_ppm, fee_maker_ppm): a pending increase replaces its
-    rate once due.  makerFeePpm is the signed maker fee; makerRebatePpm
-    max(0, -makerFeePpm), as before. */
-export function perpEffectiveFeeRates(market: Pick<PerpMarket, 'fees'>, nowNs: bigint): PerpFeeParams & { makerFeePpm: number } {
+    rate once due.  makerFeePpm is signed (< 0 a rebate). */
+export function perpEffectiveFeeRates(market: Pick<PerpMarket, 'fees'>, nowNs: bigint): PerpFeeParams {
   const fees = market.fees;
   const due = perpFeesPendingDue(fees, nowNs);
-  const makerFeePpm = due && fees.pendingMaker ? (fees.pendingMakerFeePpm ?? 0) : perpMarketMakerFeePpm(fees);
   return {
     takerFeePpm: due && fees.pendingTakerFeePpm ? fees.pendingTakerFeePpm : fees.takerFeePpm,
-    makerRebatePpm: Math.max(0, -makerFeePpm),
-    makerFeePpm,
+    makerFeePpm: due && fees.pendingMaker ? fees.pendingMakerFeePpm : fees.makerFeePpm,
     builderFeeCapPpm: due && fees.pendingBuilderFeeCapPpm ? fees.pendingBuilderFeeCapPpm : fees.builderFeeCapPpm,
     feeInsuranceSharePpm: fees.feeInsuranceSharePpm,
     liqInsuranceSharePpm: fees.liqInsuranceSharePpm,
   };
 }
 
-/** Why market_set_fees would reject params (fee_params_valid), or null. */
+/** Why market_set_fees would reject params (fee_params_valid), or null:
+    the taker fee and builder cap at most PERP_FEE_MAX_PPM, the shares at
+    most 100%, -takerFeePpm <= makerFeePpm <= PERP_FEE_MAX_PPM. */
 export function perpFeeParamsProblem(params: PerpFeeParams): string | null {
-  const ppm = Number(PERP_PPM_DENOMINATOR);
-  for (const [label, value, max] of [
-    ['takerFeePpm', params.takerFeePpm, PERP_FEE_MAX_PPM],
-    ['builderFeeCapPpm', params.builderFeeCapPpm, PERP_FEE_MAX_PPM],
-    ['makerRebatePpm', params.makerRebatePpm, PERP_FEE_MAX_PPM],
-    ['feeInsuranceSharePpm', params.feeInsuranceSharePpm, ppm],
-    ['liqInsuranceSharePpm', params.liqInsuranceSharePpm, ppm],
-  ] as const) {
-    if (!Number.isInteger(value) || value < 0 || value > max) return `${label} must be 0..${max}`;
-  }
-  if (params.makerRebatePpm > params.takerFeePpm) return 'makerRebatePpm must not exceed takerFeePpm';
-  return null;
-}
-
-/** Why market_set_fees_v2 would reject params (fee_params_valid with a
-    signed maker fee), or null: -takerFeePpm <= makerFeePpm <= PERP_FEE_MAX_PPM. */
-export function perpFeeParamsV2Problem(params: PerpFeeParamsV2): string | null {
   const ppm = Number(PERP_PPM_DENOMINATOR);
   for (const [label, value, max] of [
     ['takerFeePpm', params.takerFeePpm, PERP_FEE_MAX_PPM],
@@ -2180,32 +2492,25 @@ export function perpFeeParamsV2Problem(params: PerpFeeParamsV2): string | null {
   return null;
 }
 
-/** A fee request's signed maker fee: makerFeePpm (v2), or -makerRebatePpm (v1). */
-function requestedMakerFeePpm(params: PerpFeeParams | PerpFeeParamsV2): number {
-  return 'makerFeePpm' in params && params.makerFeePpm !== undefined ? params.makerFeePpm : 0 - (params as PerpFeeParams).makerRebatePpm;
-}
-
-/** The market's fee state after market_set_fees (v1 params, a rebate) or
-    market_set_fees_v2 (signed maker fee) at nowNs (fee_set), or null when
-    the program refuses it (invalid params only).  A raise of the taker fee,
-    of the builder cap or of the signed maker fee (a rebate cut is a raise)
-    over the rate in effect becomes pending for PERP_FEE_INCREASE_DELAY_NS
-    (restarting the delay); a rate at or below it applies at once and drops
-    its pending raise.  The rebate never exceeds the taker fee in effect:
-    where the request would leave it above (a taker cut while the rebate
-    cut waits, or a bigger rebate above a taker raise that waits), the live
-    rebate drops to the taker fee at once and the rest of the request waits
-    as the pending maker fee (perpFeesRebateClamped tells).  The result is v2 (accountType 6) when the market already is,
-    or when it needs it (a positive or pending maker fee).  Bounds of a
-    bound market are not checked here (perpPlatformMarketFeesProblem). */
-export function perpFeesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams | PerpFeeParamsV2): PerpMarketFees | null {
+/** The market's fee state after market_set_fees at nowNs (fee_set), or
+    null when the program refuses it (invalid params only).  A raise of the
+    taker fee, of the builder cap or of the signed maker fee (a rebate cut
+    is a raise) over the rate in effect becomes pending for
+    PERP_FEE_INCREASE_DELAY_NS (restarting the delay); a rate at or below it
+    applies at once and drops its pending raise.  The rebate never exceeds
+    the taker fee in effect: where the request would leave it above (a
+    taker cut while the rebate cut waits, or a bigger rebate above a taker
+    raise that waits), the live rebate drops to the taker fee at once and
+    the rest of the request waits as the pending maker fee
+    (perpFeesRebateClamped tells).  Bounds of a bound market are not
+    checked here (perpPlatformMarketFeesProblem). */
+export function perpFeesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams): PerpMarketFees | null {
   return feesAfterSet(current, nowNs, params)?.fees ?? null;
 }
 
-function feesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams | PerpFeeParamsV2): { fees: PerpMarketFees; clamped: boolean } | null {
-  const v2Request = 'makerFeePpm' in params && params.makerFeePpm !== undefined;
-  if (v2Request ? perpFeeParamsV2Problem(params as PerpFeeParamsV2) : perpFeeParamsProblem(params as PerpFeeParams)) return null;
-  const requestedMaker = requestedMakerFeePpm(params);
+function feesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams): { fees: PerpMarketFees; clamped: boolean } | null {
+  if (perpFeeParamsProblem(params)) return null;
+  const requestedMaker = params.makerFeePpm;
   const effective = perpEffectiveFeeRates({ fees: current }, nowNs);
   const due = perpFeesPendingDue(current, nowNs);
   let taker = effective.takerFeePpm;
@@ -2213,8 +2518,8 @@ function feesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeePar
   let maker = effective.makerFeePpm;
   let pendingTaker = due ? 0 : current.pendingTakerFeePpm;
   let pendingCap = due ? 0 : current.pendingBuilderFeeCapPpm;
-  let pendingMaker = due ? false : !!current.pendingMaker;
-  let pendingMakerFee = pendingMaker ? (current.pendingMakerFeePpm ?? 0) : 0;
+  let pendingMaker = due ? false : current.pendingMaker;
+  let pendingMakerFee = pendingMaker ? current.pendingMakerFeePpm : 0;
   let at = pendingTaker || pendingCap || pendingMaker ? current.pendingActivationNs : 0n;
   let restart = false;
   if (params.takerFeePpm <= taker) {
@@ -2249,23 +2554,19 @@ function feesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeePar
   }
   if (restart) at = nowNs + PERP_FEE_INCREASE_DELAY_NS;
   if (!pendingTaker && !pendingCap && !pendingMaker) at = 0n;
-  const v3 = current.accountType === PERP_ACCOUNT_TYPE_MARKET_V3;
-  const v2 = v3 || current.accountType === PERP_ACCOUNT_TYPE_MARKET_V2 || maker > 0 || pendingMaker;
   const fees: PerpMarketFees = {
     takerFeePpm: taker,
-    makerRebatePpm: Math.max(0, -maker),
+    makerFeePpm: maker,
     builderFeeCapPpm: cap,
     feeInsuranceSharePpm: params.feeInsuranceSharePpm,
     liqInsuranceSharePpm: params.liqInsuranceSharePpm,
     pendingTakerFeePpm: pendingTaker,
     pendingBuilderFeeCapPpm: pendingCap,
     pendingActivationNs: at,
-    makerFeePpm: maker,
     pendingMakerFeePpm: pendingMakerFee,
     pendingMaker,
-    platformBound: !!current.platformBound,
-    platformFeeBalance: current.platformFeeBalance ?? 0n,
-    accountType: v3 ? PERP_ACCOUNT_TYPE_MARKET_V3 : v2 ? PERP_ACCOUNT_TYPE_MARKET_V2 : PERP_ACCOUNT_TYPE_MARKET,
+    platformBound: current.platformBound,
+    platformFeeBalance: current.platformFeeBalance,
   };
   return { fees, clamped };
 }
@@ -2274,7 +2575,7 @@ function feesAfterSet(current: PerpMarketFees, nowNs: bigint, params: PerpFeePar
     request's rebate is above the taker fee that would be in effect, so the
     live rebate drops to that taker fee at once and the rest of the maker
     fee waits as pending (perpFeesAfterSet).  False when refused. */
-export function perpFeesRebateClamped(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams | PerpFeeParamsV2): boolean {
+export function perpFeesRebateClamped(current: PerpMarketFees, nowNs: bigint, params: PerpFeeParams): boolean {
   return feesAfterSet(current, nowNs, params)?.clamped ?? false;
 }
 
@@ -2416,7 +2717,8 @@ export function perpPlatformFeesFor(market: { fees: Pick<PerpMarketFees, 'platfo
 
 /* Loss waterfall (mirrors the program's utils/risk.h) ************/
 
-/** Why market_set_risk_params would reject params on this market
+/** Why the program would refuse loss parameters on this market (the
+    insurance family of a config bundle)
     (risk_params_valid), or null.  Each value is a u16; the per-epoch
     charge cap may be at most the gap between initial and maintenance
     margin (one epoch's charge cannot take a seat from initial to below
@@ -2442,13 +2744,76 @@ export function perpRiskParamsProblem(
   return null;
 }
 
+/** What insurance may pay in one waterfall run in risk epoch `epochId`
+    (risk_insurance_avail).  The reserve held before the run pays under the
+    caps (risk_insurance_capped): the per-run cap (ifLiqCapBps) and what is
+    left of the epoch budget (ifEpochBudgetBps of the epoch's opening
+    balance).  Every liquidation and every resolve_bad_debt keeps them, open
+    interest or not.  `fresh` is insurance just deposited (insurance_deposit
+    into a market with bad debt repays it at once with the fresh amount,
+    except on a market with a mark account: perpInsuranceDepositRepays):
+    no cap holds it back, and it never raises what the reserve pays.
+    `market` is as the run sees it (its insuranceBalance includes `fresh`);
+    fresh >= the balance means all of it.  What the fresh atoms pay stays
+    outside the epoch budget (perpInsuranceCover). */
+export function perpInsuranceAvailable(market: Pick<PerpMarket, 'risk'>, epochId: number, fresh = 0n): bigint {
+  const balance = market.risk.insuranceBalance;
+  if (fresh >= balance) return balance;
+  return fresh + perpInsuranceCapped(market, epochId, balance - fresh);
+}
+
+/** Whether insurance_deposit into this market repays its bad debt at once
+    with the amount it moves (process/risk.c): only on a market without a
+    mark account (oracle mark source).  A market with one (ema_book, dated)
+    may be settling at expiry, where the winners' haircut already covers the
+    shortfall, and the deposit does not read the phase: there it only adds
+    to insurance, and resolve_bad_debt (which refuses with MARK_PHASE until
+    the market is SETTLED) pays the debt from it, under the insurance caps. */
+export function perpInsuranceDepositRepays(market: Pick<PerpMarket, 'markSource'>): boolean {
+  return market.markSource === PERP_MARK_SOURCE_ORACLE;
+}
+
+/** What insurance pays toward `need` quote atoms in one waterfall run
+    (risk_plan's insurance stage and risk_apply's epoch counter): `cover`
+    (at most perpInsuranceAvailable), its fresh part `freshCover` (paid by
+    the fresh atoms first) and the market's epoch counter after the run.
+    Only the reserve's draw (cover - freshCover) counts against the epoch
+    budget: a deposit's repayment never uses up what later losses may draw. */
+export function perpInsuranceCover(
+  market: Pick<PerpMarket, 'risk'>,
+  epochId: number,
+  need: bigint,
+  fresh = 0n,
+): { cover: bigint; freshCover: bigint; epochIfDrawnAfter: bigint } {
+  const cover = minBig(need, perpInsuranceAvailable(market, epochId, fresh));
+  const freshCover = minBig(cover, fresh);
+  const drawn = market.risk.epochId === epochId ? market.risk.epochIfDrawn : 0n;
+  return { cover, freshCover, epochIfDrawnAfter: cover ? drawn + cover - freshCover : drawn };
+}
+
+/** What a reserve of `balance` (insurance held before the run) may pay in
+    one waterfall run in epoch `epochId` under the caps
+    (risk_insurance_capped). */
+export function perpInsuranceCapped(market: Pick<PerpMarket, 'risk'>, epochId: number, balance: bigint): bigint {
+  const { ifLiqCapBps, ifEpochBudgetBps } = market.risk;
+  const bps = (value: bigint, rate: number) => (value * BigInt(rate)) / PERP_BPS_DENOMINATOR;
+  const avail = ifLiqCapBps ? bps(balance, ifLiqCapBps) : balance;
+  if (!ifEpochBudgetBps) return avail;
+  const drawn = market.risk.epochId === epochId ? market.risk.epochIfDrawn : 0n;
+  const opening = minBig(balance + drawn, (1n << 64n) - 1n);
+  const limit = bps(opening, ifEpochBudgetBps);
+  return minBig(avail, limit > drawn ? limit - drawn : 0n);
+}
+
 /** Why resolve_bad_debt would resolve nothing now (the program then fails
     with NOTHING_RESOLVED), or null when some stage may cover part of the
     market's bad debt.  It resolves nothing without bad debt, or with no
     fee balance, no insurance balance and no socialization (a charge cap of
     0 or no open interest).  Null is not a promise: insurance is limited by
-    its epoch budget, and socialization needs a fresh mark and charge cap
-    left in the epoch. */
+    its per-run cap and epoch budget on every resolve (perpInsuranceAvailable;
+    depositInsurance repays bad debt at once with the amount it moves where
+    perpInsuranceDepositRepays), and
+    socialization needs a fresh mark and charge cap left in the epoch. */
 export function perpResolveBadDebtProblem(market: Pick<PerpMarket, 'badDebt' | 'openInterestLots' | 'risk'>): string | null {
   if (market.badDebt === 0n) return 'the market has no bad debt';
   const { feeBalance, insuranceBalance, socializeCapBps } = market.risk;
@@ -2495,8 +2860,6 @@ export interface PerpTakerFeeQuote {
   notional: bigint;
   /** The rates applied (builderFeePpm capped by the market's cap). */
   takerFeePpm: number;
-  /** max(0, -makerFeePpm), as before. */
-  makerRebatePpm: number;
   /** The market's signed maker fee. */
   makerFeePpm: number;
   builderFeePpm: number;
@@ -2533,8 +2896,7 @@ function levelMakerCharge(n: bigint, makerFeePpm: number, takerCharge: bigint): 
 }
 
 /** Quotes the fees of one create_order instruction's fills (notionals, in
-    match order) at `rates` (perpEffectiveFeeRates at the block time; a
-    rates object without makerFeePpm reads its rebate as -makerRebatePpm),
+    match order) at `rates` (perpEffectiveFeeRates at the block time),
     with the record's builder rate (0 without a builder; capped by the
     market's builder cap) and the platform's fee pair of a bound market
     (perpPlatformFeesFor; none: zero), as the program charges them when
@@ -2548,13 +2910,13 @@ function levelMakerCharge(n: bigint, makerFeePpm: number, takerCharge: bigint): 
     maker that cannot pay its level fees has them waived, and a
     self-match pays nothing. */
 export function perpQuoteTakerFees(
-  rates: PerpFeeParams & { makerFeePpm?: number },
+  rates: PerpFeeParams,
   fillNotionals: readonly bigint[],
   builderFeePpm = 0,
   platform: PerpFeePair = { takerFeePpm: 0, makerFeePpm: 0 },
 ): PerpTakerFeeQuote {
   const builder = Math.min(builderFeePpm, rates.builderFeeCapPpm);
-  const maker = rates.makerFeePpm ?? 0 - rates.makerRebatePpm;
+  const maker = rates.makerFeePpm;
   const fills: PerpFeeQuoteFill[] = [];
   let notional = 0n;
   let makerRebates = 0n;
@@ -2592,7 +2954,6 @@ export function perpQuoteTakerFees(
   return {
     notional,
     takerFeePpm: rates.takerFeePpm,
-    makerRebatePpm: Math.max(0, -maker),
     makerFeePpm: maker,
     builderFeePpm: builder,
     platformTakerFeePpm: platform.takerFeePpm,
@@ -2770,7 +3131,6 @@ export function perpLiquidationPreview(
   return { side: long ? 'long' : 'short', lots, price, fee, insurance, liquidatorFee: fee - insurance, targetQuoteAfter: quoteAfterClose - fee };
 }
 
-
 /* Instruction builders *****************************************************/
 
 export function createPerpExchangeInitializeInstruction(args: PerpExchangeInitializeArgs): InstructionData {
@@ -2838,7 +3198,7 @@ export function createPerpMarketRecordInstruction(args: PerpMarketRecordArgs): I
 
 /** State units a market_create transaction must request. The runtime charges
     ceil((64 + data_sz) / 4096) per new account, and market_create creates five:
-    the seat arena (128640 bytes: 32), the order arena (64072 bytes: 16), the
+    the seat arena (128896 bytes: 32), the order arena (64072 bytes: 16), the
     bids and asks cbooks (96 bytes: 1 each) and the quote vault token account
     (74 bytes: 1). Requesting fewer fails with SU_EXHAUSTED. */
 export const PERP_MARKET_CREATE_STATE_UNITS = 51;
@@ -2850,7 +3210,10 @@ export function createPerpMarketCreateInstruction(args: PerpMarketCreateArgs): I
     assertU64(args.tickSize, 'tickSize');
     assertU64(args.priceCap, 'priceCap');
     assertU64(args.maxPositionLots, 'maxPositionLots');
+    if (typeof args.seatBond !== 'bigint') throw new Error('seatBond is required (0n for a market without a seat bond)');
+    assertU64(args.seatBond, 'seatBond');
     assertMarginParams(args);
+    assertBookSpan(args.priceCap, args.tickSize);
     assertOracleParams(args);
     const builder = new MarketCreateInstructionBuilder()
       .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
@@ -2874,8 +3237,9 @@ export function createPerpMarketCreateInstruction(args: PerpMarketCreateArgs): I
       .set_mark_num(args.markNum)
       .set_mark_den(args.markDen)
       .set_oracle_exponent(args.oracleExponent)
-      .set_reserved1(0)
-      .set_max_mark_age_ns(args.maxMarkAgeNs);
+      .set_max_orders_per_seat(assertOrdersPerSeat(args.maxOrdersPerSeat ?? 0, true))
+      .set_max_mark_age_ns(args.maxMarkAgeNs)
+      .set_seat_bond(args.seatBond);
     builder.proof_seat_arena().write(args.seatArenaStateProof).finish();
     builder.proof_order_arena().write(args.orderArenaStateProof).finish();
     builder.proof_bids_cbook().write(args.bidsCbookStateProof).finish();
@@ -2890,9 +3254,27 @@ export function createPerpSeatCreateInstruction(args: PerpSeatCreateArgs): Instr
     const payload = new SeatCreateInstructionBuilder()
       .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
       .set_seat_authority_account_idx(accountIndex(context, args.seatAuthorityAccountBytes))
-      .set_reserved0([0, 0, 0, 0])
+      .set_from_account_idx(optionalAccountIndex(context, args.fromAccountBytes))
+      .set_to_account_idx(optionalAccountIndex(context, args.toAccountBytes))
       .build();
     return buildPerpInstruction('seat_create', payload);
+  };
+}
+
+/** seat_close: the record's seat (flat, no resting orders, not linked into a
+    margin account, not a builder fee seat; withdrawals open) leaves the
+    market.  Its whole collateral goes from the vault to the wallet with the
+    record's token program and its index is freed for a later seat_create.
+    The record needs the seat authority (signer), token program and vault. */
+export function createPerpSeatCloseInstruction(args: PerpSeatCloseArgs): InstructionData {
+  return async (context) => {
+    const payload = new SeatCloseInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_from_account_idx(accountIndex(context, args.fromAccountBytes))
+      .set_to_account_idx(accountIndex(context, args.toAccountBytes))
+      .set_reserved0(0)
+      .build();
+    return buildPerpInstruction('seat_close', payload);
   };
 }
 
@@ -2980,25 +3362,6 @@ export function createPerpLiquidateInstruction(args: PerpLiquidateArgs): Instruc
   };
 }
 
-/** Market authority only: replaces the feed pubkey, mark fraction, required
-    exponent and max mark age. The record must carry the market authority
-    and the new feed account. */
-export function createPerpMarketSetOracleInstruction(args: PerpMarketSetOracleArgs): InstructionData {
-  return async (context) => {
-    assertOracleParams(args);
-    const payload = new MarketSetOracleInstructionBuilder()
-      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
-      .set_oracle_feed_account_idx(accountIndex(context, args.oracleFeedAccountBytes))
-      .set_oracle_exponent(args.oracleExponent)
-      .set_mark_num(args.markNum)
-      .set_mark_den(args.markDen)
-      .set_max_mark_age_ns(args.maxMarkAgeNs)
-      .set_reserved0(0n)
-      .build();
-    return buildPerpInstruction('market_set_oracle', payload);
-  };
-}
-
 /** Permissionless funding crank: runs a due hourly round and a due premium
     sample of the record's market (the record needs the oracle feed, not a
     seat).  A call with nothing due changes nothing. */
@@ -3025,27 +3388,6 @@ export function createPerpSettleFundingInstruction(args: PerpSettleFundingArgs):
       .set_target_seat_idx(targetSeatIndex)
       .build();
     return buildPerpInstruction('settle_funding', payload);
-  };
-}
-
-/** Market authority only: sets the funding parameters (premiumMultiplier 0
-    disables funding).  Validated as the program does: see
-    perpFundingParamsProblem. */
-export function createPerpMarketSetFundingInstruction(args: PerpMarketSetFundingArgs): InstructionData {
-  for (const label of ['interestRate', 'clampSmall', 'clampBig', 'premiumMultiplier'] as const) assertU32(args[label], label);
-  assertU64(args.impactNotional, 'impactNotional');
-  return async () => {
-    const payload = new MarketSetFundingInstructionBuilder()
-      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
-      .set_reserved0(0)
-      .set_interest_rate(args.interestRate)
-      .set_clamp_small(args.clampSmall)
-      .set_clamp_big(args.clampBig)
-      .set_premium_multiplier(args.premiumMultiplier)
-      .set_reserved1(0)
-      .set_impact_notional(args.impactNotional)
-      .build();
-    return buildPerpInstruction('market_set_funding', payload);
   };
 }
 
@@ -3130,55 +3472,19 @@ export function createPerpMarginTransferInstruction(args: PerpMarginTransferArgs
 /** Exchange admin only: moves the market's share of its quote vault (the
     tokens its ledger accounts for; other markets sharing the vault keep
     theirs) into a vault of the same mint owned by the program and points
-    the market at it, so markets can share one vault.  The record carries
-    the token program and the current vault.  Refused while a seat of the
-    market is cross. */
+    the market at it, so markets can share one vault.  The new vault must be
+    another live market's current vault, named by its seat arena (the
+    donor).  The record carries the token program and the current vault.
+    Refused while a seat of the market is cross. */
 export function createPerpMarketSetVaultInstruction(args: PerpMarketSetVaultArgs): InstructionData {
   return async (context) => {
     const payload = new MarketSetVaultInstructionBuilder()
       .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
       .set_exchange_admin_account_idx(accountIndex(context, args.exchangeAdminAccountBytes))
       .set_new_vault_account_idx(accountIndex(context, args.newVaultAccountBytes))
-      .set_reserved0(0)
+      .set_donor_arena_account_idx(accountIndex(context, args.donorArenaAccountBytes))
       .build();
     return buildPerpInstruction('market_set_vault', payload);
-  };
-}
-
-/** Market authority only: the share of cross seats' positive unrealized PnL
-    left out of initial margin (bps, at most 10000). */
-export function createPerpMarketSetCrossInstruction(args: PerpMarketSetCrossArgs): InstructionData {
-  const haircut = assertBps(args.crossUpnlHaircutBps, 'crossUpnlHaircutBps');
-  return async () => {
-    const payload = new MarketSetCrossInstructionBuilder()
-      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
-      .set_reserved0(0)
-      .set_cross_upnl_haircut_bps(haircut)
-      .build();
-    return buildPerpInstruction('market_set_cross', payload);
-  };
-}
-
-/** Market authority only: sets the market's fee rates (ppm).  An increase
-    of the taker fee or of the builder cap waits PERP_FEE_INCREASE_DELAY_NS
-    (it is pending until then); a decrease, the rebate and the shares apply
-    at once.  Validated as the program does: see perpFeeParamsProblem (the
-    rebate must also stay at most the taker fee in effect after the
-    change, perpFeesAfterSet). */
-export function createPerpMarketSetFeesInstruction(args: PerpMarketSetFeesArgs): InstructionData {
-  const problem = perpFeeParamsProblem(args);
-  if (problem) throw new Error(problem);
-  return async () => {
-    const payload = new MarketSetFeesInstructionBuilder()
-      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
-      .set_reserved0(0)
-      .set_taker_fee_ppm(args.takerFeePpm)
-      .set_maker_rebate_ppm(args.makerRebatePpm)
-      .set_builder_fee_cap_ppm(args.builderFeeCapPpm)
-      .set_fee_insurance_share_ppm(args.feeInsuranceSharePpm)
-      .set_liq_insurance_share_ppm(args.liqInsuranceSharePpm)
-      .build();
-    return buildPerpInstruction('market_set_fees', payload);
   };
 }
 
@@ -3272,25 +3578,6 @@ export function createPerpResolveBadDebtInstruction(args: PerpResolveBadDebtArgs
       .set_reserved1(0)
       .build();
     return buildPerpInstruction('resolve_bad_debt', payload);
-  };
-}
-
-/** Market authority only: sets the loss waterfall parameters (bps).  The
-    program checks them against the market (RISK_PARAM_INVALID): see
-    perpRiskParamsProblem; this checks what it can without the market. */
-export function createPerpMarketSetRiskParamsInstruction(args: PerpMarketSetRiskParamsArgs): InstructionData {
-  assertU16(args.socializeCapBps, 'socializeCapBps');
-  assertU16(args.ifEpochBudgetBps, 'ifEpochBudgetBps');
-  assertU16(args.bankruptLiqRewardBps, 'bankruptLiqRewardBps');
-  if (args.ifEpochBudgetBps > Number(PERP_BPS_DENOMINATOR)) throw new Error(`ifEpochBudgetBps must be at most ${PERP_BPS_DENOMINATOR} (100%)`);
-  return async () => {
-    const payload = new MarketSetRiskParamsInstructionBuilder()
-      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
-      .set_socialize_cap_bps(args.socializeCapBps)
-      .set_if_epoch_budget_bps(args.ifEpochBudgetBps)
-      .set_bankrupt_liq_reward_bps(args.bankruptLiqRewardBps)
-      .build();
-    return buildPerpInstruction('market_set_risk_params', payload);
   };
 }
 
@@ -3405,7 +3692,7 @@ export function createPerpPlatformFeeClaimInstruction(args: PerpPlatformFeeClaim
 }
 
 /** The admin binds the record's market: it pays platform fees from now on
-    (converted to v2 when needed) and the admin holds a seat in it to claim
+    and the admin holds a seat in it to claim
     them into: adminSeatIndex 0 creates one, otherwise it must be a seat of
     the admin.  On a bound market only the seat step runs (a new admin
     reserves its seats by binding again).  The record names the platform
@@ -3427,11 +3714,11 @@ export function createPerpPlatformMarketBindInstruction(args: PerpPlatformMarket
     apply at once (perpFeesAfterSet).  A bound market's taker and maker fees
     must sit in the platform's bounds (perpPlatformMarketFeesProblem) and
     its record must name the platform config. */
-export function createPerpMarketSetFeesV2Instruction(args: PerpMarketSetFeesV2Args): InstructionData {
-  const problem = perpFeeParamsV2Problem(args);
+export function createPerpMarketSetFeesInstruction(args: PerpMarketSetFeesArgs): InstructionData {
+  const problem = perpFeeParamsProblem(args);
   if (problem) throw new Error(problem);
   return async () => {
-    const payload = new MarketSetFeesV2InstructionBuilder()
+    const payload = new MarketSetFeesInstructionBuilder()
       .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
       .set_reserved0(0)
       .set_taker_fee_ppm(args.takerFeePpm)
@@ -3440,24 +3727,7 @@ export function createPerpMarketSetFeesV2Instruction(args: PerpMarketSetFeesV2Ar
       .set_fee_insurance_share_ppm(args.feeInsuranceSharePpm)
       .set_liq_insurance_share_ppm(args.liqInsuranceSharePpm)
       .build();
-    return buildPerpInstruction('market_set_fees_v2', payload);
-  };
-}
-
-/** Turns a v2 market back into v1 (the rollback path), only with no
-    platform fees held, a maker fee in effect <= 0 and no maker raise still
-    waiting (MARKET_NOT_CONVERTIBLE).  One key signs: a bound market's
-    platform admin (adminAccountBytes, the record naming the platform
-    config), an unbound market's authority (its managed record; admin
-    absent = 0xffff).  A no-op on a v1 market. */
-export function createPerpMarketConvertV1Instruction(args: PerpMarketConvertV1Args): InstructionData {
-  return async (context) => {
-    const payload = new MarketConvertV1InstructionBuilder()
-      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
-      .set_admin_account_idx(optionalAccountIndex(context, args.adminAccountBytes))
-      .set_reserved0(0)
-      .build();
-    return buildPerpInstruction('market_convert_v1', payload);
+    return buildPerpInstruction('market_set_fees', payload);
   };
 }
 
@@ -3490,10 +3760,9 @@ const PERP_ACCOUNT_KIND: Record<number, string> = {
   [PERP_ACCOUNT_TYPE_MARGIN]: 'margin',
   [PERP_ACCOUNT_TYPE_ORDER_ARENA]: 'order arena',
   [PERP_ACCOUNT_TYPE_CBOOK]: 'cbook',
-  [PERP_ACCOUNT_TYPE_MARKET_V2]: 'market (v2)',
   [PERP_ACCOUNT_TYPE_PLATFORM_CONFIG]: 'platform config',
-  [PERP_ACCOUNT_TYPE_MARKET_V3]: 'market (v3)',
   [PERP_ACCOUNT_TYPE_MARK]: 'mark',
+  [PERP_ACCOUNT_TYPE_MARKET_CONFIG]: 'market config',
 };
 
 /** The discriminator of a perp program account (its first byte); null for
@@ -3503,9 +3772,8 @@ export function perpAccountType(accountOrData: Account | Uint8Array): number | n
   return data.length ? data[0] : null;
 }
 
-function perpPayload(data: Uint8Array, accountType: number | readonly number[], what: string): Uint8Array {
-  const accepted = typeof accountType === 'number' ? [accountType] : accountType;
-  if (!accepted.includes(data[0]!)) {
+function perpPayload(data: Uint8Array, accountType: number, what: string): Uint8Array {
+  if (data[0] !== accountType) {
     const found = data.length ? PERP_ACCOUNT_KIND[data[0]] ?? `account type ${data[0]}` : 'empty data';
     throw new Error(`account is not a perp ${what} account (${found})`);
   }
@@ -3524,6 +3792,7 @@ export function parsePerpExchangeMetaAccount(accountOrData: Account | Uint8Array
     statusFlags: parsed.get_status_flags(),
     tokenProgram: pubkeyViewToAddress(parsed.get_token_program_pubkey()),
     exchangeAdmin: pubkeyViewToAddress(parsed.get_exchange_admin_pubkey()),
+    configBounds: configBoundsFromView(parsed.get_config_bounds()),
   };
 }
 
@@ -3531,25 +3800,18 @@ export function parsePerpExchangeMetaAccount(accountOrData: Account | Uint8Array
     PERP_MARKET_ACCOUNT_SIZE bytes read on their own). */
 export function parsePerpMarketAccount(accountOrData: Account | Uint8Array): PerpMarket {
   const data = accountData(accountOrData, 'perp market account');
-  const payload = perpPayload(data, PERP_MARKET_ACCOUNT_TYPES, 'market');
+  const payload = perpPayload(data, PERP_ACCOUNT_TYPE_MARKET, 'market');
   if (data.length < PERP_MARKET_ACCOUNT_SIZE) {
     throw new Error(`perp market account must be at least ${PERP_MARKET_ACCOUNT_SIZE} bytes`);
   }
-  const header = payload.subarray(0, PERP_MARKET_ACCOUNT_SIZE - 1);
-  const parsed =
-    data[0] === PERP_ACCOUNT_TYPE_MARKET_V3 ? MarketV3AccountPayload.from_array(header)
-    : data[0] === PERP_ACCOUNT_TYPE_MARKET_V2 ? MarketV2AccountPayload.from_array(header)
-    : MarketAccountPayload.from_array(header);
+  const parsed = MarketAccountPayload.from_array(payload.subarray(0, PERP_MARKET_ACCOUNT_SIZE - 1));
   if (!parsed) throw new Error('perp market account data is malformed');
   return marketFromView(parsed);
 }
 
-/** Every market header layout: v1 (2), v2 (6) and v3 (8). */
-export const PERP_MARKET_ACCOUNT_TYPES: readonly number[] = [PERP_ACCOUNT_TYPE_MARKET, PERP_ACCOUNT_TYPE_MARKET_V2, PERP_ACCOUNT_TYPE_MARKET_V3];
-
-/** Whether an account type is a market (seat arena), v1, v2 or v3. */
+/** Whether an account type is a market (seat arena). */
 export function perpIsMarketAccountType(accountType: number | null | undefined): boolean {
-  return accountType === PERP_ACCOUNT_TYPE_MARKET || accountType === PERP_ACCOUNT_TYPE_MARKET_V2 || accountType === PERP_ACCOUNT_TYPE_MARKET_V3;
+  return accountType === PERP_ACCOUNT_TYPE_MARKET;
 }
 
 function platformParamsFromView(view: PlatformParams): PerpPlatformParams {
@@ -3565,7 +3827,7 @@ function platformParamsFromView(view: PlatformParams): PerpPlatformParams {
 
 const PERP_ZERO_ADDRESS = Pubkey.from(new Uint8Array(32)).toThruFmt();
 
-/** The platform config (account type 7, PERP_PLATFORM_CONFIG_ACCOUNT_SIZE bytes). */
+/** The platform config (PERP_PLATFORM_CONFIG_ACCOUNT_SIZE bytes). */
 export function parsePerpPlatformConfigAccount(accountOrData: Account | Uint8Array): PerpPlatformConfig {
   const data = accountData(accountOrData, 'perp platform config account');
   const payload = perpPayload(data, PERP_ACCOUNT_TYPE_PLATFORM_CONFIG, 'platform config');
@@ -3576,6 +3838,7 @@ export function parsePerpPlatformConfigAccount(accountOrData: Account | Uint8Arr
   if (!view) throw new Error('perp platform config account data is malformed');
   const pendingAdmin = pubkeyViewToAddress(view.get_pending_admin());
   const activationNs = view.get_activation_ns();
+  const boundsActivationNs = view.get_bounds_activation_ns();
   return {
     admin: pubkeyViewToAddress(view.get_admin()),
     pendingAdmin: pendingAdmin === PERP_ZERO_ADDRESS ? null : pendingAdmin,
@@ -3584,6 +3847,9 @@ export function parsePerpPlatformConfigAccount(accountOrData: Account | Uint8Arr
     activationNs,
     claimedTotal: view.get_claimed_total(),
     createdNs: view.get_created_ns(),
+    bounds: configBoundsFromView(view.get_bounds()),
+    pendingBounds: boundsActivationNs === 0n ? null : configBoundsFromView(view.get_pending_bounds()),
+    boundsActivationNs,
   };
 }
 
@@ -3613,16 +3879,11 @@ export function parsePerpSeatArenaAccount(accountOrData: Account | Uint8Array): 
   seats: PerpSeatEntry[];
 } {
   const data = accountData(accountOrData, 'perp seat arena account');
-  const payload = perpPayload(data, PERP_MARKET_ACCOUNT_TYPES, 'market');
+  const payload = perpPayload(data, PERP_ACCOUNT_TYPE_MARKET, 'market');
   if (data.length < PERP_SEAT_ARENA_ENTRIES_OFFSET) {
     throw new Error(`perp seat arena must be at least ${PERP_SEAT_ARENA_ENTRIES_OFFSET} bytes`);
   }
-  /* The market header's layout follows its account type (v1, v2 or v3), as
-     in parsePerpMarketAccount. */
-  const parsed =
-    data[0] === PERP_ACCOUNT_TYPE_MARKET_V3 ? SeatArenaV3Account.from_array(payload)
-    : data[0] === PERP_ACCOUNT_TYPE_MARKET_V2 ? SeatArenaV2Account.from_array(payload)
-    : SeatArenaAccount.from_array(payload);
+  const parsed = SeatArenaAccount.from_array(payload);
   if (!parsed) throw new Error('perp seat arena account data is malformed');
   const { slots, entries: seats } = activeArenaSlots(parsed.get_entries_length(), (idx) => {
     const entry = parsed.get_entries_at(idx);
@@ -3692,7 +3953,6 @@ function activeArenaSlots<T>(
   return { slots, entries };
 }
 
-
 export function parsePerpCbookAccount(accountOrData: Account | Uint8Array): PerpCbook {
   const data = accountData(accountOrData, 'perp cbook account');
   const payload = perpPayload(data, PERP_ACCOUNT_TYPE_CBOOK, 'cbook');
@@ -3761,37 +4021,19 @@ export function perpSeatOrders(seat: PerpSeatEntry, arena: { slots: PerpArenaSlo
   return orders;
 }
 
-/** A FEE event's size before the platform fields were appended (the u64
-    type, then 176 payload bytes), and after (104 more). */
-export const PERP_FEE_EVENT_LEGACY_SIZE = 8 + 176;
-export const PERP_FEE_EVENT_SIZE = PERP_FEE_EVENT_LEGACY_SIZE + 104;
+/** The FEE event's size (the u64 type, then the payload). */
+export const PERP_FEE_EVENT_SIZE = 8 + 280;
 /** The PLATFORM event's size (tn_perp_event_platform_t). */
 export const PERP_PLATFORM_EVENT_SIZE = 200;
 
-/** A FEE event from before the platform fields, zero-extended to the
-    current layout (its makerFeePpm is then fixed up from the rebate). */
-function perpLegacyFeeEvent(data: Uint8Array): Uint8Array | null {
-  if (data.length !== PERP_FEE_EVENT_LEGACY_SIZE) return null;
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  if (view.getBigUint64(0, true) !== BigInt(PERP_EVENT_FEE)) return null;
-  const out = new Uint8Array(PERP_FEE_EVENT_SIZE);
-  out.set(data);
-  return out;
-}
-
 export function parsePerpEvent(data: Uint8Array): ParsedPerpEvent {
-  const legacyFee = perpLegacyFeeEvent(data);
-  if (legacyFee) {
-    const event = parsePerpEvent(legacyFee);
-    if (event.variant !== 'fee') throw new Error('perp fee event payload is malformed');
-    return { ...event, payload: data.slice(8), makerFeePpm: 0 - event.makerRebatePpm };
-  }
   const parsed = PerpEvent.from_array(data);
   if (!parsed) throw new Error('perp event data is malformed');
-  const variant = parsed.payloadVariant();
-  if (!variant) throw new Error('perp event type is unknown');
   const eventType = parsed.get_event_type();
+  /* payload() finds the variant itself; looking it up first would search
+     the descriptors twice per event. */
   const payload = parsed.payload();
+  const variant = payload.variant() as NonNullable<ReturnType<typeof parsed.payloadVariant>>;
   const base = { eventType, variant: variant.name, payload: payload.bytes() };
 
   switch (variant.name) {
@@ -3801,6 +4043,17 @@ export function parsePerpEvent(data: Uint8Array): ParsedPerpEvent {
       return {
         ...base,
         variant: 'seat_assigned',
+        seatIndex: event.get_seat_idx(),
+        seatAuthority: pubkeyViewToAddress(event.get_seat_authority()),
+        market: pubkeyViewToAddress(event.get_market()),
+      };
+    }
+    case 'seat_closed': {
+      const event = payload.asSeatClosed();
+      if (!event) throw new Error('perp seat_closed event payload is malformed');
+      return {
+        ...base,
+        variant: 'seat_closed',
         seatIndex: event.get_seat_idx(),
         seatAuthority: pubkeyViewToAddress(event.get_seat_authority()),
         market: pubkeyViewToAddress(event.get_market()),
@@ -4102,6 +4355,24 @@ export function parsePerpEvent(data: Uint8Array): ParsedPerpEvent {
         balance: event.get_balance(),
       };
     }
+    case 'market_config': {
+      const event = payload.asMarketConfig();
+      if (!event) throw new Error('perp market_config event payload is malformed');
+      const kind = PERP_EVENT_MARKET_CONFIG_KINDS[event.get_kind() - 1];
+      if (!kind) throw new Error(`unknown perp market config event kind ${event.get_kind()}`);
+      return {
+        ...base,
+        variant: 'market_config',
+        kind,
+        status: event.get_status(),
+        market: pubkeyViewToAddress(event.get_market()),
+        actor: pubkeyViewToAddress(event.get_actor()),
+        subject: pubkeyViewToAddress(event.get_subject()),
+        effectiveNs: event.get_effective_ns(),
+        seq: event.get_seq(),
+        bundle: configBundleFromView(event.get_bundle()),
+      };
+    }
     case 'margin': {
       const event = payload.asMargin();
       if (!event) throw new Error('perp margin event payload is malformed');
@@ -4134,7 +4405,6 @@ export function parsePerpEvent(data: Uint8Array): ParsedPerpEvent {
   }
 }
 
-
 export function assertPerpSeatIndex(value: number, label = 'seatIndex'): number {
   if (!Number.isSafeInteger(value) || value < 1 || value >= PERP_NULL_INDEX) {
     throw new Error(`${label} must be an integer between 1 and ${PERP_NULL_INDEX - 1}`);
@@ -4149,15 +4419,17 @@ export function assertPerpSeatIndex(value: number, label = 'seatIndex'): number 
    ceil((PERP_ACCOUNT_META_SIZE + data_sz) / PERP_STATE_UNIT_SIZE) after
    minus before (tn_account_state_units, tn_compute_state_unit_consumption)
    and fails the transaction with SU_EXHAUSTED when the sum exceeds the
-   requested units.  An order transaction creates no account (seats and
-   order entries live in fixed-size arenas), but resting an order outside
-   a side's circular book grows that cbook account (obook_post_tmpl.h):
+   requested units.  An order transaction creates no account, but resting
+   an order outside a side's circular book grows that cbook account
+   (obook_post_tmpl.h), and resting one in a full order arena grows the
+   arena (perpArenaGrowth):
 
      - an empty side (best price unset) takes the price as its best, no growth;
      - a price p ticks behind the best grows when p >= level count, to p + 1 levels;
      - a price p ticks ahead of the best grows when p >= level count, to
        level count + p levels (the resting orders keep their prices);
-     - growth is to max(required, 2 * level count), capped at
+     - growth is to max(required, 2 * level count), the doubling capped at
+       the market's span (priceCap / tickSize + 1 levels) and the result at
        PERP_CBOOK_MAX_SIZE; a price that needs more fails with
        OVER_MAX_PRICE.
 
@@ -4189,7 +4461,7 @@ export interface PerpCbookSideState {
 /** The side after resting one order at `priceInTicks` (cbook ticks), as
     bids_post_order_entry / asks_post_order_entry leave it. Matching is not
     modelled: the order rests in full, which never needs fewer levels. */
-export function perpCbookAfterPost(side: PerpCbookSideState, priceInTicks: bigint): PerpCbookSideState {
+export function perpCbookAfterPost(side: PerpCbookSideState, priceInTicks: bigint, spanLevels?: bigint): PerpCbookSideState {
   const { levelCount, bestPriceInTicks: best } = side;
   if (best === PERP_CBOOK_EMPTY_PRICE_IN_TICKS) return { levelCount, bestPriceInTicks: priceInTicks };
   const count = BigInt(levelCount);
@@ -4207,8 +4479,9 @@ export function perpCbookAfterPost(side: PerpCbookSideState, priceInTicks: bigin
     if (required > max) {
       throw new Error(`order price is ${required} levels from the book, more than a cbook can hold (${PERP_CBOOK_MAX_SIZE})`);
     }
-    const doubled = levelCount ? minBig(count * 2n, max) : 1n;
-    next = Number(required > doubled ? required : doubled);
+    let doubled = levelCount ? minBig(count * 2n, max) : 1n;
+    if (spanLevels !== undefined && doubled > spanLevels) doubled = spanLevels;
+    next = Number(minBig(required > doubled ? required : doubled, max));
   }
   return { levelCount: next, bestPriceInTicks: minBig(best, priceInTicks) };
 }
@@ -4228,6 +4501,10 @@ export function perpOrderTypeCanRest(orderType: PerpOrderType): boolean {
 export interface PerpOrderStateUnitsArgs {
   /** The market's tick size in quote atoms. */
   tickSize: bigint;
+  /** The market's price cap: a cbook doubles at most to its span (priceCap
+      / tickSize + 1 levels).  Without it the doubling is not capped, which
+      never requests fewer units. */
+  priceCap?: bigint;
   /** Current cbooks; null when a side could not be read, which then adds
       no units and marks the estimate incomplete. */
   bidsCbook: PerpCbookHeader | null;
@@ -4240,11 +4517,17 @@ export interface PerpOrderStateUnitsArgs {
   cancels?: readonly { orderEntryIndex: number }[];
   /** Orders in transaction order: side, type (default gtc) and price in quote atoms. */
   orders: readonly { side: PerpOrderSide; orderType?: PerpOrderType; price: bigint }[];
+  /** The order arena's fill (perpArenaFill): every order that can rest
+      takes an entry, a cancel gives one back, and a full arena grows.
+      Without it arena growth is not counted. */
+  orderArena?: PerpArenaFill;
 }
 
 export interface PerpOrderStateUnitsEstimate {
   /** State units to request. */
   stateUnits: number;
+  /** The order arena's capacity before and after (absent without orderArena). */
+  orderArena?: { capacityBefore: number; capacityAfter: number };
   /** Level counts before and after, per side (null when unread). */
   bids: { levelsBefore: number; levelsAfter: number } | null;
   asks: { levelsBefore: number; levelsAfter: number } | null;
@@ -4271,7 +4554,8 @@ export function estimatePerpOrderStateUnits(args: PerpOrderStateUnitsArgs): Perp
       ? perpCbookAfterCancels(cbook, restingOrders.filter((order) => order.levelAccountIndex === levelAccountIndex), cancelled)
       : { levelCount: cbook.levelCount, bestPriceInTicks: cbook.bestPriceInTicks };
     let state = start;
-    for (const order of orders) state = perpCbookAfterPost(state, perpCbookPriceInTicks(orderSide, order.price, args.tickSize));
+    const span = args.priceCap === undefined ? undefined : args.priceCap / args.tickSize + 1n;
+    for (const order of orders) state = perpCbookAfterPost(state, perpCbookPriceInTicks(orderSide, order.price, args.tickSize), span);
     return { levelsBefore: start.levelCount, levelsAfter: state.levelCount };
   };
   const bids = side('buy', args.bidsCbook);
@@ -4280,7 +4564,122 @@ export function estimatePerpOrderStateUnits(args: PerpOrderStateUnitsArgs): Perp
     levels
       ? perpAccountStateUnits(perpCbookAccountSize(levels.levelsAfter)) - perpAccountStateUnits(perpCbookAccountSize(levels.levelsBefore))
       : 0;
-  return { stateUnits: growth(bids) + growth(asks), bids, asks, complete };
+  let arenaUnits = 0;
+  let orderArena: PerpOrderStateUnitsEstimate['orderArena'];
+  if (args.orderArena) {
+    /* Matching is not modelled: every order that can rest takes an entry
+       (fills only free entries, never take more). */
+    const resting = args.orders.filter((order) => perpOrderTypeCanRest(order.orderType ?? 'gtc')).length;
+    const fill = { ...args.orderArena, freeEntries: args.orderArena.freeEntries + cancelled.size };
+    const grown = perpArenaGrowth('order', fill, resting);
+    arenaUnits = grown.stateUnits;
+    orderArena = { capacityBefore: fill.capacity, capacityAfter: grown.capacityAfter };
+  }
+  return { stateUnits: growth(bids) + growth(asks) + arenaUnits, bids, asks, complete, ...(orderArena ? { orderArena } : {}) };
+}
+
+/* Arenas (arena_tmpl.h, utils/seat_entry.h, utils/order_entry.h).  An arena
+   account holds a prefix (the market header for seats, the discriminator
+   padded to 8 for orders), the arena header (one entry long) and its
+   entries.  Its capacity is what the program interprets from the account
+   size, floor((size - prefix - entry) / entry); entries 1..capacity - 1 are
+   usable.  A full arena (empty free list: header nextEntryIndex 0) grows
+   when an entry is needed, to min(2 * capacity, PERP_MAX_ARENA_CAPACITY),
+   paid by that transaction (perp_arena_grow); at the maximum it fails with
+   ARENA_FULL. */
+
+export type PerpArenaKind = 'seat' | 'order';
+
+const PERP_ARENA_LAYOUT: Readonly<Record<PerpArenaKind, { meta: number; entry: number }>> = {
+  seat: { meta: PERP_SEAT_ARENA_ENTRIES_OFFSET, entry: PERP_SEAT_ENTRY_SIZE },
+  order: { meta: PERP_ORDER_ARENA_ENTRIES_OFFSET, entry: PERP_ORDER_ENTRY_SIZE },
+};
+
+/** An arena's capacity and how many entries it can hand out before it grows. */
+export interface PerpArenaFill {
+  capacity: number;
+  /** Free entries: exact from a whole arena (perpArenaFillFromArena), a
+      lower bound from the header alone (0 when full, else 1). */
+  freeEntries: number;
+}
+
+/** The account size of an arena of `capacity` entries (*_interpret_arena_account_size_unchecked). */
+export function perpArenaAccountSize(kind: PerpArenaKind, capacity: number): number {
+  const { meta, entry } = PERP_ARENA_LAYOUT[kind];
+  return meta + capacity * entry;
+}
+
+/** The capacity the program interprets from an arena account's size. */
+export function perpArenaCapacity(kind: PerpArenaKind, dataSize: number): number {
+  const { meta, entry } = PERP_ARENA_LAYOUT[kind];
+  return dataSize <= meta ? 0 : Math.floor((dataSize - meta) / entry);
+}
+
+/** The capacity a full arena grows to (perp_arena_grow), or null at the maximum. */
+export function perpArenaNextCapacity(capacity: number): number | null {
+  if (capacity >= PERP_MAX_ARENA_CAPACITY) return null;
+  return capacity > PERP_MAX_ARENA_CAPACITY / 2 ? PERP_MAX_ARENA_CAPACITY : capacity * 2;
+}
+
+/** The fill from the arena's size and header alone (a short read): full
+    when the free list is empty, else at least one free entry. */
+export function perpArenaFillFromHeader(kind: PerpArenaKind, dataSize: number, header: Pick<PerpArenaHeader, 'nextEntryIndex'>): PerpArenaFill {
+  return { capacity: perpArenaCapacity(kind, dataSize), freeEntries: header.nextEntryIndex === 0 ? 0 : 1 };
+}
+
+/** Bytes from the start of an arena account through its arena header: a
+    read of this many bytes (dataSlice offset 0) is what parsePerpArenaFill
+    needs (for a seat arena, the market header too). */
+export function perpArenaHeadSize(kind: PerpArenaKind): number {
+  return PERP_ARENA_LAYOUT[kind].meta;
+}
+
+/** The fill of an arena from its first perpArenaHeadSize(kind) bytes (or
+    the whole account) and the account's data size (an Account carries it;
+    give dataSize for raw bytes of the whole account). */
+export function parsePerpArenaFill(kind: PerpArenaKind, accountOrData: Account | Uint8Array, dataSize?: number): PerpArenaFill {
+  const data = accountData(accountOrData, `perp ${kind} arena`);
+  const meta = PERP_ARENA_LAYOUT[kind].meta;
+  if (data.length < meta) throw new Error(`perp ${kind} arena head must be at least ${meta} bytes`);
+  const expected = kind === 'seat' ? PERP_ACCOUNT_TYPE_MARKET : PERP_ACCOUNT_TYPE_ORDER_ARENA;
+  if (data[0] !== expected) throw new Error(`not a perp ${kind} arena (account type ${data[0]})`);
+  const size = dataSize ?? (accountOrData instanceof Uint8Array ? data.length : accountOrData.meta?.dataSize ?? data.length);
+  /* The header ends the head: next_entry_idx u32, then free_magic u64. */
+  const nextEntryIndex = new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(meta - 12, true);
+  return perpArenaFillFromHeader(kind, size, { nextEntryIndex });
+}
+
+/** The exact fill of a whole arena: its usable entries less the active ones. */
+export function perpArenaFillFromArena(arena: { slots: PerpArenaSlots<unknown>; header: Pick<PerpArenaHeader, 'nextEntryIndex'> }): PerpArenaFill {
+  const capacity = arena.slots.length;
+  if (arena.header.nextEntryIndex === 0) return { capacity, freeEntries: 0 };
+  let active = 0;
+  arena.slots.forEach(() => active++);
+  return { capacity, freeEntries: Math.max(capacity - 1 - active, 1) };
+}
+
+/** The state units to request for `entries` new entries in an arena of
+    this fill: each one taken from an empty free list grows it first, up to
+    PERP_MAX_ARENA_CAPACITY.  A worst-case estimate, never a verdict: a
+    header-only fill undercounts the free entries and an order that fills
+    in full takes none, so at the maximum it requests nothing more and
+    leaves the decision (ARENA_FULL or not) to the program. */
+export function perpArenaGrowth(kind: PerpArenaKind, fill: PerpArenaFill, entries: number): { stateUnits: number; capacityAfter: number } {
+  let capacity = fill.capacity;
+  let free = fill.freeEntries;
+  for (let i = 0; i < entries; i++) {
+    if (free <= 0) {
+      const next = perpArenaNextCapacity(capacity);
+      if (next === null) break;
+      free += next - capacity;
+      capacity = next;
+    }
+    free--;
+  }
+  return {
+    stateUnits: perpAccountStateUnits(perpArenaAccountSize(kind, capacity)) - perpAccountStateUnits(perpArenaAccountSize(kind, fill.capacity)),
+    capacityAfter: capacity,
+  };
 }
 
 /** The side's best after `cancelled` entries leave it: when the best level
@@ -4356,11 +4755,10 @@ function liquidationSideFromValue(value: number): 'long' | 'short' {
 /** Every parser goes through here, so a header whose margin fields decode
     as nonsense fails to parse instead of yielding a market nothing can
     margin against. */
-function marketFromView(view: MarketAccountPayload | MarketV2AccountPayload | MarketV3AccountPayload): PerpMarket {
-  const v3 = view instanceof MarketV3AccountPayload;
-  const v2 = v3 || view instanceof MarketV2AccountPayload;
-  const makerFeePpm = v2 ? (view as MarketV2AccountPayload).get_maker_fee_ppm() : 0 - (view as MarketAccountPayload).get_maker_rebate_ppm();
-  const feeFlags = v2 ? (view as MarketV2AccountPayload).get_fee_flags() : 0;
+function marketFromView(view: MarketAccountPayload): PerpMarket {
+  const feeFlags = view.get_fee_flags();
+  const pendingAuthority = pubkeyViewToAddress(view.get_pending_authority());
+  const pendingAuthorityProposer = pubkeyViewToAddress(view.get_pending_authority_proposer());
   const pendingMaker = (feeFlags & PERP_MARKET_FEE_FLAG_PENDING_MAKER) !== 0;
   return assertPerpMarketHeader({
     statusFlags: view.get_status_flags(),
@@ -4412,6 +4810,7 @@ function marketFromView(view: MarketAccountPayload | MarketV2AccountPayload | Ma
       badDebtBoth: view.get_bad_debt_both(),
       lossOffsetLong: joinI128(view.get_loss_offset_long_lo(), view.get_loss_offset_long_hi()),
       lossOffsetShort: joinI128(view.get_loss_offset_short_lo(), view.get_loss_offset_short_hi()),
+      ifLiqCapBps: view.get_if_liq_cap_bps(),
     },
     fees: {
       takerFeePpm: view.get_taker_fee_ppm(),
@@ -4421,22 +4820,51 @@ function marketFromView(view: MarketAccountPayload | MarketV2AccountPayload | Ma
       pendingTakerFeePpm: view.get_pending_taker_fee_ppm(),
       pendingBuilderFeeCapPpm: view.get_pending_builder_fee_cap_ppm(),
       pendingActivationNs: view.get_pending_activation_ns(),
-      makerRebatePpm: Math.max(0, -makerFeePpm),
-      makerFeePpm,
+      makerFeePpm: view.get_maker_fee_ppm(),
       pendingMaker,
-      pendingMakerFeePpm: v2 && pendingMaker ? (view as MarketV2AccountPayload).get_pending_maker_fee_ppm() : 0,
+      pendingMakerFeePpm: pendingMaker ? view.get_pending_maker_fee_ppm() : 0,
       platformBound: (feeFlags & PERP_MARKET_FEE_FLAG_BOUND) !== 0,
-      platformFeeBalance: v2 ? (view as MarketV2AccountPayload).get_platform_fee_balance() : 0n,
-      accountType: v3 ? PERP_ACCOUNT_TYPE_MARKET_V3 : v2 ? PERP_ACCOUNT_TYPE_MARKET_V2 : PERP_ACCOUNT_TYPE_MARKET,
+      platformFeeBalance: view.get_platform_fee_balance(),
     },
-    markSource: v3 ? (view as MarketV3AccountPayload).get_mark_source() : 0,
+    markSource: view.get_mark_source(),
+    mmRampFromBps: view.get_mm_ramp_from_bps(),
+    mmRampStartNs: view.get_mm_ramp_start_ns(),
+    mmRampEndNs: view.get_mm_ramp_end_ns(),
+    configFlags: view.get_config_flags(),
+    maxOpenInterestLots: view.get_max_open_interest_lots(),
+    positionBoundLots: view.get_position_bound_lots(),
+    fundingRoundNs: view.get_funding_round_ns(),
+    fundingSampleNs: view.get_funding_sample_ns(),
+    oracleCooldownUntilNs: view.get_oracle_cooldown_until_ns(),
+    pendingAuthority: pendingAuthority === PERP_ZERO_ADDRESS ? null : pendingAuthority,
+    pendingAuthorityProposer: pendingAuthority === PERP_ZERO_ADDRESS || pendingAuthorityProposer === PERP_ZERO_ADDRESS ? null : pendingAuthorityProposer,
+    seatBond: view.get_seat_bond(),
+    maxOrdersPerSeat: view.get_max_orders_per_seat(),
+    fundingForfeit: view.get_funding_forfeit(),
+    seatBondBalance: view.get_seat_bond_balance(),
   });
+}
+
+/** Why market_authority_propose by this signer would be refused
+    (CONFIG_UNAUTHORIZED), or null: a recovery nomination pending from the
+    current venue admin is replaced or cleared only by that admin. */
+export function perpAuthorityProposeProblem(
+  market: Pick<PerpMarket, 'pendingAuthority' | 'pendingAuthorityProposer'>,
+  venueAdmin: string,
+  signer: { marketAuthority: boolean; venueAdmin: boolean },
+): string | null {
+  if (!signer.marketAuthority && !signer.venueAdmin) return 'the signer is neither the market authority nor the venue admin (CONFIG_UNAUTHORIZED)';
+  if (!signer.venueAdmin && market.pendingAuthority && market.pendingAuthorityProposer === venueAdmin) {
+    return `the venue admin's nomination of ${market.pendingAuthority} is pending: only the venue admin replaces or cancels it (CONFIG_UNAUTHORIZED)`;
+  }
+  return null;
 }
 
 /** The set bits of a fill bitmap (bit i of word i / 64 = fill i), ascending. */
 function fillIndexes(words: readonly bigint[]): number[] {
   const out: number[] = [];
   words.forEach((word, w) => {
+    if (word === 0n) return;
     for (let bit = 0; bit < 64; bit++) if ((word >> BigInt(bit)) & 1n) out.push(w * 64 + bit);
   });
   return out;
@@ -4467,7 +4895,6 @@ export function assertPerpMarketHeader(market: PerpMarket): PerpMarket {
   return market;
 }
 
-
 function arenaHeaderFromView(view: SeatArenaHeader | OrderArenaHeader): PerpArenaHeader {
   return { nextEntryIndex: view.get_next_entry_idx(), freeMagic: view.get_free_magic() };
 }
@@ -4490,6 +4917,8 @@ function seatEntryFromView(view: SeatEntryView, seatIndex: number): PerpSeatEntr
     fundingSnapshot: joinI128(view.get_funding_snapshot_lo(), view.get_funding_snapshot_hi()),
     fundingCarry: view.get_funding_carry(),
     ...perpSeatFeeFields(view.get_flags()),
+    openOrders: perpSeatOpenOrders(view.get_flags()),
+    ...(perpSeatIsBonded(view.get_flags()) ? { bonded: true } : {}),
   };
 }
 
@@ -4565,7 +4994,6 @@ function u16le(value: number): Uint8Array {
   return bytes;
 }
 
-
 function ceilDiv(numerator: bigint, denominator: bigint): bigint {
   if (denominator <= 0n) throw new Error('division by a non-positive denominator');
   if (numerator <= 0n) return -((-numerator) / denominator);
@@ -4609,7 +5037,30 @@ function recordBuilderTerms(args: Pick<PerpMarketRecordArgs, 'seatIndex' | 'seat
   return { builderSeatIndex, builderFeePpm };
 }
 
-/** 1 <= maintenance < initial <= 10000, liquidation fee <= 10000 (market create validation). */
+/** Why a price cap / tick pair is refused (market_book_span_valid), or undefined. */
+export function perpBookSpanProblem(priceCap: bigint, tickSize: bigint): string | undefined {
+  if (tickSize <= 0n || priceCap <= 0n) return 'priceCap and tickSize must be nonzero';
+  if (priceCap % tickSize !== 0n) return 'priceCap must be a multiple of tickSize';
+  if (priceCap / tickSize > PERP_MAX_BOOK_LEVELS) {
+    return `priceCap / tickSize must be at most ${PERP_MAX_BOOK_LEVELS} levels (got ${priceCap / tickSize}): coarsen the tick or lower the cap`;
+  }
+  return undefined;
+}
+
+function assertBookSpan(priceCap: bigint, tickSize: bigint): void {
+  const problem = perpBookSpanProblem(priceCap, tickSize);
+  if (problem) throw new Error(problem);
+}
+
+/** A per-seat resting order cap: 1..PERP_MAX_ORDERS_PER_SEAT (0 too when zeroDefault: market_create's default). */
+function assertOrdersPerSeat(value: number, zeroDefault: boolean): number {
+  if (!Number.isInteger(value) || value < (zeroDefault ? 0 : 1) || value > PERP_MAX_ORDERS_PER_SEAT) {
+    throw new Error(`maxOrdersPerSeat must be ${zeroDefault ? 0 : 1}..${PERP_MAX_ORDERS_PER_SEAT}`);
+  }
+  return value;
+}
+
+/** 1 <= maintenance < initial <= 10000, liquidation fee < maintenance (market create validation). */
 function assertMarginParams(params: PerpMarginParams): void {
   assertBps(params.initialMarginBps, 'initialMarginBps');
   assertBps(params.maintenanceMarginBps, 'maintenanceMarginBps');
@@ -4617,6 +5068,7 @@ function assertMarginParams(params: PerpMarginParams): void {
   if (params.maintenanceMarginBps < 1 || params.maintenanceMarginBps >= params.initialMarginBps) {
     throw new Error('maintenanceMarginBps must satisfy 1 <= maintenance < initialMarginBps');
   }
+  if (params.liquidationFeeBps >= params.maintenanceMarginBps) throw new Error('liquidationFeeBps must be below maintenanceMarginBps');
 }
 
 function assertOracleParams(params: PerpOracleParams): void {
@@ -4655,29 +5107,31 @@ function minBig(a: bigint, b: bigint): bigint {
   return a < b ? a : b;
 }
 
-
-/* Mark sources (math in ./mark.ts) ************************/
+/* Mark sources (tickets 33 and 37; math in ./mark.ts) ************************/
 
 /** The mark account's address: the program-defined address of seed
     sha256( "perp_mark" || market ) under the perp program. */
-export async function derivePerpMarkAccountAddress(args: {
+export function derivePerpMarkAccountAddress(args: {
   marketAddress: string;
   perpProgramAddress?: string;
 }): Promise<{ address: string; bytes: Uint8Array; seed: Uint8Array }> {
-  const seed = await sha256(new TextEncoder().encode(PERP_MARK_SEED_PREFIX), Pubkey.from(args.marketAddress).toBytes());
-  const derived = deriveProgramAddress({ programAddress: args.perpProgramAddress ?? PERP_PROGRAM_ADDRESS, seed, ephemeral: false });
-  return { address: derived.address, bytes: derived.bytes, seed };
+  return derivePerpSeededAddress(PERP_MARK_SEED_PREFIX, [Pubkey.from(args.marketAddress).toBytes()], args.perpProgramAddress);
 }
 
-/** The mark source of a market header (oracle for v1 and v2). */
+/** The mark source of a market header. */
 export function getMarkSource(market: Pick<PerpMarket, 'markSource'>): PerpMarkSourceName {
-  return PERP_MARK_SOURCE_NAMES[market.markSource ?? 0] ?? 'oracle';
+  return PERP_MARK_SOURCE_NAMES[market.markSource] ?? 'oracle';
 }
 
 /** Whether the market reads its mark from its mark account: its records
     then name the mark account (market.oracleFeed) where they name a feed. */
 export function perpMarketUsesMarkAccount(market: Pick<PerpMarket, 'markSource'>): boolean {
   return market.markSource === PERP_MARK_SOURCE_EMA_BOOK || market.markSource === PERP_MARK_SOURCE_DATED;
+}
+
+/** Whether an account type is a mark account. */
+export function perpIsMarkAccountType(accountType: number | null | undefined): boolean {
+  return accountType === PERP_ACCOUNT_TYPE_MARK;
 }
 
 export function parsePerpMarkAccount(accountOrData: Account | Uint8Array): PerpMarkState {
@@ -4692,6 +5146,7 @@ export function parsePerpMarkAccount(accountOrData: Account | Uint8Array): PerpM
     flags: v.get_flags(),
     moveCapBps: v.get_move_cap_bps(),
     basisCapBps: v.get_basis_cap_bps(),
+    basisRateBps: v.get_basis_rate_bps(),
     market: pubkeyViewToAddress(v.get_market()),
     creator: pubkeyViewToAddress(v.get_creator()),
     origin: new Uint8Array(data.subarray(72, 104)),
@@ -4732,6 +5187,9 @@ export function parsePerpMarkAccount(accountOrData: Account | Uint8Array): PerpM
     settlePrice: v.get_settle_price(),
     settledSeats: v.get_settled_seats(),
     settleShortLots: v.get_settle_short_lots(),
+    settleCursor: v.get_settle_cursor(),
+    settleProfit: v.get_settle_profit(),
+    settleHaircut: v.get_settle_haircut(),
   };
 }
 
@@ -4745,6 +5203,9 @@ export interface PerpMarkTerms {
   flags?: number;
   moveCapBps: number;
   basisCapBps?: number;
+  /** dated: the largest basis change per minute in bps of the index,
+      1..PERP_MARK_LIMITS.basisRateMaxBps; 0 or absent takes the default. */
+  basisRateBps?: number;
   maxMarkAgeNs: bigint;
   emaWindowNs?: bigint;
   impactNotional?: bigint;
@@ -4787,7 +5248,7 @@ export function createPerpMarkInitInstruction(args: PerpMarkInitArgs): Instructi
       .set_mark_account_idx(accountIndex(context, args.markAccountBytes))
       .set_move_cap_bps(args.moveCapBps)
       .set_basis_cap_bps(args.basisCapBps ?? 0)
-      .set_reserved0(0)
+      .set_basis_rate_bps(args.basisRateBps ?? 0)
       .set_max_mark_age_ns(args.maxMarkAgeNs)
       .set_ema_window_ns(args.emaWindowNs ?? 0n)
       .set_impact_notional(args.impactNotional ?? 0n)
@@ -4851,11 +5312,19 @@ export function createPerpGraduationAnnounceInstruction(args: {
 
 /** Permissionless: observe the target feed, start the blend when due, and
     finalize the switch to oracle once the blend ran and converged. */
-export function createPerpGraduationCrankInstruction(args: { marketRecordIndex: number; targetFeedAccountBytes: Uint8Array }): InstructionData {
+export function createPerpGraduationCrankInstruction(args: {
+  marketRecordIndex: number;
+  targetFeedAccountBytes: Uint8Array;
+  /** The market's config account, when its graduation carries a bundle
+      (market.configFlags & PERP_MARKET_CONFIG_FLAG_GRAD_BUNDLE): the final crank
+      applies it.  Absent = 0 (none). */
+  configAccountBytes?: Uint8Array;
+}): InstructionData {
   return async (context) => {
     const payload = new GraduationCrankInstructionBuilder()
       .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
       .set_target_feed_account_idx(accountIndex(context, args.targetFeedAccountBytes))
+      .set_config_account_idx(args.configAccountBytes ? accountIndex(context, args.configAccountBytes) : 0)
       .set_reserved0(0)
       .build();
     return buildPerpInstruction('graduation_crank', payload);
@@ -4863,7 +5332,11 @@ export function createPerpGraduationCrankInstruction(args: { marketRecordIndex: 
 }
 
 /** Permissionless, idempotent: after expiry close targetSeatIndex at the
-    settlement price (fee free) and cancel its orders. */
+    settlement price (fee free) and cancel its orders.  The first calls
+    after the price is fixed scan the arena (PERP_MARK_SETTLE_SCAN_SEATS
+    seats each) before any seat closes, so a keeper repeats it until the
+    seat is flat.  A winner pays its share of the shortfall insurance
+    cannot cover (perpMarkSettleHaircut).  Refused while paused. */
 export function createPerpSettleSeatInstruction(args: { marketRecordIndex: number; targetSeatIndex: number }): InstructionData {
   assertU32(args.targetSeatIndex, 'targetSeatIndex');
   return async () => {
@@ -4881,6 +5354,8 @@ export function createPerpMarkTightenInstruction(args: {
   marketRecordIndex: number;
   moveCapBps: number;
   basisCapBps: number;
+  /** dated: a lower basis rate (bps a minute); 0 or absent keeps it. */
+  basisRateBps?: number;
   stableRangeBps: number;
   blendWindowNs: bigint;
   minNoticeNs: bigint;
@@ -4892,7 +5367,7 @@ export function createPerpMarkTightenInstruction(args: {
       .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
       .set_move_cap_bps(args.moveCapBps)
       .set_basis_cap_bps(args.basisCapBps)
-      .set_reserved0(0)
+      .set_basis_rate_bps(args.basisRateBps ?? 0)
       .set_stable_range_bps(args.stableRangeBps)
       .set_reserved1(0)
       .set_blend_window_ns(args.blendWindowNs)
@@ -4931,5 +5406,1086 @@ export function createPerpMarketSeedInstruction(args: {
       .set_origin(origin)
       .build();
     return buildPerpInstruction('market_seed', payload);
+  };
+}
+
+/* Market config (utils/config.h, process/config.c) ****************************
+
+   Parsers, the bounds and timelock rules, a client-side preview of what the
+   program checks (perpConfigStage, perpConfigProposePreview), a per-field
+   diff with each field's class (perpConfigBundleDiff), and the builders. */
+
+/** The loosest config bounds: zero in every field. */
+export const PERP_CONFIG_BOUNDS_ZERO: Readonly<PerpConfigBounds> = Object.freeze({ timelockNs: 0n, oracleBandBps: 0, minImBps: 0 });
+
+function configBoundsFromView(view: ConfigBounds): PerpConfigBounds {
+  return { timelockNs: view.get_timelock_ns(), oracleBandBps: view.get_oracle_band_bps(), minImBps: view.get_min_im_bps() };
+}
+
+/** Why the program refuses bounds (config_bounds_valid), or null: a
+    timelock of at most PERP_CONFIG_TIMELOCK_MAX_NS, a band and a minimum
+    initial margin of at most 100%. */
+export function perpConfigBoundsProblem(bounds: PerpConfigBounds): string | null {
+  if (bounds.timelockNs < 0n || bounds.timelockNs > PERP_CONFIG_TIMELOCK_MAX_NS) return `timelockNs must be 0..${PERP_CONFIG_TIMELOCK_MAX_NS} (30 days)`;
+  if (!Number.isInteger(bounds.oracleBandBps) || bounds.oracleBandBps < 0 || bounds.oracleBandBps > Number(PERP_BPS_DENOMINATOR)) return `oracleBandBps must be 0..${PERP_BPS_DENOMINATOR}`;
+  if (!Number.isInteger(bounds.minImBps) || bounds.minImBps < 0 || bounds.minImBps > Number(PERP_BPS_DENOMINATOR)) return `minImBps must be 0..${PERP_BPS_DENOMINATOR}`;
+  return null;
+}
+
+/** The 16-byte tn_perp_config_bounds_t. */
+export function encodePerpConfigBounds(bounds: PerpConfigBounds): Uint8Array {
+  const problem = perpConfigBoundsProblem(bounds);
+  if (problem) throw new Error(problem);
+  return new ConfigBoundsBuilder()
+    .set_timelock_ns(bounds.timelockNs)
+    .set_oracle_band_bps(bounds.oracleBandBps)
+    .set_min_im_bps(bounds.minImBps)
+    .set_reserved0(0)
+    .build();
+}
+
+/** The oracle band as it applies (config_band_bps): 0 is the default. */
+export function perpConfigBandBps(bandBps: number): number {
+  return bandBps || PERP_CONFIG_ORACLE_BAND_DEFAULT_BPS;
+}
+
+/** Field by field the stricter of a and b (config_bounds_stricter): the
+    longer timelock, the narrower band, the higher minimum margin. */
+export function perpConfigBoundsStricter(a: PerpConfigBounds, b: PerpConfigBounds): PerpConfigBounds {
+  return {
+    timelockNs: b.timelockNs > a.timelockNs ? b.timelockNs : a.timelockNs,
+    oracleBandBps: perpConfigBandBps(b.oracleBandBps) < perpConfigBandBps(a.oracleBandBps) ? b.oracleBandBps : a.oracleBandBps,
+    minImBps: b.minImBps > a.minImBps ? b.minImBps : a.minImBps,
+  };
+}
+
+/** Whether some field of next is looser than in cur (config_bounds_loosens). */
+export function perpConfigBoundsLoosens(cur: PerpConfigBounds, next: PerpConfigBounds): boolean {
+  return next.timelockNs < cur.timelockNs || perpConfigBandBps(next.oracleBandBps) > perpConfigBandBps(cur.oracleBandBps) || next.minImBps < cur.minImBps;
+}
+
+/** Why exchange_config_set would refuse `next` over the venue's current
+    bounds, or null: the bounds must be valid and only tighten. */
+export function perpExchangeConfigSetProblem(cur: PerpConfigBounds, next: PerpConfigBounds): string | null {
+  const invalid = perpConfigBoundsProblem(next);
+  if (invalid) return invalid;
+  if (perpConfigBoundsLoosens(cur, next)) return 'venue bounds only tighten: a longer timelock, a narrower band, a higher minimum initial margin (CONFIG_BOUNDS_LOOSEN)';
+  return null;
+}
+
+/** The platform's bounds in effect at nowNs (platform_bounds): the pending
+    set once its activation time came. */
+export function perpPlatformConfigBounds(
+  config: Pick<PerpPlatformConfig, 'bounds' | 'pendingBounds' | 'boundsActivationNs'>,
+  nowNs: bigint,
+): PerpConfigBounds {
+  const activation = config.boundsActivationNs ?? 0n;
+  if (activation !== 0n && nowNs >= activation && config.pendingBounds) return config.pendingBounds;
+  return config.bounds ?? PERP_CONFIG_BOUNDS_ZERO;
+}
+
+/** The platform config's bounds after platform_bounds_set(request) at
+    nowNs: fields that tighten apply at once; when any field loosens, the
+    request waits the platform's (fee params) live timelock as the pending
+    set.  Null when the request is invalid. */
+export function perpPlatformBoundsAfterSet(
+  config: Pick<PerpPlatformConfig, 'bounds' | 'pendingBounds' | 'boundsActivationNs' | 'live'>,
+  request: PerpConfigBounds,
+  nowNs: bigint,
+): { bounds: PerpConfigBounds; pendingBounds: PerpConfigBounds | null; boundsActivationNs: bigint } | null {
+  if (perpConfigBoundsProblem(request)) return null;
+  const live = perpPlatformConfigBounds(config, nowNs);
+  const bounds = perpConfigBoundsStricter(live, request);
+  if (perpConfigBoundsLoosens(live, request)) return { bounds, pendingBounds: { ...request }, boundsActivationNs: nowNs + config.live.timelockNs };
+  return { bounds, pendingBounds: null, boundsActivationNs: 0n };
+}
+
+/** The bounds a config change of a market must meet (config_bounds_of): the
+    venue's, made stricter by the platform's (as in effect at nowNs) for a
+    market bound to the platform, whose transactions then name the platform
+    config. */
+export function perpEffectiveConfigBounds(
+  venueBounds: PerpConfigBounds,
+  platform: Pick<PerpPlatformConfig, 'bounds' | 'pendingBounds' | 'boundsActivationNs'> | null,
+  bound: boolean,
+  nowNs: bigint,
+): PerpConfigBounds {
+  if (!bound) return { ...venueBounds };
+  if (!platform) throw new Error('the market is bound to the platform: its config bounds need the platform config (PLATFORM_CONFIG_MISSING)');
+  return perpConfigBoundsStricter(venueBounds, perpPlatformConfigBounds(platform, nowNs));
+}
+
+/** The maintenance margin in effect at nowNs (market_mm_bps): during a ramp
+    (an MM increase) it moves linearly from mmRampFromBps to the market's
+    maintenanceMarginBps; outside one it is maintenanceMarginBps.  Every
+    margin and liquidation check of the program reads this value: pass
+    perpMarketAt(market, now) to the margin helpers. */
+export function perpMarketMmBps(market: Pick<PerpMarket, 'maintenanceMarginBps' | 'mmRampFromBps' | 'mmRampStartNs' | 'mmRampEndNs'>, nowNs: bigint): number {
+  if (nowNs >= market.mmRampEndNs) return market.maintenanceMarginBps;
+  if (nowNs <= market.mmRampStartNs) return market.mmRampFromBps;
+  const from = BigInt(market.mmRampFromBps);
+  const to = BigInt(market.maintenanceMarginBps);
+  /* The program's u64 arithmetic: from < to during a ramp. */
+  return Number(from + ((to - from) * (nowNs - market.mmRampStartNs)) / (market.mmRampEndNs - market.mmRampStartNs));
+}
+
+/** The market as the program's margin and liquidation checks read it at
+    nowNs: maintenanceMarginBps is the MM in effect (perpMarketMmBps).  The
+    same object when no ramp is in progress. */
+export function perpMarketAt<T extends Pick<PerpMarket, 'maintenanceMarginBps' | 'mmRampFromBps' | 'mmRampStartNs' | 'mmRampEndNs'>>(market: T, nowNs: bigint): T {
+  const mm = perpMarketMmBps(market, nowNs);
+  return mm === market.maintenanceMarginBps ? market : { ...market, maintenanceMarginBps: mm };
+}
+
+/** The most lots a seat may hold or rest on one side for the notional
+    bounds (market_position_bound_lots): maxPositionLots, or more after it
+    was lowered over positions it no longer admits. */
+export function perpMarketPositionBoundLots(market: Pick<PerpMarket, 'maxPositionLots' | 'positionBoundLots'>): bigint {
+  return market.positionBoundLots > market.maxPositionLots ? market.positionBoundLots : market.maxPositionLots;
+}
+
+/** The market's funding round and premium sample intervals
+    (funding_round_ns / funding_sample_ns: 0 = an hour / a minute). */
+export function perpFundingIntervals(market: PerpFundingIntervalMarket): { roundNs: bigint; sampleNs: bigint } {
+  return { roundNs: market.fundingRoundNs || PERP_FUNDING_ROUND_NS, sampleNs: market.fundingSampleNs || PERP_FUNDING_SAMPLE_NS };
+}
+
+/** Why a funding interval is invalid (funding_interval_valid), or null: a
+    sample of at least PERP_FUNDING_SAMPLE_MIN_NS, a round of at most 8
+    hours that is a whole number of samples (both as they apply: 0 is the
+    default). */
+export function perpFundingIntervalProblem(roundNs: bigint, sampleNs: bigint): string | null {
+  const { roundNs: round, sampleNs: sample } = perpFundingIntervals({ fundingRoundNs: roundNs, fundingSampleNs: sampleNs });
+  if (sample < PERP_FUNDING_SAMPLE_MIN_NS) return `the funding sample interval must be at least ${PERP_FUNDING_SAMPLE_MIN_NS / 1_000_000_000n}s`;
+  if (round > PERP_FUNDING_RATE_PERIOD_NS) return 'the funding round must be at most 8 hours';
+  if (round < sample || round % sample !== 0n) return 'the funding round must be a whole number of sample intervals';
+  if (round / sample < PERP_FUNDING_SAMPLES_MIN) return `the funding round must hold at least ${PERP_FUNDING_SAMPLES_MIN} samples (one snapshot cannot set its premium)`;
+  return null;
+}
+
+/** The most rate ticks one round of roundNs can move (funding_round_cap):
+    clampBig scaled from 8 hours. */
+export function perpFundingRoundCap(clampBig: number, roundNs: bigint): bigint {
+  return (BigInt(clampBig) * roundNs) / PERP_FUNDING_RATE_PERIOD_NS;
+}
+
+/** The rate (ticks) a round of roundNs sampled every sampleNs (the
+    market's, perpFundingIntervals) turns premiumSum into
+    (funding_round_rate). */
+export function perpFundingRoundRate(
+  premiumSum: bigint,
+  params: Pick<PerpFundingParams, 'interestRate' | 'clampSmall' | 'clampBig' | 'premiumMultiplier'>,
+  roundNs: bigint,
+  sampleNs: bigint,
+): bigint {
+  const one = BigInt(PERP_FUNDING_MULTIPLIER_ONE);
+  const multiplier = BigInt(params.premiumMultiplier);
+  const avg = ((premiumSum / (roundNs / sampleNs)) * multiplier) / one;
+  const small = (BigInt(params.clampSmall) * multiplier) / one;
+  const big = BigInt(params.clampBig);
+  const r8 = clampBig(avg + clampBig(BigInt(params.interestRate) - avg, -small, small), -big, big);
+  return (r8 * roundNs) / PERP_FUNDING_RATE_PERIOD_NS;
+}
+
+/** Whether the market is reduce-only after an emergency oracle switch. */
+export function perpMarketOracleCooldown(market: Pick<PerpMarket, 'oracleCooldownUntilNs'>, nowNs: bigint): boolean {
+  return nowNs < market.oracleCooldownUntilNs;
+}
+
+/** Whether a liquidation takeover only reduces the liquidator, as a
+    reduce-only period (an emergency switch's cooldown, a mark account
+    market's reduce-only window) requires (REDUCE_ONLY otherwise): the
+    liquidator's opposite position, net of its resting orders on the side
+    it would trade (it buys a long target's lots, sells a short one's),
+    covers all of the target's lots. */
+export function perpLiquidationReducesLiquidator(
+  liquidator: Pick<PerpSeatEntry, 'longLots' | 'shortLots' | 'openBidLots' | 'openAskLots'>,
+  target: Pick<PerpSeatEntry, 'longLots' | 'shortLots'>,
+): boolean {
+  const long = target.longLots > 0n;
+  const lots = long ? target.longLots : target.shortLots;
+  const have = long ? liquidator.shortLots : liquidator.longLots;
+  const resting = long ? liquidator.openBidLots : liquidator.openAskLots;
+  return lots === 0n || (resting < have && lots <= have - resting);
+}
+
+/** A cap where 0 means none allows more at next than at cur. */
+function capLooser(cur: bigint | number, next: bigint | number): boolean {
+  const c = BigInt(cur);
+  const n = BigInt(next);
+  return c !== 0n && (n === 0n || n > c);
+}
+
+/** A mark age where 0 is the feed's own limit (unknown to the market): leaving it or returning to it is looser. */
+function ageLooser(cur: bigint, next: bigint): boolean {
+  return capLooser(cur, next) || (cur === 0n && next !== 0n);
+}
+
+/** The families of a mask, by name. */
+export function perpConfigFamilyNames(present: number): PerpConfigFamilyName[] {
+  return PERP_CONFIG_FAMILY_NAMES.filter((_, i) => (present & (1 << i)) !== 0);
+}
+
+/** A zero bundle (no family). */
+export function perpConfigBundleZero(): PerpConfigBundle {
+  return {
+    present: 0,
+    initialMarginBps: 0,
+    maintenanceMarginBps: 0,
+    liquidationFeeBps: 0,
+    mmRampNs: 0n,
+    maxPositionLots: 0n,
+    maxOpenInterestLots: 0n,
+    funding: { interestRate: 0, clampSmall: 0, clampBig: 0, premiumMultiplier: 0, impactNotional: 0n },
+    fundingRoundNs: 0n,
+    fundingSampleNs: 0n,
+    oracleFeed: PERP_ZERO_ADDRESS,
+    markNum: 0n,
+    markDen: 0n,
+    oracleExponent: 0,
+    maxMarkAgeNs: 0n,
+    priceCap: 0n,
+    socializeCapBps: 0,
+    ifEpochBudgetBps: 0,
+    bankruptLiqRewardBps: 0,
+    ifLiqCapBps: 0,
+    crossUpnlHaircutBps: 0,
+    maxOrdersPerSeat: 0,
+  };
+}
+
+/** A bundle of the families given (present names exactly them; the other
+    fields are zero). */
+export function perpConfigBundle(families: PerpConfigFamilies): PerpConfigBundle {
+  const b = perpConfigBundleZero();
+  if (families.leverage) {
+    b.present |= PERP_CONFIG_LEVERAGE;
+    b.initialMarginBps = families.leverage.initialMarginBps;
+    b.maintenanceMarginBps = families.leverage.maintenanceMarginBps;
+    b.liquidationFeeBps = families.leverage.liquidationFeeBps;
+    b.mmRampNs = families.leverage.mmRampNs ?? 0n;
+  }
+  if (families.maxPositionLots !== undefined) {
+    b.present |= PERP_CONFIG_POSITION_CAP;
+    b.maxPositionLots = families.maxPositionLots;
+  }
+  if (families.maxOpenInterestLots !== undefined) {
+    b.present |= PERP_CONFIG_OI_CAP;
+    b.maxOpenInterestLots = families.maxOpenInterestLots;
+  }
+  if (families.funding) {
+    b.present |= PERP_CONFIG_FUNDING;
+    b.funding = { ...families.funding };
+  }
+  if (families.fundingInterval) {
+    b.present |= PERP_CONFIG_FUNDING_INTERVAL;
+    b.fundingRoundNs = families.fundingInterval.roundNs;
+    b.fundingSampleNs = families.fundingInterval.sampleNs;
+  }
+  if (families.oracle) {
+    b.present |= PERP_CONFIG_ORACLE;
+    b.oracleFeed = families.oracle.feed;
+    b.markNum = families.oracle.markNum;
+    b.markDen = families.oracle.markDen;
+    b.oracleExponent = families.oracle.oracleExponent;
+  }
+  if (families.maxMarkAgeNs !== undefined) {
+    b.present |= PERP_CONFIG_MAX_MARK_AGE;
+    b.maxMarkAgeNs = families.maxMarkAgeNs;
+  }
+  if (families.priceCap !== undefined) {
+    b.present |= PERP_CONFIG_PRICE_CAP;
+    b.priceCap = families.priceCap;
+  }
+  if (families.insurance) {
+    b.present |= PERP_CONFIG_INSURANCE;
+    b.socializeCapBps = families.insurance.socializeCapBps;
+    b.ifEpochBudgetBps = families.insurance.ifEpochBudgetBps;
+    b.bankruptLiqRewardBps = families.insurance.bankruptLiqRewardBps;
+    b.ifLiqCapBps = families.insurance.ifLiqCapBps;
+  }
+  if (families.crossUpnlHaircutBps !== undefined) {
+    b.present |= PERP_CONFIG_CROSS;
+    b.crossUpnlHaircutBps = families.crossUpnlHaircutBps;
+  }
+  if (families.seats) {
+    b.present |= PERP_CONFIG_SEATS;
+    b.maxOrdersPerSeat = families.seats.maxOrdersPerSeat;
+  }
+  return b;
+}
+
+function configBundleFromView(view: MarketConfigBundle): PerpConfigBundle {
+  return {
+    present: view.get_present(),
+    initialMarginBps: view.get_initial_margin_bps(),
+    maintenanceMarginBps: view.get_maintenance_margin_bps(),
+    liquidationFeeBps: view.get_liquidation_fee_bps(),
+    mmRampNs: view.get_mm_ramp_ns(),
+    maxPositionLots: view.get_max_position_lots(),
+    maxOpenInterestLots: view.get_max_open_interest_lots(),
+    funding: {
+      interestRate: view.get_funding_interest_rate(),
+      clampSmall: view.get_funding_clamp_small(),
+      clampBig: view.get_funding_clamp_big(),
+      premiumMultiplier: view.get_funding_premium_multiplier(),
+      impactNotional: view.get_funding_impact_notional(),
+    },
+    fundingRoundNs: view.get_funding_round_ns(),
+    fundingSampleNs: view.get_funding_sample_ns(),
+    oracleFeed: pubkeyViewToAddress(view.get_oracle_feed()),
+    markNum: view.get_mark_num(),
+    markDen: view.get_mark_den(),
+    oracleExponent: view.get_oracle_exponent(),
+    maxMarkAgeNs: view.get_max_mark_age_ns(),
+    priceCap: view.get_price_cap(),
+    socializeCapBps: view.get_socialize_cap_bps(),
+    ifEpochBudgetBps: view.get_if_epoch_budget_bps(),
+    bankruptLiqRewardBps: view.get_bankrupt_liq_reward_bps(),
+    ifLiqCapBps: view.get_if_liq_cap_bps(),
+    crossUpnlHaircutBps: view.get_cross_upnl_haircut_bps(),
+    maxOrdersPerSeat: view.get_max_orders_per_seat(),
+  };
+}
+
+/** Decodes a PERP_CONFIG_BUNDLE_SIZE-byte market_config_bundle_t. */
+export function parsePerpConfigBundle(bytes: Uint8Array): PerpConfigBundle {
+  if (bytes.length !== PERP_CONFIG_BUNDLE_SIZE) throw new Error(`a perp config bundle is ${PERP_CONFIG_BUNDLE_SIZE} bytes`);
+  const view = MarketConfigBundle.from_array(bytes);
+  if (!view) throw new Error('perp config bundle data is malformed');
+  return configBundleFromView(view);
+}
+
+/** The PERP_CONFIG_BUNDLE_SIZE-byte market_config_bundle_t (every field encoded, as the
+    program stores it; reserved fields zero).  Field ranges are checked;
+    the rules are perpConfigStage's. */
+export function encodePerpConfigBundle(bundle: PerpConfigBundle): Uint8Array {
+  if (!Number.isInteger(bundle.present) || bundle.present < 0 || (bundle.present & ~PERP_CONFIG_ALL) !== 0) {
+    throw new Error(`bundle present must be a mask of PERP_CONFIG_* families (0..${PERP_CONFIG_ALL})`);
+  }
+  for (const [label, value] of [
+    ['initialMarginBps', bundle.initialMarginBps],
+    ['maintenanceMarginBps', bundle.maintenanceMarginBps],
+    ['liquidationFeeBps', bundle.liquidationFeeBps],
+    ['funding.interestRate', bundle.funding.interestRate],
+    ['funding.clampSmall', bundle.funding.clampSmall],
+    ['funding.clampBig', bundle.funding.clampBig],
+    ['funding.premiumMultiplier', bundle.funding.premiumMultiplier],
+    ['crossUpnlHaircutBps', bundle.crossUpnlHaircutBps],
+    ['maxOrdersPerSeat', bundle.maxOrdersPerSeat],
+  ] as const) {
+    assertU32(value, label);
+  }
+  for (const [label, value] of [
+    ['mmRampNs', bundle.mmRampNs],
+    ['maxPositionLots', bundle.maxPositionLots],
+    ['maxOpenInterestLots', bundle.maxOpenInterestLots],
+    ['funding.impactNotional', bundle.funding.impactNotional],
+    ['fundingRoundNs', bundle.fundingRoundNs],
+    ['fundingSampleNs', bundle.fundingSampleNs],
+    ['markNum', bundle.markNum],
+    ['markDen', bundle.markDen],
+    ['maxMarkAgeNs', bundle.maxMarkAgeNs],
+    ['priceCap', bundle.priceCap],
+  ] as const) {
+    assertU64(value, label);
+  }
+  if (!Number.isInteger(bundle.oracleExponent) || bundle.oracleExponent < -0x8000_0000 || bundle.oracleExponent > 0x7fff_ffff) {
+    throw new Error('oracleExponent must be an i32');
+  }
+  for (const [label, value] of [
+    ['socializeCapBps', bundle.socializeCapBps],
+    ['ifEpochBudgetBps', bundle.ifEpochBudgetBps],
+    ['bankruptLiqRewardBps', bundle.bankruptLiqRewardBps],
+    ['ifLiqCapBps', bundle.ifLiqCapBps],
+  ] as const) {
+    assertU16(value, label);
+  }
+  return new MarketConfigBundleBuilder()
+    .set_present(bundle.present)
+    .set_initial_margin_bps(bundle.initialMarginBps)
+    .set_maintenance_margin_bps(bundle.maintenanceMarginBps)
+    .set_liquidation_fee_bps(bundle.liquidationFeeBps)
+    .set_mm_ramp_ns(bundle.mmRampNs)
+    .set_max_position_lots(bundle.maxPositionLots)
+    .set_max_open_interest_lots(bundle.maxOpenInterestLots)
+    .set_funding_interest_rate(bundle.funding.interestRate)
+    .set_funding_clamp_small(bundle.funding.clampSmall)
+    .set_funding_clamp_big(bundle.funding.clampBig)
+    .set_funding_premium_multiplier(bundle.funding.premiumMultiplier)
+    .set_funding_impact_notional(bundle.funding.impactNotional)
+    .set_funding_round_ns(bundle.fundingRoundNs)
+    .set_funding_sample_ns(bundle.fundingSampleNs)
+    .set_oracle_feed(Pubkey.from(bundle.oracleFeed).toBytes())
+    .set_mark_num(bundle.markNum)
+    .set_mark_den(bundle.markDen)
+    .set_oracle_exponent(bundle.oracleExponent)
+    .set_reserved0(0)
+    .set_max_mark_age_ns(bundle.maxMarkAgeNs)
+    .set_price_cap(bundle.priceCap)
+    .set_socialize_cap_bps(bundle.socializeCapBps)
+    .set_if_epoch_budget_bps(bundle.ifEpochBudgetBps)
+    .set_bankrupt_liq_reward_bps(bundle.bankruptLiqRewardBps)
+    .set_if_liq_cap_bps(bundle.ifLiqCapBps)
+    .set_cross_upnl_haircut_bps(bundle.crossUpnlHaircutBps)
+    .set_max_orders_per_seat(bundle.maxOrdersPerSeat)
+    .build();
+}
+
+/** The market's config account address: the program-defined address of
+    seed sha256( "perp_config" || market ) under the perp program. */
+export function derivePerpMarketConfigAddress(args: {
+  marketAddress: string;
+  perpProgramAddress?: string;
+}): Promise<{ address: string; bytes: Uint8Array; seed: Uint8Array }> {
+  return derivePerpSeededAddress(PERP_CONFIG_SEED_PREFIX, [Pubkey.from(args.marketAddress).toBytes()], args.perpProgramAddress);
+}
+
+/** A market's config account (PERP_MARKET_CONFIG_ACCOUNT_SIZE bytes). */
+export function parsePerpMarketConfigAccount(accountOrData: Account | Uint8Array): PerpMarketConfigAccount {
+  const data = accountData(accountOrData, 'perp market config account');
+  const payload = perpPayload(data, PERP_ACCOUNT_TYPE_MARKET_CONFIG, 'market config');
+  if (data.length !== PERP_MARKET_CONFIG_ACCOUNT_SIZE) throw new Error(`perp market config account must be ${PERP_MARKET_CONFIG_ACCOUNT_SIZE} bytes`);
+  const view = MarketConfigAccountPayload.from_array(payload);
+  if (!view) throw new Error('perp market config account data is malformed');
+  const status = view.get_status();
+  return {
+    status,
+    statusName: PERP_CONFIG_STATUS_NAMES[status] ?? 'unknown',
+    market: pubkeyViewToAddress(view.get_market()),
+    proposer: pubkeyViewToAddress(view.get_proposer()),
+    proposedNs: view.get_proposed_ns(),
+    effectiveNs: view.get_effective_ns(),
+    seq: view.get_seq(),
+    bundle: configBundleFromView(view.get_bundle()),
+  };
+}
+
+/** One field of a bundle against the market: its class is `timelocked`
+    when that field alone makes the bundle wait (perpConfigTimelocked is
+    true exactly when some row is). */
+export interface PerpConfigDiffRow {
+  family: PerpConfigFamilyName;
+  /** The PerpConfigBundle field (funding fields as funding.<name>). */
+  field: string;
+  /** null: the market has no such stored value (mmRampNs). */
+  current: bigint | number | string | null;
+  proposed: bigint | number | string;
+  changed: boolean;
+  class: 'immediate' | 'timelocked';
+  /** What else happens (an MM increase ramps in, 0 means none, ...). */
+  note?: string;
+}
+
+/** A bundle field: where it lives in the market and the bundle, whether a
+    value makes the bundle wait (config_timelocked, per field), and a note. */
+interface PerpConfigFieldRule {
+  field: string;
+  current: (market: PerpMarket) => PerpConfigDiffRow['current'];
+  proposed: (bundle: PerpConfigBundle) => PerpConfigDiffRow['proposed'];
+  timelocked: (market: PerpMarket, bundle: PerpConfigBundle, nowNs: bigint | undefined) => boolean;
+  note?: (bundle: PerpConfigBundle, market: PerpMarket, nowNs: bigint | undefined) => string | undefined;
+}
+
+const always = () => true;
+const zeroNote = (zero: boolean, text: string) => (zero ? text : undefined);
+const fundingRule = (key: keyof PerpFundingParams, note?: PerpConfigFieldRule['note']): PerpConfigFieldRule => ({
+  field: `funding.${key}`,
+  current: (m) => m.funding[key],
+  proposed: (b) => b.funding[key],
+  timelocked: always,
+  ...(note ? { note } : {}),
+});
+
+/** Whether the bundle's maintenance margin would be below the market's at
+    some time from nowNs on (config_mm_slower): a lower target, or a higher
+    one whose ramp from the MM in effect falls behind a ramp in progress
+    (below its target at its end).  The same target keeps the ramp.
+    Without nowNs a higher target during any recorded ramp counts. */
+export function perpConfigMmSlower(
+  market: Pick<PerpMarket, 'maintenanceMarginBps' | 'mmRampFromBps' | 'mmRampStartNs' | 'mmRampEndNs'>,
+  bundle: Pick<PerpConfigBundle, 'maintenanceMarginBps' | 'mmRampNs'>,
+  nowNs?: bigint,
+): boolean {
+  const to = market.maintenanceMarginBps;
+  const next = bundle.maintenanceMarginBps;
+  if (next < to) return true;
+  if (next === to) return false;
+  const end = market.mmRampEndNs;
+  if (nowNs === undefined) return end !== 0n;
+  if (nowNs >= end) return false;
+  const from = BigInt(perpMarketMmBps(market, nowNs));
+  const len = bundle.mmRampNs || PERP_CONFIG_MM_RAMP_DEFAULT_NS;
+  if (nowNs + len <= end) return false;
+  return (BigInt(next) - from) * (end - nowNs) < (BigInt(to) - from) * len;
+}
+
+/* Every family's fields, in bundle order.  Funding, funding interval and
+   oracle always wait; leverage waits for a lower IM, an MM schedule lower
+   at some time (perpConfigMmSlower) or a liquidation fee change (an MM
+   increase ramps in); caps wait when they loosen; the cross haircut waits
+   when lowered; seats wait for a higher per-seat order cap. */
+const PERP_CONFIG_FIELDS: Readonly<Record<PerpConfigFamilyName, readonly PerpConfigFieldRule[]>> = {
+  leverage: [
+    { field: 'initialMarginBps', current: (m) => m.initialMarginBps, proposed: (b) => b.initialMarginBps, timelocked: (m, b) => b.initialMarginBps < m.initialMarginBps },
+    {
+      field: 'maintenanceMarginBps',
+      current: (m) => m.maintenanceMarginBps,
+      proposed: (b) => b.maintenanceMarginBps,
+      timelocked: perpConfigMmSlower,
+      note: (b, m, nowNs) => {
+        if (nowNs === undefined) return undefined;
+        const from = perpMarketMmBps(m, nowNs);
+        if (b.maintenanceMarginBps === m.maintenanceMarginBps) return from !== m.maintenanceMarginBps ? `keeps the ramp in progress (${from} bps in effect now)` : undefined;
+        if (b.maintenanceMarginBps > from) return `ramps in from ${from} bps over ${perpDurationText(b.mmRampNs || PERP_CONFIG_MM_RAMP_DEFAULT_NS)}`;
+        return from !== m.maintenanceMarginBps ? `ends the ramp in progress (${from} bps in effect now)` : undefined;
+      },
+    },
+    { field: 'liquidationFeeBps', current: (m) => m.liquidationFeeBps, proposed: (b) => b.liquidationFeeBps, timelocked: (m, b) => b.liquidationFeeBps !== m.liquidationFeeBps },
+    { field: 'mmRampNs', current: () => null, proposed: (b) => b.mmRampNs, timelocked: () => false, note: (b) => zeroNote(b.mmRampNs === 0n, '0 = 24h') },
+  ],
+  position_cap: [{ field: 'maxPositionLots', current: (m) => m.maxPositionLots, proposed: (b) => b.maxPositionLots, timelocked: (m, b) => b.maxPositionLots > m.maxPositionLots }],
+  oi_cap: [
+    {
+      field: 'maxOpenInterestLots',
+      current: (m) => m.maxOpenInterestLots,
+      proposed: (b) => b.maxOpenInterestLots,
+      timelocked: (m, b) => capLooser(m.maxOpenInterestLots, b.maxOpenInterestLots),
+      note: (b) => zeroNote(b.maxOpenInterestLots === 0n, '0 = no cap'),
+    },
+  ],
+  funding: [
+    fundingRule('interestRate'),
+    fundingRule('clampSmall'),
+    fundingRule('clampBig'),
+    fundingRule('premiumMultiplier', (b) => zeroNote(b.funding.premiumMultiplier === 0, '0 = funding off')),
+    fundingRule('impactNotional'),
+  ],
+  funding_interval: [
+    { field: 'fundingRoundNs', current: (m) => m.fundingRoundNs, proposed: (b) => b.fundingRoundNs, timelocked: always, note: (b) => zeroNote(b.fundingRoundNs === 0n, '0 = 1h') },
+    { field: 'fundingSampleNs', current: (m) => m.fundingSampleNs, proposed: (b) => b.fundingSampleNs, timelocked: always, note: (b) => zeroNote(b.fundingSampleNs === 0n, '0 = 1m') },
+  ],
+  oracle: [
+    { field: 'oracleFeed', current: (m) => m.oracleFeed, proposed: (b) => b.oracleFeed, timelocked: always },
+    { field: 'markNum', current: (m) => m.markNum, proposed: (b) => b.markNum, timelocked: always },
+    { field: 'markDen', current: (m) => m.markDen, proposed: (b) => b.markDen, timelocked: always },
+    { field: 'oracleExponent', current: (m) => m.oracleExponent, proposed: (b) => b.oracleExponent, timelocked: always },
+  ],
+  max_mark_age: [
+    {
+      field: 'maxMarkAgeNs',
+      current: (m) => m.maxMarkAgeNs,
+      proposed: (b) => b.maxMarkAgeNs,
+      timelocked: (m, b) => ageLooser(m.maxMarkAgeNs, b.maxMarkAgeNs),
+      note: (b) => zeroNote(b.maxMarkAgeNs === 0n, "0 = the feed's own staleness"),
+    },
+  ],
+  price_cap: [{ field: 'priceCap', current: (m) => m.priceCap, proposed: (b) => b.priceCap, timelocked: (m, b) => b.priceCap > m.priceCap }],
+  insurance: [
+    { field: 'socializeCapBps', current: (m) => m.risk.socializeCapBps, proposed: (b) => b.socializeCapBps, timelocked: (m, b) => b.socializeCapBps > m.risk.socializeCapBps },
+    {
+      field: 'ifEpochBudgetBps',
+      current: (m) => m.risk.ifEpochBudgetBps,
+      proposed: (b) => b.ifEpochBudgetBps,
+      timelocked: (m, b) => capLooser(m.risk.ifEpochBudgetBps, b.ifEpochBudgetBps),
+      note: (b) => zeroNote(b.ifEpochBudgetBps === 0, '0 = no cap'),
+    },
+    { field: 'bankruptLiqRewardBps', current: (m) => m.risk.bankruptLiqRewardBps, proposed: (b) => b.bankruptLiqRewardBps, timelocked: (m, b) => b.bankruptLiqRewardBps > m.risk.bankruptLiqRewardBps },
+    {
+      field: 'ifLiqCapBps',
+      current: (m) => m.risk.ifLiqCapBps,
+      proposed: (b) => b.ifLiqCapBps,
+      timelocked: (m, b) => capLooser(m.risk.ifLiqCapBps, b.ifLiqCapBps),
+      note: (b) => zeroNote(b.ifLiqCapBps === 0, '0 = no cap'),
+    },
+  ],
+  cross: [{ field: 'crossUpnlHaircutBps', current: (m) => m.crossUpnlHaircutBps, proposed: (b) => b.crossUpnlHaircutBps, timelocked: (m, b) => b.crossUpnlHaircutBps < m.crossUpnlHaircutBps }],
+  seats: [
+    {
+      field: 'maxOrdersPerSeat',
+      current: (m) => m.maxOrdersPerSeat,
+      proposed: (b) => b.maxOrdersPerSeat,
+      timelocked: (m, b) => b.maxOrdersPerSeat > m.maxOrdersPerSeat,
+      note: () => 'seats keep the orders they rest',
+    },
+  ],
+};
+
+/** Field by field what the bundle changes, each with its class
+    (config_timelocked split per field).  nowNs gives the MM ramp's
+    starting point (the MM in effect); omit it to leave the note out (an
+    MM raise during a recorded ramp then counts as timelocked). */
+export function perpConfigBundleDiff(market: PerpMarket, bundle: PerpConfigBundle, nowNs?: bigint): PerpConfigDiffRow[] {
+  return PERP_CONFIG_FAMILY_NAMES.flatMap((family, bit) =>
+    bundle.present & (1 << bit)
+      ? PERP_CONFIG_FIELDS[family].map((rule): PerpConfigDiffRow => {
+          const current = rule.current(market);
+          const proposed = rule.proposed(bundle);
+          const note = rule.note?.(bundle, market, nowNs);
+          return {
+            family,
+            field: rule.field,
+            current,
+            proposed,
+            changed: current === null || current !== proposed,
+            class: rule.timelocked(market, bundle, nowNs) ? 'timelocked' : 'immediate',
+            ...(note ? { note } : {}),
+          };
+        })
+      : [],
+  );
+}
+
+/** Whether the bundle makes a change that increases risk at nowNs, so it
+    waits the market's timelock (config_timelocked): some field of it is
+    timelocked (perpConfigBundleDiff).  nowNs matters only for an MM raise
+    during a ramp (perpConfigMmSlower). */
+export function perpConfigTimelocked(market: PerpMarket, bundle: PerpConfigBundle, nowNs?: bigint): boolean {
+  return perpConfigBundleDiff(market, bundle, nowNs).some((row) => row.class === 'timelocked');
+}
+
+/** The market with the bundle staged and every problem config_stage would
+    refuse it for (CONFIG_INVALID), empty when it passes: the fields
+    against the bounds, then the result as a whole (notional at the cap
+    within PERP_MAX_NOTIONAL, funding and loss parameters within the
+    margin gap).  Nothing that depends on the time or other accounts. */
+export function perpConfigStage(
+  market: PerpMarket,
+  bundle: PerpConfigBundle,
+  bounds: PerpConfigBounds,
+): { market: PerpMarket; problems: string[] } {
+  const m: PerpMarket = { ...market, funding: { ...market.funding }, risk: { ...market.risk } };
+  const x = m;
+  const b = bundle;
+  const p = b.present;
+  const problems: string[] = [];
+  if (!p || (p & ~PERP_CONFIG_ALL) !== 0) {
+    problems.push(p ? `present ${p} names unknown families` : 'the bundle names no family');
+    return { market: m, problems };
+  }
+  if (p & PERP_CONFIG_LEVERAGE) {
+    const { initialMarginBps: im, maintenanceMarginBps: mm, liquidationFeeBps: liq } = b;
+    if (!(mm >= 1 && mm < im && im <= Number(PERP_BPS_DENOMINATOR) && liq < mm)) {
+      problems.push(`leverage: needs 1 <= MM < IM <= 10000 bps and a liquidation fee below the MM (IM ${im}, MM ${mm}, fee ${liq})`);
+    }
+    if (im < bounds.minImBps) problems.push(`leverage: IM ${im} bps is below the minimum initial margin bound ${bounds.minImBps} bps`);
+    if (b.mmRampNs !== 0n && (b.mmRampNs < PERP_CONFIG_MM_RAMP_MIN_NS || b.mmRampNs > PERP_CONFIG_TIMELOCK_MAX_NS)) {
+      problems.push('leverage: the MM ramp must be 0 (24h) or 1h..30d');
+    }
+    m.initialMarginBps = im;
+    m.maintenanceMarginBps = mm;
+    m.liquidationFeeBps = liq;
+  }
+  if (p & PERP_CONFIG_POSITION_CAP) {
+    if (b.maxPositionLots === 0n) problems.push('position cap: maxPositionLots must be positive');
+    /* Positions and orders admitted under a higher cap stay bounded by it. */
+    x.positionBoundLots = perpMarketPositionBoundLots(m);
+    m.maxPositionLots = b.maxPositionLots;
+  }
+  if (p & PERP_CONFIG_OI_CAP) x.maxOpenInterestLots = b.maxOpenInterestLots;
+  if (p & PERP_CONFIG_FUNDING) m.funding = { ...m.funding, ...b.funding };
+  if (p & PERP_CONFIG_FUNDING_INTERVAL) {
+    x.fundingRoundNs = b.fundingRoundNs;
+    x.fundingSampleNs = b.fundingSampleNs;
+    const problem = perpFundingIntervalProblem(b.fundingRoundNs, b.fundingSampleNs);
+    if (problem) problems.push(`funding interval: ${problem}`);
+  }
+  if (p & PERP_CONFIG_ORACLE) {
+    if (b.markNum === 0n || b.markDen === 0n) problems.push('oracle: markNum and markDen must be positive');
+    m.oracleFeed = b.oracleFeed;
+    m.markNum = b.markNum;
+    m.markDen = b.markDen;
+    m.oracleExponent = b.oracleExponent;
+  }
+  if (p & PERP_CONFIG_MAX_MARK_AGE) {
+    if (b.maxMarkAgeNs !== 0n && b.maxMarkAgeNs < PERP_CONFIG_MARK_AGE_MIN_NS) problems.push('max mark age: must be 0 (the feed\'s own) or at least 10s');
+    /* A mark account market keeps mark_init's bounds (a graduation bundle too). */
+    else if (perpMarketUsesMarkAccount(m) && (b.maxMarkAgeNs === 0n || b.maxMarkAgeNs > PERP_MARK_LIMITS.maxAgeMaxNs)) {
+      problems.push(`max mark age: a ${getMarkSource(m)} market's mark must go stale within 1h: 0 < age <= 1h`);
+    }
+    m.maxMarkAgeNs = b.maxMarkAgeNs;
+  }
+  if (p & PERP_CONFIG_PRICE_CAP) {
+    if (b.priceCap < m.priceCap) problems.push(`price cap: can only be raised (now ${m.priceCap})`);
+    else if (m.tickSize === 0n || b.priceCap % m.tickSize !== 0n) problems.push(`price cap: must be a multiple of the tick size ${m.tickSize}`);
+    else if (b.priceCap / m.tickSize > PERP_MAX_BOOK_LEVELS) problems.push(`price cap: at most ${PERP_MAX_BOOK_LEVELS} ticks (${m.tickSize * PERP_MAX_BOOK_LEVELS} at tick ${m.tickSize})`);
+    m.priceCap = b.priceCap;
+  }
+  if (p & PERP_CONFIG_INSURANCE) {
+    if (b.ifLiqCapBps > Number(PERP_BPS_DENOMINATOR)) problems.push('insurance: the per-liquidation insurance cap must be at most 10000 bps');
+    m.risk.socializeCapBps = b.socializeCapBps;
+    m.risk.ifEpochBudgetBps = b.ifEpochBudgetBps;
+    m.risk.bankruptLiqRewardBps = b.bankruptLiqRewardBps;
+    m.risk.ifLiqCapBps = b.ifLiqCapBps;
+  }
+  if (p & PERP_CONFIG_CROSS) {
+    if (b.crossUpnlHaircutBps > Number(PERP_BPS_DENOMINATOR)) problems.push('cross: the haircut must be at most 10000 bps');
+    m.crossUpnlHaircutBps = b.crossUpnlHaircutBps;
+  }
+  if (p & PERP_CONFIG_SEATS) {
+    if (!Number.isInteger(b.maxOrdersPerSeat) || b.maxOrdersPerSeat < 1 || b.maxOrdersPerSeat > PERP_MAX_ORDERS_PER_SEAT) {
+      problems.push(`seats: maxOrdersPerSeat must be 1..${PERP_MAX_ORDERS_PER_SEAT}`);
+    }
+    m.maxOrdersPerSeat = b.maxOrdersPerSeat;
+  }
+  /* The result as a whole, as market creation and the setters require it. */
+  const notional = perpMarketPositionBoundLots(m) * m.lotSize * m.priceCap;
+  if (notional > PERP_MAX_NOTIONAL) {
+    problems.push(`position bound ${perpMarketPositionBoundLots(m)} lots x lot size ${m.lotSize} x price cap ${m.priceCap} exceeds 2^62`);
+  }
+  const funding = perpFundingParamsProblem(m, m.funding);
+  if (funding) problems.push(`funding (as staged): ${funding}`);
+  const risk = perpRiskParamsProblem(m, m.risk);
+  if (risk) problems.push(`insurance (as staged): ${risk}`);
+  return { market: m, problems };
+}
+
+/** What a client read of an oracle switch: the current mark and the new
+    feed's mark under the bundle's scale (null: unreadable), whether each
+    feed is fresh (omitted: fresh), and why the new feed cannot be used
+    (wrong exponent, not a price feed, ...). */
+export interface PerpOracleSwitchMarks {
+  current: bigint | null;
+  next: bigint | null;
+  currentFresh?: boolean;
+  nextFresh?: boolean;
+  nextProblem?: string;
+}
+
+/** The oracle switch's mark move against the continuity band
+    (config_apply): the move in bps (two decimals; null for a zero current
+    mark) and whether it is within the band (0 = the default band). */
+export function perpOracleBandMove(current: bigint, next: bigint, bandBps: number): { moveBps: number | null; within: boolean } {
+  const gap = next > current ? next - current : current - next;
+  return {
+    moveBps: current > 0n ? Number((gap * 1_000_000n) / current) / 100 : null,
+    within: gap * PERP_BPS_DENOMINATOR <= current * BigInt(perpConfigBandBps(bandBps)),
+  };
+}
+
+/** Why an oracle switch would be refused when it applies, one problem per
+    refusal: the new feed must be usable and fresh; a normal switch needs
+    the current feed fresh and the move within the band, an emergency
+    switch needs it stale (and has no band). */
+export function perpOracleSwitchProblems(marks: PerpOracleSwitchMarks, bandBps: number, emergency: boolean): string[] {
+  const { current, next, currentFresh = true, nextFresh = true, nextProblem } = marks;
+  const problems: string[] = [];
+  const nextUsable = !nextProblem && nextFresh && next !== null;
+  if (nextProblem) problems.push(`oracle: the new feed ${nextProblem} (ORACLE_INVALID)`);
+  else if (!nextUsable) problems.push("oracle: the new feed is stale or unreadable (ORACLE_STALE): it must be fresh under the bundle's max mark age");
+  if (emergency) {
+    if (currentFresh) problems.push('oracle: an emergency switch needs the current feed stale (CONFIG_EMERGENCY); it is fresh: propose a normal switch');
+  } else if (!currentFresh) {
+    problems.push("oracle: the current feed is stale (ORACLE_STALE); only the venue admin's emergency switch changes a stale market");
+  } else if (nextUsable && current !== null && !perpOracleBandMove(current, next!, bandBps).within) {
+    problems.push(`oracle: the new feed's mark ${next} is more than ${perpConfigBandBps(bandBps)} bps from the current mark ${current} (ORACLE_DISCONTINUOUS)`);
+  }
+  return problems;
+}
+
+/** Why applying the bundle at nowNs would fail on time-dependent rules
+    (config_apply), or an empty list:
+    - a funding or interval change on a market with funding needs a round
+      boundary (FUNDING_NOT_AT_ROUND): a round due (it closes under the old
+      parameters first), or the round closed in this interval with at most
+      its first sample; an interval change also needs the current interval
+      to start on a multiple of the new round;
+    - an oracle switch, when `marks` gives what the client read of both
+      feeds: perpOracleSwitchProblems;
+    - a price cap raise on an oracle market, when `marks` gives the mark
+      now (current) and under the new cap (next): within the band;
+    - a liquidation fee at or above the MM in effect now. */
+export function perpConfigApplyProblems(args: {
+  market: PerpMarket;
+  bundle: PerpConfigBundle;
+  bounds: PerpConfigBounds;
+  nowNs: bigint;
+  emergency?: boolean;
+  marks?: PerpOracleSwitchMarks;
+}): string[] {
+  const { market, bundle: b, nowNs: now } = args;
+  const p = b.present;
+  const problems: string[] = [];
+  if (p & (PERP_CONFIG_FUNDING | PERP_CONFIG_FUNDING_INTERVAL) && perpFundingEnabled(market)) {
+    const round = perpFundingIntervals(market).roundNs;
+    const firstSample = market.funding.sampleCount <= 1 && market.funding.lastRoundNs / round === now / round;
+    if (!perpFundingRoundDue(market, now) && !firstSample) {
+      problems.push(`funding: a change applies only at a round boundary (next ${new Date(Number(perpNextFundingRoundNs(market) / 1_000_000n)).toISOString()}) (FUNDING_NOT_AT_ROUND)`);
+    }
+    if (p & PERP_CONFIG_FUNDING_INTERVAL) {
+      const next = perpFundingIntervals(b).roundNs;
+      if (((now / round) * round) % next !== 0n) problems.push('funding interval: the current round does not start on a multiple of the new round (FUNDING_NOT_AT_ROUND)');
+    }
+  }
+  if (p & PERP_CONFIG_ORACLE && args.marks) problems.push(...perpOracleSwitchProblems(args.marks, args.bounds.oracleBandBps, !!args.emergency));
+  /* A price cap raise on an oracle market: the mark under the new cap (marks.next) within the band of the current one. */
+  if (p & PERP_CONFIG_PRICE_CAP && !(p & PERP_CONFIG_ORACLE) && b.priceCap > market.priceCap && !perpMarketUsesMarkAccount(market) && args.marks) {
+    const { current, next, currentFresh = true } = args.marks;
+    if (!currentFresh || current === null || next === null) problems.push('price cap: a raise needs the market\'s feed fresh (ORACLE_STALE)');
+    else if (!perpOracleBandMove(current, next, args.bounds.oracleBandBps).within) {
+      problems.push(`price cap: the raise moves the mark from ${current} to ${next}, more than ${perpConfigBandBps(args.bounds.oracleBandBps)} bps (ORACLE_DISCONTINUOUS)`);
+    }
+  }
+  /* The liquidation fee stays below the MM in effect now as well as the target (an MM raise ramps in). */
+  if (p & PERP_CONFIG_LEVERAGE && b.liquidationFeeBps >= Math.min(b.maintenanceMarginBps, perpMarketMmBps(market, now))) {
+    problems.push(`leverage: the liquidation fee ${b.liquidationFeeBps} bps must be below the MM in effect (${perpMarketMmBps(market, now)} bps) and the target (CONFIG_INVALID)`);
+  }
+  return problems;
+}
+
+/** What market_config_propose would do. */
+export interface PerpConfigProposePreview {
+  /** now: applies in the transaction; stored: waits in the config account
+      until effectiveNs; graduation: applies with the graduation; emergency:
+      the venue admin's oracle switch, applied now. */
+  outcome: 'now' | 'stored' | 'graduation' | 'emergency';
+  timelocked: boolean;
+  /** When a stored bundle may apply (null: applies now). */
+  effectiveNs: bigint | null;
+  /** Everything the program would refuse, empty when the preview passes. */
+  problems: string[];
+  /** Conditions checked only when it applies (funding round, oracle band). */
+  notes: string[];
+  diff: PerpConfigDiffRow[];
+  /** The market as the bundle leaves it (MM ramp aside). */
+  staged: PerpMarket;
+}
+
+/** A client-side preview of market_config_propose: the bundle's class and
+    when it applies, and every check the program makes that can be made
+    without the chain (flags, the signer's role, mark-source locks,
+    emergency and graduation rules, config_stage, a stored bundle needing
+    an empty config account, and for a bundle that applies now the funding
+    round and, with `marks`, the oracle band). */
+export function perpConfigProposePreview(args: {
+  market: PerpMarket;
+  bundle: PerpConfigBundle;
+  /** The effective bounds (perpEffectiveConfigBounds). */
+  bounds: PerpConfigBounds;
+  nowNs: bigint;
+  flags?: number;
+  /** The signer's roles; omitted: not checked. */
+  signer?: { marketAuthority: boolean; venueAdmin: boolean };
+  /** The config account's status (null or omitted: no account yet). */
+  configStatus?: number | null;
+  /** GRADUATION: the market's mark account. */
+  markState?: Pick<PerpMarkState, 'phase' | 'conversionAtNs'>;
+  /** ORACLE applied now: what the client read of both feeds. */
+  marks?: PerpOracleSwitchMarks;
+}): PerpConfigProposePreview {
+  const { market, bundle: b, bounds, nowNs } = args;
+  const flags = args.flags ?? 0;
+  const problems: string[] = [];
+  const notes: string[] = [];
+  const emergency = (flags & PERP_CONFIG_PROPOSE_FLAG_EMERGENCY) !== 0;
+  const graduation = (flags & PERP_CONFIG_PROPOSE_FLAG_GRADUATION) !== 0;
+  if (flags & ~(PERP_CONFIG_PROPOSE_FLAG_EMERGENCY | PERP_CONFIG_PROPOSE_FLAG_GRADUATION)) problems.push(`unknown propose flags ${flags} (CONFIG_INVALID)`);
+  if (args.signer && !args.signer.marketAuthority && !args.signer.venueAdmin) problems.push('the signer is neither the market authority nor the venue admin (CONFIG_UNAUTHORIZED)');
+  /* An ema_book or dated market changes its oracle only by graduating and
+     runs without funding until then. */
+  const locked = PERP_CONFIG_ORACLE | (graduation ? 0 : PERP_CONFIG_FUNDING | PERP_CONFIG_FUNDING_INTERVAL);
+  if (perpMarketUsesMarkAccount(market) && b.present & locked) {
+    problems.push(`a ${getMarkSource(market)} market cannot change ${perpConfigFamilyNames(b.present & locked).join(', ')}${graduation ? '' : ' before it graduates'} (MARK_LOCKED)`);
+  }
+  const diff = perpConfigBundleDiff(market, b, nowNs);
+  const timelocked = diff.some((row) => row.class === 'timelocked');
+  const stage = perpConfigStage(market, b, bounds);
+  problems.push(...stage.problems);
+  let outcome: PerpConfigProposePreview['outcome'];
+  let effectiveNs: bigint | null = null;
+  if (emergency) {
+    outcome = 'emergency';
+    if (args.signer && !args.signer.venueAdmin) problems.push('an emergency switch needs the venue admin (CONFIG_EMERGENCY)');
+    if (b.present !== PERP_CONFIG_ORACLE) problems.push('an emergency bundle carries the oracle family only (CONFIG_EMERGENCY)');
+    if (graduation) problems.push('an emergency bundle cannot be a graduation bundle (CONFIG_EMERGENCY)');
+    notes.push("the current feed must be stale when it lands (CONFIG_EMERGENCY otherwise); no continuity band; the market is reduce-only for 1h");
+  } else if (graduation) {
+    outcome = 'graduation';
+    if (market.markSource !== PERP_MARK_SOURCE_EMA_BOOK) problems.push('a graduation bundle needs an ema_book market (MARK_SOURCE_INVALID)');
+    if (args.markState) {
+      if (args.markState.phase !== PERP_MARK_PHASE_ANNOUNCED) problems.push('a graduation bundle needs an announced graduation (MARK_PHASE)');
+      effectiveNs = args.markState.conversionAtNs;
+      if (timelocked && args.markState.conversionAtNs < nowNs + bounds.timelockNs) {
+        problems.push(`the graduation is less than the timelock (${perpDurationText(bounds.timelockNs)}) away (CONFIG_TIMELOCKED)`);
+      }
+    }
+    if (args.configStatus != null && args.configStatus !== PERP_CONFIG_STATUS_NONE) problems.push('the market already has a stored bundle: cancel it first (CONFIG_PENDING)');
+  } else if (!bounds.timelockNs || !timelocked) {
+    outcome = 'now';
+  } else {
+    outcome = 'stored';
+    effectiveNs = nowNs + bounds.timelockNs;
+    if (args.configStatus != null && args.configStatus !== PERP_CONFIG_STATUS_NONE) problems.push('the market already has a stored bundle: cancel it first (CONFIG_PENDING)');
+  }
+  if (outcome === 'now' || outcome === 'emergency') {
+    problems.push(...perpConfigApplyProblems({ market, bundle: b, bounds, nowNs, emergency, marks: args.marks }));
+    if (b.present & (PERP_CONFIG_FUNDING | PERP_CONFIG_FUNDING_INTERVAL) && perpFundingEnabled(market) && perpFundingRoundDue(market, nowNs)) {
+      notes.push('it closes the due funding round: send it alone in its transaction (records aside), like funding_update (FUNDING_UPDATE_NOT_ALONE)');
+    }
+    if (b.present & PERP_CONFIG_ORACLE && !emergency && !args.marks) notes.push(`the new feed must be fresh and its mark within ${perpConfigBandBps(bounds.oracleBandBps)} bps of the current mark`);
+  } else if (outcome === 'stored') {
+    if (b.present & (PERP_CONFIG_FUNDING | PERP_CONFIG_FUNDING_INTERVAL) && perpFundingEnabled(market)) {
+      notes.push('funding changes apply at a round boundary: apply when a round is due, alone in the transaction (FUNDING_UPDATE_NOT_ALONE)');
+    }
+    if (b.present & PERP_CONFIG_ORACLE) notes.push(`at apply the new feed must be fresh and its mark within ${perpConfigBandBps(bounds.oracleBandBps)} bps of the current mark`);
+    notes.push('applied by anyone (market_config_apply) once due, checked again against the market as it is then');
+  }
+  return { outcome, timelocked, effectiveNs, problems, notes, diff, staged: stage.market };
+}
+
+/* Market config instructions ***************************************************/
+
+export interface PerpMarketConfigProposeArgs {
+  /** The record names the market (anonymous: no market authority), the
+      exchange meta, the market's current oracle feed (or mark account) and,
+      for a bound market, the platform config. */
+  marketRecordIndex: number;
+  /** The market authority or the venue admin. */
+  signerAccountBytes: Uint8Array;
+  /** The market's config account: needed when the bundle is stored (and
+      created with stateProof when it does not exist).  Absent = 0xffff. */
+  configAccountBytes?: Uint8Array;
+  /** ORACLE: the bundle's feed.  Absent = 0xffff. */
+  oracleFeedAccountBytes?: Uint8Array;
+  /** PERP_CONFIG_PROPOSE_FLAG_*. */
+  flags?: number;
+  bundle: PerpConfigBundle;
+  /** Creation proof of the config account (only when it does not exist). */
+  stateProof?: Uint8Array;
+}
+
+/** market_config_propose (0x33): applies a bundle that only reduces risk
+    (or any under a zero timelock) at once, otherwise stores it in the
+    config account until the timelock passes (perpConfigProposePreview). */
+export function createPerpMarketConfigProposeInstruction(args: PerpMarketConfigProposeArgs): InstructionData {
+  const flags = assertU8(args.flags ?? 0, 'flags');
+  if (flags & ~(PERP_CONFIG_PROPOSE_FLAG_EMERGENCY | PERP_CONFIG_PROPOSE_FLAG_GRADUATION)) throw new Error(`unknown market config propose flags ${flags}`);
+  const bundle = encodePerpConfigBundle(args.bundle);
+  return async (context) => {
+    const builder = new MarketConfigProposeInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_flags(flags)
+      .set_reserved0(0)
+      .set_signer_account_idx(accountIndex(context, args.signerAccountBytes))
+      .set_config_account_idx(optionalAccountIndex(context, args.configAccountBytes))
+      .set_oracle_feed_account_idx(optionalAccountIndex(context, args.oracleFeedAccountBytes))
+      .set_reserved1(0)
+      .set_bundle(bundle);
+    builder.proof().write(args.stateProof ?? new Uint8Array(0)).finish();
+    return buildPerpInstruction('market_config_propose', builder.build());
+  };
+}
+
+/** market_config_apply (0x34), permissionless: applies the stored bundle
+    once due (CONFIG_NOT_DUE before), or discards a graduation bundle of a
+    market that can no longer graduate.  The record names the market's
+    current feed; oracleFeedAccountBytes the bundle's new one.  An apply
+    (or propose) that closes a due funding round must be alone in its
+    transaction, records aside, as funding_update (FUNDING_UPDATE_NOT_ALONE). */
+export function createPerpMarketConfigApplyInstruction(args: {
+  marketRecordIndex: number;
+  configAccountBytes: Uint8Array;
+  oracleFeedAccountBytes?: Uint8Array;
+}): InstructionData {
+  return async (context) => {
+    const payload = new MarketConfigApplyInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_config_account_idx(accountIndex(context, args.configAccountBytes))
+      .set_oracle_feed_account_idx(optionalAccountIndex(context, args.oracleFeedAccountBytes))
+      .set_reserved0(0)
+      .build();
+    return buildPerpInstruction('market_config_apply', payload);
+  };
+}
+
+/** market_config_cancel (0x35): the market authority or the venue admin
+    drops the stored bundle. */
+export function createPerpMarketConfigCancelInstruction(args: {
+  marketRecordIndex: number;
+  signerAccountBytes: Uint8Array;
+  configAccountBytes: Uint8Array;
+}): InstructionData {
+  return async (context) => {
+    const payload = new MarketConfigCancelInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_signer_account_idx(accountIndex(context, args.signerAccountBytes))
+      .set_config_account_idx(accountIndex(context, args.configAccountBytes))
+      .set_reserved0(0)
+      .build();
+    return buildPerpInstruction('market_config_cancel', payload);
+  };
+}
+
+/** exchange_config_set (0x36): the venue (exchange) admin sets the venue's
+    market config bounds, which only tighten (perpExchangeConfigSetProblem). */
+export function createPerpExchangeConfigSetInstruction(args: {
+  exchangeMetaAccountBytes: Uint8Array;
+  exchangeAdminAccountBytes: Uint8Array;
+  bounds: PerpConfigBounds;
+}): InstructionData {
+  const bounds = encodePerpConfigBounds(args.bounds);
+  return async (context) => {
+    const payload = new ExchangeConfigSetInstructionBuilder()
+      .set_reserved0(0)
+      .set_exchange_meta_account_idx(accountIndex(context, args.exchangeMetaAccountBytes))
+      .set_exchange_admin_account_idx(accountIndex(context, args.exchangeAdminAccountBytes))
+      .set_reserved1(0)
+      .set_bounds(bounds)
+      .build();
+    return buildPerpInstruction('exchange_config_set', payload);
+  };
+}
+
+/** platform_bounds_set (0x37): the platform admin sets the market config
+    bounds of bound markets: tightened fields apply at once, a loosening
+    waits the platform's timelock (perpPlatformBoundsAfterSet). */
+export function createPerpPlatformBoundsSetInstruction(args: {
+  platformConfigAccountBytes: Uint8Array;
+  adminAccountBytes: Uint8Array;
+  bounds: PerpConfigBounds;
+}): InstructionData {
+  const bounds = encodePerpConfigBounds(args.bounds);
+  return async (context) => {
+    const payload = new PlatformBoundsSetInstructionBuilder()
+      .set_reserved0(0)
+      .set_platform_config_account_idx(accountIndex(context, args.platformConfigAccountBytes))
+      .set_admin_account_idx(accountIndex(context, args.adminAccountBytes))
+      .set_reserved1(0)
+      .set_bounds(bounds)
+      .build();
+    return buildPerpInstruction('platform_bounds_set', payload);
+  };
+}
+
+/** market_authority_propose (0x38): the market authority or the venue admin
+    names the next market authority (a pubkey; all zero cancels); it takes
+    over when it signs market_authority_accept. */
+export function createPerpMarketAuthorityProposeInstruction(args: {
+  marketRecordIndex: number;
+  signerAccountBytes: Uint8Array;
+  newAuthority: Uint8Array;
+}): InstructionData {
+  if (args.newAuthority.length !== 32) throw new Error('newAuthority must be 32 bytes');
+  return async (context) => {
+    const payload = new MarketAuthorityProposeInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_signer_account_idx(accountIndex(context, args.signerAccountBytes))
+      .set_reserved0(0)
+      .set_new_authority(args.newAuthority)
+      .build();
+    return buildPerpInstruction('market_authority_propose', payload);
+  };
+}
+
+/** market_authority_accept (0x39): the proposed authority signs and becomes
+    the market authority. */
+export function createPerpMarketAuthorityAcceptInstruction(args: { marketRecordIndex: number; newAuthorityAccountBytes: Uint8Array }): InstructionData {
+  return async (context) => {
+    const payload = new MarketAuthorityAcceptInstructionBuilder()
+      .set_market_record_idx(assertU8(args.marketRecordIndex, 'marketRecordIndex'))
+      .set_new_authority_account_idx(accountIndex(context, args.newAuthorityAccountBytes))
+      .set_reserved0(0)
+      .build();
+    return buildPerpInstruction('market_authority_accept', payload);
   };
 }

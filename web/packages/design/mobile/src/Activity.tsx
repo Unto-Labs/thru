@@ -10,9 +10,10 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { Badge, Skeleton } from "./Bits";
+import { Skeleton } from "./Bits";
 import { Button } from "./Button";
-import { IconAlert, IconChevronDown, IconClock, IconClose, type IconProps } from "./Icons";
+import { IconAlert, IconCheck, IconChevronDown, IconClock, IconClose, type IconProps } from "./Icons";
+import { Spinner } from "./Spinner";
 import { font, space, text, touch } from "./tokens";
 import { CollapseBody, useCollapse } from "./Collapse";
 import { makeStyles, useThemeColors, type ThemeColors } from "./theme";
@@ -85,7 +86,14 @@ export interface ActivityRowProps {
   selected?: boolean;
 }
 
-/** A Cell for the feed: tile, title with its status badge, mono subline, and
+function RowStatusIcon({ status }: { status: ActivityRowStatus }) {
+  const colors = useThemeColors();
+  if (status === "pending") return <Spinner size={14} color={colors.saffron} />;
+  if (status === "failed") return <IconClose size={14} color={colors.accent} />;
+  return <IconCheck size={14} color={colors.forest} />;
+}
+
+/** A Cell for the feed: tile, title with its status icon, mono subline, and
     the amount over the time. The row is the control. */
 export function ActivityRow({
   icon,
@@ -123,8 +131,9 @@ export function ActivityRow({
             <Text style={styles.rowTitle} numberOfLines={1}>
               {title}
             </Text>
-            {status === "pending" ? <Badge tone="warn">Pending</Badge> : null}
-            {status === "failed" ? <Badge tone="error">Failed</Badge> : null}
+            <View style={styles.rowStatus}>
+              <RowStatusIcon status={status} />
+            </View>
           </View>
           {sub ? (
             <Text style={styles.rowSub} numberOfLines={1}>
@@ -534,6 +543,7 @@ const useStyles = makeStyles((c) => ({
   rowBody: { flex: 1, minWidth: 0, gap: 2 },
   rowTitleLine: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
   rowTitle: { flexShrink: 1, fontFamily: font.sansMedium, fontSize: text.base, lineHeight: 20, color: c.fg },
+  rowStatus: { flexShrink: 0 },
   rowSub: { fontFamily: font.mono, fontSize: text.xxs, lineHeight: 14, color: c.fgMuted },
   rowEnd: { alignItems: "flex-end", gap: 2 },
   rowAmount: { fontFamily: font.monoMedium, fontSize: 14, lineHeight: 20 },

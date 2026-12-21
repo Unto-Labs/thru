@@ -31,8 +31,17 @@ export interface IThruChain {
    * Sign a wallet-managed transaction intent and return canonical raw
    * transaction bytes encoded as base64. The wallet owns fee payer choice,
    * account ordering, headers, nonces, and final wire layout.
+   *
+   * Aborting `options.signal` withdraws the request: the wallet closes its
+   * sheet and the promise rejects with USER_REJECTED, as when the user closes
+   * it. An already aborted signal rejects without asking the wallet. A wallet
+   * that predates `wallet:cancel-request` ignores a later abort and keeps its
+   * sheet up, so an app that must stop waiting at once races the signal.
    */
-  signTransaction(transaction: ThruTransactionIntent): Promise<string>;
+  signTransaction(
+    transaction: ThruTransactionIntent,
+    options?: { signal?: AbortSignal },
+  ): Promise<string>;
 
   /**
    * Create a temporary wallet-owned signing session. The SDK stores the

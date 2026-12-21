@@ -81,7 +81,7 @@ import { ThruLedgerSigner, ledgerPathForAccount } from '@thru/ledger';
 import { createWebHidDmk, connectWebHid } from '@thru/ledger/webhid';
 import { createThruClient } from '@thru/sdk/client';
 
-const thru = createThruClient({ baseUrl: 'https://rpc.alphanet.thru.org' });
+const thru = createThruClient({ baseUrl: 'https://rpc.betanet.thru.org' });
 const dmk = createWebHidDmk();
 
 connectButton.onclick = async () => {
@@ -117,7 +117,12 @@ const signature = await sendWithLedger(
   ledger,
   path,
   publicKey,                                    // the Ledger account pays the fee
-  { program: programAddress, accounts: { readWrite: [recipient] }, instructionData },
+  {
+    program: programAddress,
+    header: { computeUnits: 100_000, stateUnits: 10, memoryUnits: 10 },
+    accounts: { readWrite: [recipient] },
+    instructionData,
+  },
   {
     // Show this before the device prompt so the user can compare (spec §11.3).
     onReview: (review) => showPreview(review.fields, review.transactionHash),
@@ -138,7 +143,7 @@ wins. For other programs the adapter passes your header through unchanged.
 await sendWithLedger(thru, ledger, path, publicKey, {
   program: programAddress,
   instructionData,
-  header: { computeUnits: 300_000, memoryUnits: 10_000, stateUnits: 0, fee: 0n, expiryAfter: 200 },
+  header: { computeUnits: 300_000, memoryUnits: 10_000, stateUnits: 10, fee: 0n, expiryAfter: 200 },
 });
 ```
 
@@ -150,6 +155,7 @@ import { computeBodyHashDisplay, describeTransaction } from '@thru/ledger';
 const tx = await thru.transactions.build({
   feePayer: { publicKey },
   program: programAddress,
+  header: { computeUnits: 100_000, stateUnits: 10, memoryUnits: 10 },
   accounts: { readWrite: [recipient] },
   instructionData,
 });

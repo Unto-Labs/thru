@@ -50,7 +50,7 @@ Lower layers are public too:
 `Command::encode()` returns an error if the data exceeds the 255-byte short
 APDU limit; `ThruLedger::exchange` propagates that error before transport I/O.
 
-Thru uses coin type `consts::THRU_COIN_TYPE` (`8478`); SLIP-44 registration is pending.
+Thru uses its registered SLIP-44 coin type `consts::THRU_COIN_TYPE` (`8478`).
 Paths using the former placeholder `9999` derive different addresses and are not accepted.
 
 ## Features

@@ -24,7 +24,9 @@ describe("toThruRateLimitError", () => {
         expect(err).toBeInstanceOf(ConnectError);
         expect(cause).not.toBeInstanceOf(ThruRateLimitError);
         expect(err?.rawMessage).toBe(UNKEYED_MESSAGE);
-        expect(err?.message).toBe(`[resource_exhausted] ${UNKEYED_MESSAGE}`);
+        expect(err?.message).toBe(
+            `[resource_exhausted] ${UNKEYED_MESSAGE} Thru SDK: if this is a Thru RPC endpoint (https://rpc.*.thru.org), pass apiKey to the client, for example apiKey: process.env.THRU_API_KEY. Get a free key at https://dev.thru.org/keys?ref=edge-429`,
+        );
         expect(err?.code).toBe(Code.ResourceExhausted);
         expect(err?.keyed).toBe(false);
         expect(err?.getKeyUrl).toBe("https://dev.thru.org/keys?ref=edge-429");
@@ -39,17 +41,20 @@ describe("toThruRateLimitError", () => {
         expect(err?.rawMessage).toBe(KEYED_MESSAGE);
         expect(err?.getKeyUrl).toBe(THRU_DEFAULT_GET_KEY_URL);
         expect(err?.getKeyUrl).toBe("https://dev.thru.org/keys?ref=sdk");
+        expect(err?.message).toBe(`[resource_exhausted] ${KEYED_MESSAGE}`);
         expect(err?.retryAfterSeconds).toBeUndefined();
     });
 
-    it("takes the first dev.thru.org/keys URL and drops trailing punctuation", () => {
-        const err = toThruRateLimitError(
-            new ConnectError(
-                "rate limit exceeded, see https://thru.org/docs and https://dev.thru.org/keys. Or https://dev.thru.org/keys?ref=other",
-                Code.ResourceExhausted,
-            ),
-        );
-        expect(err?.getKeyUrl).toBe("https://dev.thru.org/keys");
+    it.each([
+        ["the first ref link, without trailing punctuation", "see https://dev.thru.org/keys/approve?code=AB, https://dev.thru.org/keys?ref=other. Or https://dev.thru.org/keys?ref=third", "https://dev.thru.org/keys?ref=other"],
+        ["a ref link cut at its first other query field", "at https://dev.thru.org/keys?ref=edge-429&next=/keys/approve", "https://dev.thru.org/keys?ref=edge-429"],
+        ["the SDK link for a key page with another path", "at https://dev.thru.org/keys/approve?code=AB", THRU_DEFAULT_GET_KEY_URL],
+        ["the SDK link for a key page with no ref", "at https://dev.thru.org/keys?" + ".".repeat(200_000), THRU_DEFAULT_GET_KEY_URL],
+    ])("takes %s", (_name, text, url) => {
+        // The endpoint writes this message, so it must not choose where a caller goes to create a key.
+        const err = toThruRateLimitError(new ConnectError(`rate limit for requests without an API key exceeded, ${text}`, Code.ResourceExhausted));
+        expect(err?.getKeyUrl).toBe(url);
+        expect(err?.message.endsWith(`Get a free key at ${url}`)).toBe(true);
     });
 
     it("reads an HTTP-date retry-after", () => {

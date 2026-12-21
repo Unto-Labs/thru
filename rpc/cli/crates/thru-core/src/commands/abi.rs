@@ -5,6 +5,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use abi_gen::abi::resolved::TypeResolver;
+use abi_loader::AbiFile;
+use abi_reflect::{FormatOptions, Reflector, format_reflection_with_options};
 use base64::{Engine as _, engine::general_purpose};
 use thru_base::rpc_types::{MakeStateProofConfig, ProofType};
 use thru_base::tn_tools::Pubkey;
@@ -21,6 +24,7 @@ use crate::error::CliError;
 use crate::keys::LoadedKey;
 use crate::output;
 use crate::utils::format_vm_error;
+use serde::de::{self, DeserializeSeed, VariantAccess, Visitor};
 use serde_json::json;
 use std::convert::TryInto;
 
@@ -424,7 +428,7 @@ fn create_rpc_client(config: &Config) -> Result<RpcClient, CliError> {
         .insecure(config.insecure)
         .http_endpoint(rpc_url)
         .timeout(Duration::from_secs(config.timeout_seconds))
-        .auth_token(config.rpc_auth_token())
+        .auth_token(config.rpc_auth_token()?)
         .announce_pending_signature(config.announce_pending_signature)
         .build()
         .map_err(CliError::from)
@@ -676,17 +680,6 @@ fn derive_abi_account_seed_bytes(kind: u8, body: &[u8; ABI_META_BODY_LEN]) -> [u
     crypto::calculate_sha256(&data)
 }
 
-/// Address of the official (non-ephemeral) ABI account for `program_bytes`.
-pub(crate) fn official_abi_account(
-    program_bytes: &[u8; 32],
-    abi_manager_program: &Pubkey,
-) -> Result<Pubkey, CliError> {
-    let body = abi_meta_body_official(program_bytes);
-    let seed = derive_abi_account_seed_bytes(ABI_META_KIND_OFFICIAL, &body);
-    thru_base::crypto_utils::derive_program_address(&seed, abi_manager_program, false)
-        .map_err(|e| CliError::Crypto(e.to_string()))
-}
-
 /// ABI meta and ABI account addresses of the official ABI for `program_bytes`.
 pub(crate) fn official_abi_accounts(
     program_bytes: &[u8; 32],
@@ -783,6 +776,164 @@ pub(crate) fn abi_yaml_from_account_data(data: &[u8]) -> Option<String> {
     let content =
         data.get(ABI_ACCOUNT_HEADER_LEN..ABI_ACCOUNT_HEADER_LEN.checked_add(content_sz)?)?;
     String::from_utf8(content.to_vec()).ok()
+}
+
+/// The root type of an ABI that a buffer is decoded as.
+#[derive(Clone, Copy)]
+pub(crate) enum AbiRoot {
+    Instruction,
+    Event,
+}
+
+/// The largest ABI, in bytes of YAML, that a decoder is made from. Its
+/// publisher chooses its size, up to the 16 MiB an account holds, and the
+/// time and memory to prepare it grow with it. The largest ABI in this
+/// repository is 156 KiB.
+const MAX_DECODER_ABI_BYTES: usize = 1 << 20;
+
+/// Fails when `yaml` deserializes to more than a document of its length
+/// holds without aliases. Every use of an alias is a copy of what it names,
+/// so one large scalar named from many places is small as text and large in
+/// memory. It also fails on a scalar whose core-schema tag does not fit it,
+/// such as `!!int abc`, which the ABI types read as text: a walk that
+/// stopped there without failing would leave the rest of the document
+/// unchecked.
+fn check_yaml_size(yaml: &str) -> Result<(), String> {
+    /* Without aliases a node takes at least a byte of text, and so does
+    each byte of a scalar. */
+    let mut allowance = 2 * yaml.len();
+    YamlSize(&mut allowance)
+        .deserialize(serde_yaml::Deserializer::from_str(yaml))
+        .map_err(|e| e.to_string())
+}
+
+/// Walks a YAML document without building it, following every alias, and
+/// takes one for each node and one for each scalar byte from the allowance.
+struct YamlSize<'a>(&'a mut usize);
+
+impl YamlSize<'_> {
+    fn take<E: de::Error>(self, scalar_bytes: usize) -> Result<(), E> {
+        let left = self.0.checked_sub(1 + scalar_bytes);
+        *self.0 = left.ok_or_else(|| E::custom("its YAML aliases repeat too much content"))?;
+        Ok(())
+    }
+}
+
+impl<'de> DeserializeSeed<'de> for YamlSize<'_> {
+    type Value = ();
+
+    fn deserialize<D: de::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+macro_rules! yaml_size_of_fixed_scalars {
+    ($($visit:ident($scalar:ty))*) => {
+        $(fn $visit<E: de::Error>(self, _: $scalar) -> Result<(), E> {
+            self.take(0)
+        })*
+    };
+}
+
+impl<'de> Visitor<'de> for YamlSize<'_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("a YAML node")
+    }
+
+    yaml_size_of_fixed_scalars! {
+        visit_bool(bool) visit_i64(i64) visit_u64(u64) visit_i128(i128) visit_u128(u128) visit_f64(f64)
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<(), E> {
+        self.take(0)
+    }
+
+    fn visit_str<E: de::Error>(self, scalar: &str) -> Result<(), E> {
+        self.take(scalar.len())
+    }
+
+    fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+        while seq.next_element_seed(YamlSize(&mut *self.0))?.is_some() {}
+        self.take(0)
+    }
+
+    fn visit_map<A: de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        while map.next_key_seed(YamlSize(&mut *self.0))?.is_some() {
+            map.next_value_seed(YamlSize(&mut *self.0))?;
+        }
+        self.take(0)
+    }
+
+    fn visit_enum<A: de::EnumAccess<'de>>(self, data: A) -> Result<(), A::Error> {
+        let ((), tagged) = data.variant_seed(YamlSize(&mut *self.0))?;
+        tagged.newtype_variant_seed(YamlSize(&mut *self.0))
+    }
+}
+
+/// An ABI document made ready to decode buffers as one of its root types.
+/// Making one parses the YAML and resolves every type, so a caller with
+/// many buffers makes it once.
+pub(crate) struct AbiDecoder {
+    reflector: Reflector,
+    root: AbiRoot,
+}
+
+impl AbiDecoder {
+    /// `Ok(None)` when the ABI declares no such root type; `Err` says why
+    /// the ABI cannot be used. Uses serde_yaml, not serde_yml: the YAML is
+    /// published by an arbitrary program (serde_yml pulls in libyml,
+    /// RUSTSEC-2025-0067).
+    // shortcut: imports are not resolved, so an ABI that imports types does not decode; resolve them when a published ABI has imports.
+    pub(crate) fn new(yaml: &str, root: AbiRoot) -> Result<Option<Self>, String> {
+        if yaml.len() > MAX_DECODER_ABI_BYTES {
+            return Err(format!(
+                "it is {} bytes and the CLI decodes with an ABI of at most {MAX_DECODER_ABI_BYTES}",
+                yaml.len()
+            ));
+        }
+        check_yaml_size(yaml)?;
+        let abi: AbiFile = serde_yaml::from_str(yaml).map_err(|e| e.to_string())?;
+        let mut roots = abi_reflect::RootTypes::default();
+        match root {
+            AbiRoot::Instruction => {
+                let Some(name) = abi.instruction_root() else {
+                    return Ok(None);
+                };
+                roots.instruction_root = Some(name.to_string());
+            }
+            AbiRoot::Event => {
+                let Some(name) = abi.root_types().events.clone() else {
+                    return Ok(None);
+                };
+                roots.events = Some(name);
+            }
+        }
+        let mut resolver = TypeResolver::new();
+        for t in &abi.types {
+            resolver.add_typedef(t.clone());
+        }
+        resolver.resolve_all().map_err(|e| format!("{e:?}"))?;
+        Reflector::with_root_types(resolver, abi_reflect::ReflectorConfig::default(), roots)
+            .map(|reflector| Some(Self { reflector, root }))
+            .map_err(|e| e.to_string())
+    }
+
+    /// Decodes `data` as the root type. `Err` says why the ABI did not read
+    /// the bytes.
+    pub(crate) fn decode(&self, data: &[u8]) -> Result<serde_json::Value, String> {
+        let reflected = match self.root {
+            AbiRoot::Instruction => self.reflector.reflect_instruction(data),
+            AbiRoot::Event => self.reflector.reflect_event(data),
+        }
+        .map_err(|e| e.to_string())?;
+        serde_json::to_value(format_reflection_with_options(
+            &reflected,
+            &FormatOptions::default(),
+        ))
+        .map_err(|e| e.to_string())
+    }
 }
 
 fn resolve_authority_pubkey(

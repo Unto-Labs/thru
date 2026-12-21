@@ -607,6 +607,33 @@ fn zero_byte_type_graphs_hit_the_value_budget() {
     assert!(reflector.reflect(&[], "T4").is_ok());
 }
 
+/* Instructions packed into one buffer share the budget of one decode of the
+ * buffer, so many small instructions cannot multiply it. Each one-byte
+ * `Instruction` holds a `T13`, about 2^15 values. */
+#[test]
+fn packed_instructions_share_one_decode_budget() {
+    let mut yaml = zero_byte_graph(13).replacen(
+        "types:\n",
+        "  options:\n    program-metadata:\n      root-types:\n        instruction-root: \"Instruction\"\ntypes:\n",
+        1,
+    );
+    yaml.push_str("  - name: \"Instruction\"\n    kind:\n      struct:\n        packed: true\n        fields:\n          - name: \"op\"\n            field-type: { primitive: u8 }\n          - name: \"graph\"\n            field-type: { type-ref: { name: \"T13\" } }\n");
+    let reflector = reflector_from_yaml(&yaml);
+
+    let two = reflector
+        .reflect_instruction(&[1, 2])
+        .expect("two instructions fit one budget");
+    assert_eq!(two.type_info.name, "Instruction[]");
+
+    let err = reflector
+        .reflect_instruction(&[0u8; 64])
+        .expect_err("64 instructions do not");
+    assert_eq!(
+        err.to_string(),
+        "type 'Instruction' exceeded a decode limit: instruction 3 (byte 2 of 64): more than 512 values"
+    );
+}
+
 /* `D0` holds a byte; each `Dn` holds one `D(n-1)`. */
 fn deep_chain(levels: usize) -> String {
     let mut yaml = abi_header("test.deep_chain");
@@ -643,6 +670,64 @@ fn large_arrays_stay_within_the_budget() {
         panic!("expected an array");
     };
     assert_eq!(elements.len(), 2_000_000);
+}
+
+/* A 4 KiB event of 4096 one-byte structs: every struct value copies its
+ * type's description, so a long field name is copied 4096 times (three
+ * times each: as the field, in the field type's name, and in that type). */
+fn long_field_name_event(name_len: usize) -> String {
+    abi_header("test.long_field_name")
+        + &format!(
+            "  - name: \"Byte\"\n    kind:\n      struct:\n        packed: true\n        fields:\n          - name: \"{}\"\n            field-type: {{ primitive: u8 }}\n  - name: \"Event\"\n    kind:\n      array:\n        size: {{ literal: {{ u64: 4096 }} }}\n        element-type: {{ type-ref: {{ name: \"Byte\" }} }}\n",
+            "n".repeat(name_len)
+        )
+}
+
+#[test]
+fn long_abi_names_hit_the_description_budget() {
+    let reflector = reflector_from_yaml(&long_field_name_event(4 * 1024));
+    /* Not `reflect_error`: a regression would print the whole decoded value. */
+    let error = reflector
+        .reflect(&[0; 4096], "Event")
+        .err()
+        .map(|err| err.to_string());
+    assert_eq!(
+        error.as_deref(),
+        Some("failed to parse type 'Event': Decode limit exceeded: more than 25165824 bytes of type descriptions")
+    );
+    let reflector = reflector_from_yaml(&long_field_name_event(1024));
+    assert!(reflector.reflect(&[0; 4096], "Event").is_ok());
+}
+
+/* `W1` to `W{levels}` each have a display name and hold the next one in, and
+ * the innermost holds 4096 one-byte structs, so each card renders the array
+ * again. */
+fn nested_display_cards(levels: usize) -> String {
+    let mut yaml = abi_header("test.nested_display_cards")
+        + "  - name: \"Byte\"\n    kind:\n      struct:\n        packed: true\n        fields:\n          - name: \"b\"\n            field-type: { primitive: u8 }\n  - name: \"W0\"\n    kind:\n      array:\n        size: { literal: { u64: 4096 } }\n        element-type: { type-ref: { name: \"Byte\" } }\n";
+    for n in 1..=levels {
+        yaml += &format!(
+            "  - name: \"W{n}\"\n    kind:\n      struct:\n        packed: true\n        display-name: \"Level {n}\"\n        fields:\n          - name: \"inner\"\n            field-type: {{ type-ref: {{ name: \"W{p}\" }} }}\n",
+            p = n - 1
+        );
+    }
+    yaml
+}
+
+#[test]
+fn nested_display_cards_stay_within_the_budget() {
+    let cards = |levels: usize| {
+        let reflector = reflector_from_yaml(&nested_display_cards(levels));
+        let name = format!("W{levels}");
+        let value = reflector.reflect(&[0; 4096], &name).unwrap();
+        let formatted = format_reflection(&value);
+        assert!(formatted.value.to_string().len() > 4096);
+        formatted.display.len()
+    };
+    assert_eq!(cards(2), 2);
+    /* 16 copies of the array are more than 4 values and 64 KiB: no cards,
+     * and the value stays. */
+    assert_eq!(cards(16), 0);
 }
 
 /* 7. A size field resolves to the instance that reads it before any outer
@@ -1169,4 +1254,32 @@ fn inline_children_keep_separate_ir_inputs() {
             "{data}"
         );
     }
+}
+
+/* 8. Computed fields copy decoded values from one budget for the whole
+ * value: each of `copies` synthetic fields returns the same 4 KiB array. */
+fn copied_arrays(copies: usize) -> String {
+    let mut yaml = abi_header("test.copied_arrays")
+        + "  - name: \"Blob\"\n    kind:\n      array:\n        size: { literal: { u64: 4096 } }\n        element-type: { primitive: u8 }\n  - name: \"Holder\"\n    kind:\n      struct:\n        packed: true\n        fields:\n          - name: \"data\"\n            field-type: { type-ref: { name: \"Blob\" } }\n";
+    for copy in 0..copies {
+        yaml += &format!(
+            "          - name: \"copy{copy}\"\n            type: synthetic\n            return-type: {{ type-ref: {{ name: \"Blob\" }} }}\n            expression: \"data\"\n"
+        );
+    }
+    yaml
+}
+
+#[test]
+fn synthetic_copies_stay_within_the_budget() {
+    let copies = |copies: usize| {
+        let reflector = reflector_from_yaml(&copied_arrays(copies));
+        let value = reflector.reflect(&[7; 4096], "Holder").unwrap();
+        let formatted = format_reflection(&value).value;
+        (0..copies)
+            .filter(|copy| formatted[format!("copy{copy}")].get("error").is_some())
+            .count()
+    };
+    assert_eq!(copies(2), 0);
+    /* Past about 4 copies of the array, later copies report the budget. */
+    assert!(copies(64) > 56);
 }

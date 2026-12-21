@@ -110,6 +110,11 @@ types:
                 u64: 4
             element-type:
               primitive: u8
+# seat_create: a seat for the signer seat_authority_account_idx.  When the
+# market has a seat_bond the new seat pays it, from the wallet
+# from_account_idx into the market's vault to_account_idx with the record's
+# token program (both ignored otherwise).  The bond is not collateral: it is
+# held in the market's seat_bond_balance until seat_close refunds it.
 - name: SeatCreateInstruction
   kind:
     struct:
@@ -121,14 +126,34 @@ types:
       - name: seat_authority_account_idx
         field-type:
           primitive: u16
+      - name: from_account_idx
+        field-type:
+          primitive: u16
+      - name: to_account_idx
+        field-type:
+          primitive: u16
+# seat_close: the record's seat (flat, no resting orders, not cross linked,
+# not a builder fee seat) leaves the market: its whole collateral goes from
+# the market's vault from_account_idx to the wallet to_account_idx with the
+# record's token program, with its bond (a BONDED seat), and its seat index
+# is freed for a later seat_create.
+- name: SeatCloseInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: from_account_idx
+        field-type:
+          primitive: u16
+      - name: to_account_idx
+        field-type:
+          primitive: u16
       - name: reserved0
         field-type:
-          array:
-            size:
-              literal:
-                u64: 4
-            element-type:
-              primitive: u8
+          primitive: u16
 - name: CreateOrderEntryInstruction
   kind:
     struct:
@@ -329,10 +354,13 @@ types:
       - name: oracle_exponent
         field-type:
           primitive: i32
-      - name: reserved1
+      - name: max_orders_per_seat
         field-type:
           primitive: u32
       - name: max_mark_age_ns
+        field-type:
+          primitive: u64
+      - name: seat_bond
         field-type:
           primitive: u64
       - name: proof_seat_arena
@@ -524,32 +552,6 @@ types:
       - name: target_seat_idx
         field-type:
           primitive: u32
-- name: MarketSetOracleInstruction
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: market_record_idx
-        field-type:
-          primitive: u8
-      - name: oracle_feed_account_idx
-        field-type:
-          primitive: u16
-      - name: oracle_exponent
-        field-type:
-          primitive: i32
-      - name: mark_num
-        field-type:
-          primitive: u64
-      - name: mark_den
-        field-type:
-          primitive: u64
-      - name: max_mark_age_ns
-        field-type:
-          primitive: u64
-      - name: reserved0
-        field-type:
-          primitive: u64
 - name: FundingUpdateInstruction
   kind:
     struct:
@@ -578,35 +580,6 @@ types:
       - name: target_seat_idx
         field-type:
           primitive: u32
-- name: MarketSetFundingInstruction
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: market_record_idx
-        field-type:
-          primitive: u8
-      - name: reserved0
-        field-type:
-          primitive: u16
-      - name: interest_rate
-        field-type:
-          primitive: u32
-      - name: clamp_small
-        field-type:
-          primitive: u32
-      - name: clamp_big
-        field-type:
-          primitive: u32
-      - name: premium_multiplier
-        field-type:
-          primitive: u32
-      - name: reserved1
-        field-type:
-          primitive: u32
-      - name: impact_notional
-        field-type:
-          primitive: u64
 - name: MarginAccountCreateInstruction
   kind:
     struct:
@@ -752,23 +725,9 @@ types:
       - name: new_vault_account_idx
         field-type:
           primitive: u16
-      - name: reserved0
+      - name: donor_arena_account_idx
         field-type:
           primitive: u16
-- name: MarketSetCrossInstruction
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: market_record_idx
-        field-type:
-          primitive: u8
-      - name: reserved0
-        field-type:
-          primitive: u16
-      - name: cross_upnl_haircut_bps
-        field-type:
-          primitive: u32
 - name: InsuranceDepositInstruction
   kind:
     struct:
@@ -798,49 +757,6 @@ types:
         field-type:
           primitive: u16
       - name: reserved1
-        field-type:
-          primitive: u32
-- name: MarketSetRiskParamsInstruction
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: market_record_idx
-        field-type:
-          primitive: u8
-      - name: socialize_cap_bps
-        field-type:
-          primitive: u16
-      - name: if_epoch_budget_bps
-        field-type:
-          primitive: u16
-      - name: bankrupt_liq_reward_bps
-        field-type:
-          primitive: u16
-- name: MarketSetFeesInstruction
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: market_record_idx
-        field-type:
-          primitive: u8
-      - name: reserved0
-        field-type:
-          primitive: u16
-      - name: taker_fee_ppm
-        field-type:
-          primitive: u32
-      - name: maker_rebate_ppm
-        field-type:
-          primitive: u32
-      - name: builder_fee_cap_ppm
-        field-type:
-          primitive: u32
-      - name: fee_insurance_share_ppm
-        field-type:
-          primitive: u32
-      - name: liq_insurance_share_ppm
         field-type:
           primitive: u32
 - name: FeeClaimInstruction
@@ -1055,7 +971,7 @@ types:
       - name: admin_seat_idx
         field-type:
           primitive: u32
-- name: MarketSetFeesV2Instruction
+- name: MarketSetFeesInstruction
   kind:
     struct:
       packed: true
@@ -1081,23 +997,10 @@ types:
       - name: liq_insurance_share_ppm
         field-type:
           primitive: u32
-- name: MarketConvertV1Instruction
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: market_record_idx
-        field-type:
-          primitive: u8
-      - name: admin_account_idx
-        field-type:
-          primitive: u16
-      - name: reserved0
-        field-type:
-          primitive: u32
 # Mark sources (utils/mark.h).  Mark init: the market authority gives a fresh
-# market its mark source and terms (v3) and creates its mark account; the
-# state proof follows.
+# market its mark source and terms and creates its mark account; the
+# state proof follows.  basis_rate_bps (dated): the largest basis change per
+# minute in bps of the index, 1..100, 0 for the default 5.
 - name: MarkInitInstruction
   kind:
     struct:
@@ -1121,7 +1024,7 @@ types:
       - name: basis_cap_bps
         field-type:
           primitive: u16
-      - name: reserved0
+      - name: basis_rate_bps
         field-type:
           primitive: u16
       - name: proof_sz
@@ -1233,9 +1136,12 @@ types:
       - name: target_feed_account_idx
         field-type:
           primitive: u16
+      - name: config_account_idx
+        field-type:
+          primitive: u16
       - name: reserved0
         field-type:
-          primitive: u32
+          primitive: u16
 - name: SettleSeatInstruction
   kind:
     struct:
@@ -1264,7 +1170,7 @@ types:
       - name: basis_cap_bps
         field-type:
           primitive: u16
-      - name: reserved0
+      - name: basis_rate_bps
         field-type:
           primitive: u16
       - name: stable_range_bps
@@ -1310,8 +1216,281 @@ types:
           type-ref:
             name: Pubkey
             package: "thru.common.primitives"
-# Instruction root.  Tags 6, 7 and 10 belonged to removed instructions and
-# are never reused; a new instruction takes the next unused tag (51).
+# Market config bounds (utils/exchange.h tn_perp_config_bounds_t): the venue's
+# in its exchange meta, the platform's in its platform config.  Zero is the
+# loosest value of each field; oracle_band_bps 0 is the default 200.
+- name: ConfigBounds
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: timelock_ns
+        field-type:
+          primitive: u64
+      - name: oracle_band_bps
+        field-type:
+          primitive: u16
+      - name: min_im_bps
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u32
+# A market config bundle (utils/config.h market_config_bundle_t, 168 bytes).
+# present names the families whose fields are read: 1 LEVERAGE (initial /
+# maintenance margin, liquidation fee, mm_ramp_ns), 2 POSITION_CAP, 4 OI_CAP,
+# 8 FUNDING, 16 FUNDING_INTERVAL, 32 ORACLE, 64 MAX_MARK_AGE, 128 PRICE_CAP,
+# 256 INSURANCE (socialize cap, epoch budget, bankrupt reward, per
+# liquidation cap), 512 CROSS (cross upnl haircut), 1024 SEATS (per-seat
+# resting order cap 1..4096; the seat bond is fixed at market_create).
+- name: MarketConfigBundle
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: present
+        field-type:
+          primitive: u32
+      - name: initial_margin_bps
+        field-type:
+          primitive: u32
+      - name: maintenance_margin_bps
+        field-type:
+          primitive: u32
+      - name: liquidation_fee_bps
+        field-type:
+          primitive: u32
+      - name: mm_ramp_ns
+        field-type:
+          primitive: u64
+      - name: max_position_lots
+        field-type:
+          primitive: u64
+      - name: max_open_interest_lots
+        field-type:
+          primitive: u64
+      - name: funding_interest_rate
+        field-type:
+          primitive: u32
+      - name: funding_clamp_small
+        field-type:
+          primitive: u32
+      - name: funding_clamp_big
+        field-type:
+          primitive: u32
+      - name: funding_premium_multiplier
+        field-type:
+          primitive: u32
+      - name: funding_impact_notional
+        field-type:
+          primitive: u64
+      - name: funding_round_ns
+        field-type:
+          primitive: u64
+      - name: funding_sample_ns
+        field-type:
+          primitive: u64
+      - name: oracle_feed
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: mark_num
+        field-type:
+          primitive: u64
+      - name: mark_den
+        field-type:
+          primitive: u64
+      - name: oracle_exponent
+        field-type:
+          primitive: i32
+      - name: reserved0
+        field-type:
+          primitive: u32
+      - name: max_mark_age_ns
+        field-type:
+          primitive: u64
+      - name: price_cap
+        field-type:
+          primitive: u64
+      - name: socialize_cap_bps
+        field-type:
+          primitive: u16
+      - name: if_epoch_budget_bps
+        field-type:
+          primitive: u16
+      - name: bankrupt_liq_reward_bps
+        field-type:
+          primitive: u16
+      - name: if_liq_cap_bps
+        field-type:
+          primitive: u16
+      - name: cross_upnl_haircut_bps
+        field-type:
+          primitive: u32
+      - name: max_orders_per_seat
+        field-type:
+          primitive: u32
+# Market config (utils/config.h).  propose: the market authority or the venue
+# admin (signer_account_idx); flags 1 EMERGENCY (venue admin, oracle only, the
+# current feed stale), 2 GRADUATION (for an announced graduation).  A bundle
+# that only reduces risk, or any under a zero timelock, applies at once; the
+# others wait in the market's config account (created with proof).
+- name: MarketConfigProposeInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: signer_account_idx
+        field-type:
+          primitive: u16
+      - name: config_account_idx
+        field-type:
+          primitive: u16
+      - name: oracle_feed_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u16
+      - name: proof_sz
+        field-type:
+          primitive: u32
+      - name: bundle
+        field-type:
+          type-ref:
+            name: MarketConfigBundle
+      - name: proof
+        field-type:
+          array:
+            size:
+              field-ref:
+                path: ["proof_sz"]
+            element-type:
+              primitive: u8
+- name: MarketConfigApplyInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: config_account_idx
+        field-type:
+          primitive: u16
+      - name: oracle_feed_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u16
+- name: MarketConfigCancelInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: signer_account_idx
+        field-type:
+          primitive: u16
+      - name: config_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u16
+# The venue admin tightens the venue's market config bounds.
+- name: ExchangeConfigSetInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: exchange_meta_account_idx
+        field-type:
+          primitive: u16
+      - name: exchange_admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u16
+      - name: bounds
+        field-type:
+          type-ref:
+            name: ConfigBounds
+# The platform admin sets the bounds of markets bound to the platform; a
+# loosening waits the platform's timelock.
+- name: PlatformBoundsSetInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: reserved0
+        field-type:
+          primitive: u8
+      - name: platform_config_account_idx
+        field-type:
+          primitive: u16
+      - name: admin_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u16
+      - name: bounds
+        field-type:
+          type-ref:
+            name: ConfigBounds
+- name: MarketAuthorityProposeInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: signer_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u32
+      - name: new_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+- name: MarketAuthorityAcceptInstruction
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: market_record_idx
+        field-type:
+          primitive: u8
+      - name: new_authority_account_idx
+        field-type:
+          primitive: u16
+      - name: reserved0
+        field-type:
+          primitive: u32
+# Instruction root.  Tags not listed belonged to removed instructions; a new
+# instruction takes the next unused tag (58).
 - name: PerpInstruction
   kind:
     struct:
@@ -1399,21 +1578,11 @@ types:
               variant-type:
                 type-ref:
                   name: LiquidateInstruction
-            - name: market_set_oracle
-              tag-value: 17
-              variant-type:
-                type-ref:
-                  name: MarketSetOracleInstruction
             - name: funding_update
               tag-value: 18
               variant-type:
                 type-ref:
                   name: FundingUpdateInstruction
-            - name: market_set_funding
-              tag-value: 19
-              variant-type:
-                type-ref:
-                  name: MarketSetFundingInstruction
             - name: settle_funding
               tag-value: 20
               variant-type:
@@ -1449,16 +1618,6 @@ types:
               variant-type:
                 type-ref:
                   name: MarketSetVaultInstruction
-            - name: market_set_cross
-              tag-value: 27
-              variant-type:
-                type-ref:
-                  name: MarketSetCrossInstruction
-            - name: market_set_fees
-              tag-value: 28
-              variant-type:
-                type-ref:
-                  name: MarketSetFeesInstruction
             - name: fee_claim
               tag-value: 29
               variant-type:
@@ -1484,11 +1643,6 @@ types:
               variant-type:
                 type-ref:
                   name: ResolveBadDebtInstruction
-            - name: market_set_risk_params
-              tag-value: 34
-              variant-type:
-                type-ref:
-                  name: MarketSetRiskParamsInstruction
             - name: platform_config_init
               tag-value: 35
               variant-type:
@@ -1524,16 +1678,11 @@ types:
               variant-type:
                 type-ref:
                   name: PlatformMarketBindInstruction
-            - name: market_set_fees_v2
+            - name: market_set_fees
               tag-value: 42
               variant-type:
                 type-ref:
-                  name: MarketSetFeesV2Instruction
-            - name: market_convert_v1
-              tag-value: 43
-              variant-type:
-                type-ref:
-                  name: MarketConvertV1Instruction
+                  name: MarketSetFeesInstruction
             - name: mark_init
               tag-value: 44
               variant-type:
@@ -1569,6 +1718,55 @@ types:
               variant-type:
                 type-ref:
                   name: MarketSeedInstruction
+            - name: market_config_propose
+              tag-value: 51
+              variant-type:
+                type-ref:
+                  name: MarketConfigProposeInstruction
+            - name: market_config_apply
+              tag-value: 52
+              variant-type:
+                type-ref:
+                  name: MarketConfigApplyInstruction
+            - name: market_config_cancel
+              tag-value: 53
+              variant-type:
+                type-ref:
+                  name: MarketConfigCancelInstruction
+            - name: exchange_config_set
+              tag-value: 54
+              variant-type:
+                type-ref:
+                  name: ExchangeConfigSetInstruction
+            - name: platform_bounds_set
+              tag-value: 55
+              variant-type:
+                type-ref:
+                  name: PlatformBoundsSetInstruction
+            - name: market_authority_propose
+              tag-value: 56
+              variant-type:
+                type-ref:
+                  name: MarketAuthorityProposeInstruction
+            - name: market_authority_accept
+              tag-value: 57
+              variant-type:
+                type-ref:
+                  name: MarketAuthorityAcceptInstruction
+            - name: seat_close
+              tag-value: 58
+              variant-type:
+                type-ref:
+                  name: SeatCloseInstruction
+# Market header (account_type 2, utils/market.h market_t, 768 bytes with
+# account_type): the first bytes of the seat arena.  mark_source: 0 oracle,
+# 1 ema_book, 2 dated, 3 reserved amm_twap.  config_flags 1: a config bundle
+# waits for the graduation.  The market config fields (from mm_ramp_from_bps)
+# are set by config bundles (utils/config.h); zero is each one's default.
+# seat_bond (quote atoms seat_create pays, fixed at market_create) is held
+# outside the seats' collateral in seat_bond_balance until seat_close refunds
+# it; max_orders_per_seat (resting orders per seat) comes from market_create
+# and the SEATS config family.
 - name: MarketAccountPayload
   kind:
     struct:
@@ -1664,423 +1862,6 @@ types:
       - name: taker_fee_ppm
         field-type:
           primitive: u32
-      - name: maker_rebate_ppm
-        field-type:
-          primitive: u32
-      - name: builder_fee_cap_ppm
-        field-type:
-          primitive: u32
-      - name: fee_insurance_share_ppm
-        field-type:
-          primitive: u32
-      - name: liq_insurance_share_ppm
-        field-type:
-          primitive: u32
-      - name: bankrupt_liq_reward_bps
-        field-type:
-          primitive: u16
-      - name: reserved3
-        field-type:
-          primitive: u16
-      - name: funding_index_lo
-        field-type:
-          primitive: u64
-      - name: funding_index_hi
-        field-type:
-          primitive: u64
-      - name: funding_balance
-        field-type:
-          primitive: i64
-      - name: funding_last_round_ns
-        field-type:
-          primitive: u64
-      - name: funding_last_sample_ns
-        field-type:
-          primitive: u64
-      - name: funding_premium_sum
-        field-type:
-          primitive: i64
-      - name: funding_impact_notional
-        field-type:
-          primitive: u64
-      - name: funding_rate
-        field-type:
-          primitive: i64
-      - name: funding_interest_rate
-        field-type:
-          primitive: u32
-      - name: funding_clamp_small
-        field-type:
-          primitive: u32
-      - name: funding_clamp_big
-        field-type:
-          primitive: u32
-      - name: funding_premium_multiplier
-        field-type:
-          primitive: u32
-      - name: funding_sample_cnt
-        field-type:
-          primitive: u32
-      - name: cross_upnl_haircut_bps
-        field-type:
-          primitive: u32
-      - name: fee_balance
-        field-type:
-          primitive: u64
-      - name: insurance_balance
-        field-type:
-          primitive: u64
-      - name: epoch_if_drawn
-        field-type:
-          primitive: u64
-      - name: epoch_soc_ticks
-        field-type:
-          primitive: u64
-      - name: bad_debt_both
-        field-type:
-          primitive: u64
-      - name: loss_offset_long_lo
-        field-type:
-          primitive: u64
-      - name: loss_offset_long_hi
-        field-type:
-          primitive: u64
-      - name: loss_offset_short_lo
-        field-type:
-          primitive: u64
-      - name: loss_offset_short_hi
-        field-type:
-          primitive: u64
-      - name: epoch_id
-        field-type:
-          primitive: u32
-      - name: reserved5
-        field-type:
-          primitive: u32
-      - name: pending_taker_fee_ppm
-        field-type:
-          primitive: u32
-      - name: pending_builder_fee_cap_ppm
-        field-type:
-          primitive: u32
-      - name: pending_activation_ns
-        field-type:
-          primitive: u64
-      - name: reserved6
-        field-type:
-          primitive: u64
-# Market header v2 (account_type 6, utils/market.h): v1's bytes but four
-# fields: 300 i32 maker_fee_ppm (signed, < 0 a rebate; v1 u32
-# maker_rebate_ppm), 318 u8 fee_flags (bit0 BOUND, bit1 PENDING_MAKER) +
-# u8 reserved3, 484 i16 pending_maker_fee_ppm + u16 reserved5, 504 u64
-# platform_fee_balance.
-- name: MarketV2AccountPayload
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: status_flags
-        field-type:
-          primitive: u8
-      - name: exchange_status_flags
-        field-type:
-          primitive: u8
-      - name: risk_flags
-        field-type:
-          primitive: u8
-      - name: socialize_cap_bps
-        field-type:
-          primitive: u16
-      - name: if_epoch_budget_bps
-        field-type:
-          primitive: u16
-      - name: lot_size
-        field-type:
-          primitive: u64
-      - name: tick_size
-        field-type:
-          primitive: u64
-      - name: next_order_id
-        field-type:
-          primitive: u64
-      - name: price_cap
-        field-type:
-          primitive: u64
-      - name: max_position_lots
-        field-type:
-          primitive: u64
-      - name: open_interest_lots
-        field-type:
-          primitive: u64
-      - name: bad_debt
-        field-type:
-          primitive: u64
-      - name: order_entry_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: bids_cbook_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: asks_cbook_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: quote_vault_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: market_authority_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: oracle_feed_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: mark_num
-        field-type:
-          primitive: u64
-      - name: mark_den
-        field-type:
-          primitive: u64
-      - name: initial_margin_bps
-        field-type:
-          primitive: u32
-      - name: maintenance_margin_bps
-        field-type:
-          primitive: u32
-      - name: liquidation_fee_bps
-        field-type:
-          primitive: u32
-      - name: oracle_exponent
-        field-type:
-          primitive: i32
-      - name: max_mark_age_ns
-        field-type:
-          primitive: u64
-      - name: taker_fee_ppm
-        field-type:
-          primitive: u32
-      - name: maker_fee_ppm
-        field-type:
-          primitive: i32
-      - name: builder_fee_cap_ppm
-        field-type:
-          primitive: u32
-      - name: fee_insurance_share_ppm
-        field-type:
-          primitive: u32
-      - name: liq_insurance_share_ppm
-        field-type:
-          primitive: u32
-      - name: bankrupt_liq_reward_bps
-        field-type:
-          primitive: u16
-      - name: fee_flags
-        field-type:
-          primitive: u8
-      - name: reserved3
-        field-type:
-          primitive: u8
-      - name: funding_index_lo
-        field-type:
-          primitive: u64
-      - name: funding_index_hi
-        field-type:
-          primitive: u64
-      - name: funding_balance
-        field-type:
-          primitive: i64
-      - name: funding_last_round_ns
-        field-type:
-          primitive: u64
-      - name: funding_last_sample_ns
-        field-type:
-          primitive: u64
-      - name: funding_premium_sum
-        field-type:
-          primitive: i64
-      - name: funding_impact_notional
-        field-type:
-          primitive: u64
-      - name: funding_rate
-        field-type:
-          primitive: i64
-      - name: funding_interest_rate
-        field-type:
-          primitive: u32
-      - name: funding_clamp_small
-        field-type:
-          primitive: u32
-      - name: funding_clamp_big
-        field-type:
-          primitive: u32
-      - name: funding_premium_multiplier
-        field-type:
-          primitive: u32
-      - name: funding_sample_cnt
-        field-type:
-          primitive: u32
-      - name: cross_upnl_haircut_bps
-        field-type:
-          primitive: u32
-      - name: fee_balance
-        field-type:
-          primitive: u64
-      - name: insurance_balance
-        field-type:
-          primitive: u64
-      - name: epoch_if_drawn
-        field-type:
-          primitive: u64
-      - name: epoch_soc_ticks
-        field-type:
-          primitive: u64
-      - name: bad_debt_both
-        field-type:
-          primitive: u64
-      - name: loss_offset_long_lo
-        field-type:
-          primitive: u64
-      - name: loss_offset_long_hi
-        field-type:
-          primitive: u64
-      - name: loss_offset_short_lo
-        field-type:
-          primitive: u64
-      - name: loss_offset_short_hi
-        field-type:
-          primitive: u64
-      - name: epoch_id
-        field-type:
-          primitive: u32
-      - name: pending_maker_fee_ppm
-        field-type:
-          primitive: i16
-      - name: reserved5
-        field-type:
-          primitive: u16
-      - name: pending_taker_fee_ppm
-        field-type:
-          primitive: u32
-      - name: pending_builder_fee_cap_ppm
-        field-type:
-          primitive: u32
-      - name: pending_activation_ns
-        field-type:
-          primitive: u64
-      - name: platform_fee_balance
-        field-type:
-          primitive: u64
-# Platform config (account_type 7, utils/platform.h platform_config_t, 200
-# bytes with account_type), at the program-defined address of seed
-# "platform_config".  pending is valid while activation_ns != 0;
-# pending_admin zero = none.
-# Market v3 (account_type 8): the v2 layout with byte 319 holding the
-# mark source (0 oracle, 1 ema_book, 2 dated, 3 reserved amm_twap).
-- name: MarketV3AccountPayload
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: status_flags
-        field-type:
-          primitive: u8
-      - name: exchange_status_flags
-        field-type:
-          primitive: u8
-      - name: risk_flags
-        field-type:
-          primitive: u8
-      - name: socialize_cap_bps
-        field-type:
-          primitive: u16
-      - name: if_epoch_budget_bps
-        field-type:
-          primitive: u16
-      - name: lot_size
-        field-type:
-          primitive: u64
-      - name: tick_size
-        field-type:
-          primitive: u64
-      - name: next_order_id
-        field-type:
-          primitive: u64
-      - name: price_cap
-        field-type:
-          primitive: u64
-      - name: max_position_lots
-        field-type:
-          primitive: u64
-      - name: open_interest_lots
-        field-type:
-          primitive: u64
-      - name: bad_debt
-        field-type:
-          primitive: u64
-      - name: order_entry_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: bids_cbook_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: asks_cbook_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: quote_vault_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: market_authority_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: oracle_feed_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: mark_num
-        field-type:
-          primitive: u64
-      - name: mark_den
-        field-type:
-          primitive: u64
-      - name: initial_margin_bps
-        field-type:
-          primitive: u32
-      - name: maintenance_margin_bps
-        field-type:
-          primitive: u32
-      - name: liquidation_fee_bps
-        field-type:
-          primitive: u32
-      - name: oracle_exponent
-        field-type:
-          primitive: i32
-      - name: max_mark_age_ns
-        field-type:
-          primitive: u64
-      - name: taker_fee_ppm
-        field-type:
-          primitive: u32
       - name: maker_fee_ppm
         field-type:
           primitive: i32
@@ -2177,7 +1958,7 @@ types:
       - name: pending_maker_fee_ppm
         field-type:
           primitive: i16
-      - name: reserved5
+      - name: if_liq_cap_bps
         field-type:
           primitive: u16
       - name: pending_taker_fee_ppm
@@ -2192,15 +1973,86 @@ types:
       - name: platform_fee_balance
         field-type:
           primitive: u64
-# Platform config (account_type 7, utils/platform.h platform_config_t, 200
-# bytes with account_type), at the program-defined address of seed
-# "platform_config".  pending is valid while activation_ns != 0;
-# pending_admin zero = none.
-# Mark account (account_type 9, utils/mark.h mark_state_t, 448 bytes with
+      - name: mm_ramp_from_bps
+        field-type:
+          primitive: u32
+      - name: config_flags
+        field-type:
+          primitive: u8
+      - name: reserved6
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 3
+            element-type:
+              primitive: u8
+      - name: mm_ramp_start_ns
+        field-type:
+          primitive: u64
+      - name: mm_ramp_end_ns
+        field-type:
+          primitive: u64
+      - name: max_open_interest_lots
+        field-type:
+          primitive: u64
+      - name: position_bound_lots
+        field-type:
+          primitive: u64
+      - name: funding_round_ns
+        field-type:
+          primitive: u64
+      - name: funding_sample_ns
+        field-type:
+          primitive: u64
+      - name: oracle_cooldown_until_ns
+        field-type:
+          primitive: u64
+      - name: pending_authority
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      # Who proposed the pending authority: accept needs it still to hold a role.
+      - name: pending_authority_proposer
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: seat_bond
+        field-type:
+          primitive: u64
+      - name: max_orders_per_seat
+        field-type:
+          primitive: u32
+      - name: reserved7
+        field-type:
+          primitive: u32
+      # Closed seats' sub-atom funding carry, in rate ticks (seat_close adds
+      # the seat's funding_carry): funding_balance * tick == the seats'
+      # pending credit + carry + funding_forfeit (+ loss dust).
+      - name: funding_forfeit
+        field-type:
+          primitive: u64
+      # The bonds of the market's bonded seats, held in its vault.
+      - name: seat_bond_balance
+        field-type:
+          primitive: u64
+      - name: reserved8
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 96
+            element-type:
+              primitive: u8
+# Mark account (account_type 7, utils/mark.h mark_state_t, 440 bytes with
 # account_type) at the program-defined address of seed
 # sha256( "perp_mark" || market ).  Phases: 0 live, 1 announced, 2 blending,
-# 3 graduated, 4 settling, 5 settled.  Flags: 1 guard reduce-only, 2 fallback
-# settle.
+# 3 graduated, 4 settling, 5 settled.  basis_rate_bps: the dated basis rate
+# (0 the default); settle_cursor: the settlement scan (0 none, the next seat,
+# 0xFFFFFFFF done); settle_profit / settle_haircut: the winners' profit and
+# the shortfalls the haircut covers.
 - name: MarkAccountPayload
   kind:
     struct:
@@ -2271,7 +2123,7 @@ types:
       - name: basis_frac
         field-type:
           primitive: u32
-      - name: reserved0
+      - name: basis_rate_bps
         field-type:
           primitive: u32
       - name: last_update_ns
@@ -2322,7 +2174,7 @@ types:
       - name: target_exponent
         field-type:
           primitive: i32
-      - name: reserved1
+      - name: settle_cursor
         field-type:
           primitive: u32
       - name: settle_at_ns
@@ -2358,97 +2210,12 @@ types:
       - name: settle_short_lots
         field-type:
           primitive: u64
-      - name: reserved2
-        field-type:
-          array:
-            size:
-              literal:
-                u64: 3
-            element-type:
-              primitive: u64
-- name: PlatformConfigAccountPayload
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: flags
-        field-type:
-          primitive: u8
-      - name: reserved0
-        field-type:
-          primitive: u16
-      - name: reserved1
-        field-type:
-          primitive: u32
-      - name: admin
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: pending_admin
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: live
-        field-type:
-          type-ref:
-            name: PlatformParams
-      - name: pending
-        field-type:
-          type-ref:
-            name: PlatformParams
-      - name: activation_ns
+      - name: settle_profit
         field-type:
           primitive: u64
-      - name: claimed_total
+      - name: settle_haircut
         field-type:
           primitive: u64
-      - name: created_ns
-        field-type:
-          primitive: u64
-      - name: reserved2
-        field-type:
-          array:
-            size:
-              literal:
-                u64: 40
-            element-type:
-              primitive: u8
-- name: ExchangeMetaAccountPayload
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: status_flags
-        field-type:
-          primitive: u8
-      - name: reserved0
-        field-type:
-          array:
-            size:
-              literal:
-                u64: 6
-            element-type:
-              primitive: u8
-      - name: token_program_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: exchange_admin_pubkey
-        field-type:
-          type-ref:
-            name: Pubkey
-            package: "thru.common.primitives"
-      - name: reserved1
-        field-type:
-          array:
-            size:
-              literal:
-                u64: 16
-            element-type:
-              primitive: u8
 - name: MarginLink
   kind:
     struct:
@@ -2598,6 +2365,8 @@ types:
       - name: funding_snapshot_hi
         field-type:
           primitive: u64
+      # flags: bit 0 ACTIVE, 1 CROSS, 2 FEE, 3 BONDED (paid the seat bond); bits 48-63 count the seat's
+      # resting orders (at most the market's max_orders_per_seat).
       - name: flags
         field-type:
           primitive: u64
@@ -2689,71 +2458,7 @@ types:
                         path: ["__buffer_size"]
                     right:
                       literal:
-                        u64: 639
-                right:
-                  literal:
-                    u64: 128
-            element-type:
-              type-ref:
-                name: SeatEntry
-- name: SeatArenaV2Account
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: market
-        field-type:
-          type-ref:
-            name: MarketV2AccountPayload
-      - name: header
-        field-type:
-          type-ref:
-            name: SeatArenaHeader
-      - name: entries
-        field-type:
-          array:
-            size:
-              div:
-                left:
-                  sub:
-                    left:
-                      field-ref:
-                        path: ["__buffer_size"]
-                    right:
-                      literal:
-                        u64: 639
-                right:
-                  literal:
-                    u64: 128
-            element-type:
-              type-ref:
-                name: SeatEntry
-- name: SeatArenaV3Account
-  kind:
-    struct:
-      packed: true
-      fields:
-      - name: market
-        field-type:
-          type-ref:
-            name: MarketV3AccountPayload
-      - name: header
-        field-type:
-          type-ref:
-            name: SeatArenaHeader
-      - name: entries
-        field-type:
-          array:
-            size:
-              div:
-                left:
-                  sub:
-                    left:
-                      field-ref:
-                        path: ["__buffer_size"]
-                    right:
-                      literal:
-                        u64: 639
+                        u64: 895
                 right:
                   literal:
                     u64: 128
@@ -2824,11 +2529,141 @@ types:
             element-type:
               type-ref:
                 name: CbookLevel
+# Market config account (account_type 8, utils/config.h market_config_t, 264
+# bytes with account_type) at the program-defined address of seed
+# sha256( "perp_config" || market ).  status 0 none, 1 pending (applies from
+# effective_ns), 2 graduation (applies with the graduation).
+- name: MarketConfigAccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: proposer
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: proposed_ns
+        field-type:
+          primitive: u64
+      - name: effective_ns
+        field-type:
+          primitive: u64
+      - name: seq
+        field-type:
+          primitive: u64
+      - name: bundle
+        field-type:
+          type-ref:
+            name: MarketConfigBundle
+# Exchange meta (account_type 1, utils/exchange.h exchange_meta_t, 88 bytes):
+# status flags, admin and the venue's market config bounds.
+- name: ExchangeMetaAccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: status_flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          array:
+            size:
+              literal:
+                u64: 6
+            element-type:
+              primitive: u8
+      - name: token_program_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: exchange_admin_pubkey
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: config_bounds
+        field-type:
+          type-ref:
+            name: ConfigBounds
+# Platform config (account_type 6, utils/platform.h platform_config_t, 200
+# bytes with account_type), at the program-defined address of seed
+# "platform_config".  pending is valid while activation_ns != 0; bounds are
+# the market config bounds of bound markets, pending_bounds live from
+# bounds_activation_ns (0 = none pending).
+- name: PlatformConfigAccountPayload
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: flags
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: pending_admin
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: live
+        field-type:
+          type-ref:
+            name: PlatformParams
+      - name: pending
+        field-type:
+          type-ref:
+            name: PlatformParams
+      - name: activation_ns
+        field-type:
+          primitive: u64
+      - name: claimed_total
+        field-type:
+          primitive: u64
+      - name: created_ns
+        field-type:
+          primitive: u64
+      - name: bounds
+        field-type:
+          type-ref:
+            name: ConfigBounds
+      - name: pending_bounds
+        field-type:
+          type-ref:
+            name: ConfigBounds
+      - name: bounds_activation_ns
+        field-type:
+          primitive: u64
 # Account root.  Byte 0 of every Perps account is account_type, one value
-# per (account kind, layout); the payload follows (the bytes after the
-# discriminator).  Values are never reused: a changed layout of an existing
-# kind, or a new kind of account, takes the next unused value (10 is next),
-# and reserved fields keep their meaning (none).  0 is invalid.
+# per account kind; the payload follows (the bytes after the discriminator).
+# One layout per kind until the first mainnet deploy (perps-mainnet decision
+# of 2026-12-04); after it a changed layout takes the next unused value
+# (9 is next).  0 is invalid.
 - name: PerpProgramAccount
   kind:
     struct:
@@ -2871,26 +2706,21 @@ types:
               variant-type:
                 type-ref:
                   name: CbookAccount
-            - name: market_v2
+            - name: platform_config_v1
               tag-value: 6
               variant-type:
                 type-ref:
-                  name: SeatArenaV2Account
-            - name: platform_config_v1
+                  name: PlatformConfigAccountPayload
+            - name: mark_v1
               tag-value: 7
               variant-type:
                 type-ref:
-                  name: PlatformConfigAccountPayload
-            - name: market_v3
+                  name: MarkAccountPayload
+            - name: market_config_v1
               tag-value: 8
               variant-type:
                 type-ref:
-                  name: SeatArenaV3Account
-            - name: mark_v1
-              tag-value: 9
-              variant-type:
-                type-ref:
-                  name: MarkAccountPayload
+                  name: MarketConfigAccountPayload
 # PerpError.code is the program's user error code as an unsigned 64-bit
 # value (two's complement of the signed code). The perp program shares the
 # spot CLOB error table and adds these program specific codes:
@@ -2907,7 +2737,6 @@ types:
 #   -215 NOT_LIQUIDATABLE          target has no position or equity >= maintenance margin
 #   -216 SELF_LIQUIDATION          liquidator seat == target seat
 #   -217 FUNDING_DISABLED          funding update on a market without funding
-#   -218 INVALID_FUNDING_PARAMS    market set funding: bad rate, clamp, multiplier or impact notional
 #   -219 FUNDING_UPDATE_NOT_ALONE  funding update shares its transaction with a book instruction or is not called at the top level
 #   -220 MARGIN_ACCOUNT_MISSING    a cross seat needs its account and no margin record lists it
 #   -221 MARGIN_LINK_MISMATCH      margin record does not name every link in order, or a link is not the owner's cross seat
@@ -2917,7 +2746,6 @@ types:
 #   -225 MARGIN_SEAT_NOT_FLAT      unlink needs a flat seat with no resting orders
 #   -226 MARGIN_ACCOUNT_INVALID    not a margin account of this program
 #   -227 MARGIN_UNAUTHORIZED       the margin account's owner did not sign, or the seat is not the owner's
-#   -228 INVALID_CROSS_PARAMS      market set cross: haircut above 10000 bps
 #   -229 NOTHING_RESOLVED          resolve bad debt: no balance, budget or open position covered any of it
 #   -230 RISK_PARAM_INVALID        market set risk params: cap above IM - MM, budget above 10000 or reward above the liquidation fee; insurance deposit of 0
 #   -235 PLATFORM_CONFIG_INVALID   not this program's platform config (owner, address, account_type or size)
@@ -2927,8 +2755,9 @@ types:
 #   -239 PLATFORM_NOT_DUE          platform config activate with nothing pending, or before activation_ns
 #   -240 FEE_OUT_OF_BOUNDS         a bound market's fee change outside the platform's bounds
 #   -241 PLATFORM_CLAIM_BLOCKED    platform fee claim while the market has bad debt, for 0 or more than its platform fee balance
-#   -242 MARKET_NOT_CONVERTIBLE    market convert v1: platform fees held, maker fee > 0 or pending, or bound without the admin
 #   -243..-257 mark sources (utils/mark.h; see the error variants)
+#   -258..-268 market config (utils/config.h; see the error variants)
+#   -269..-271 seat limits (utils/market.h; see the error variants)
 #   -403 INSUFFICIENT_COLLATERAL   free margin would go negative
 - name: PerpError
   kind:
@@ -3189,9 +3018,6 @@ types:
             - name: funding_disabled
               tag-value: -217
               comment: Funding is not turned on for this market.
-            - name: invalid_funding_params
-              tag-value: -218
-              comment: The funding rate, clamps, multiplier or impact size are not valid.
             - name: funding_update_not_alone
               tag-value: -219
               comment: A funding update must be called directly and cannot share its transaction with an instruction that could change the book.
@@ -3219,9 +3045,6 @@ types:
             - name: margin_unauthorized
               tag-value: -227
               comment: The owner of the margin account did not sign, or the seat does not belong to the owner.
-            - name: invalid_cross_params
-              tag-value: -228
-              comment: The cross margin haircut is above 100 percent.
             - name: nothing_resolved
               tag-value: -229
               comment: "Nothing could cover any of the bad debt: no balance, insurance budget or open position was available."
@@ -3261,9 +3084,6 @@ types:
             - name: platform_claim_blocked
               tag-value: -241
               comment: Platform fees cannot be claimed while the market has bad debt, for zero, or for more than the platform fee balance.
-            - name: market_not_convertible
-              tag-value: -242
-              comment: The market holds platform fees, has a positive or pending maker fee, or is bound and the platform admin did not sign.
             - name: mark_source_invalid
               tag-value: -243
               comment: "The market's mark source does not allow this instruction, or the mark source is unknown or reserved."
@@ -3287,7 +3107,7 @@ types:
               comment: "The graduation or settlement conditions do not hold yet."
             - name: mark_not_converged
               tag-value: -250
-              comment: "The blend ran its window but the published mark is more than one move cap from the target mark; crank the mark first."
+              comment: "The blend ran its window but the published mark is more than the oracle continuity band from the target mark; crank the mark first."
             - name: market_expired
               tag-value: -251
               comment: "The market has expired or is settling: no trading."
@@ -3309,6 +3129,48 @@ types:
             - name: mark_crank_not_alone
               tag-value: -257
               comment: "The mark crank shares its transaction with a book instruction or is not called at the top level."
+            - name: config_timelocked
+              tag-value: -258
+              comment: "A graduation bundle with a risk-increasing change: the graduation comes sooner than the timelock."
+            - name: config_invalid
+              tag-value: -259
+              comment: "A config bundle field, family mask or bound is invalid."
+            - name: config_pending
+              tag-value: -260
+              comment: "The market already has a pending config proposal."
+            - name: config_not_pending
+              tag-value: -261
+              comment: "The market has no config proposal in the state the instruction needs."
+            - name: config_not_due
+              tag-value: -262
+              comment: "The config proposal's timelock has not passed."
+            - name: config_unauthorized
+              tag-value: -263
+              comment: "Neither the market authority nor the venue admin signed, or not the proposed authority."
+            - name: config_account_invalid
+              tag-value: -264
+              comment: "Not the market's config account (owner, address, account_type or size)."
+            - name: oracle_discontinuous
+              tag-value: -265
+              comment: "An oracle switch would move the mark more than the continuity band."
+            - name: funding_not_at_round
+              tag-value: -266
+              comment: "A funding change needs a round boundary (an interval change one of both intervals)."
+            - name: config_emergency
+              tag-value: -267
+              comment: "An emergency oracle switch needs the venue admin, a stale feed and an oracle-only bundle."
+            - name: config_bounds_loosen
+              tag-value: -268
+              comment: "Venue bounds only tighten."
+            - name: seat_order_limit
+              tag-value: -269
+              comment: "The seat already rests the market's max_orders_per_seat orders (or market create: max_orders_per_seat above 4096)."
+            - name: seat_not_empty
+              tag-value: -270
+              comment: "seat_close: the seat has a position, resting orders, a margin account link or is a builder fee seat."
+            - name: seat_bond
+              tag-value: -271
+              comment: "seat_create without the market's seat bond (wallet or vault missing or wrong)."
             - name: insufficient_collateral
               tag-value: -403
               comment: The free margin of the seat would go below zero.
@@ -4184,7 +4046,8 @@ types:
               primitive: u64
 # PLATFORM (21): a change of the platform config or of a market's platform
 # state.  kind: 0 INIT, 1 SET, 2 ACTIVATE, 3 PROPOSE, 4 ACCEPT, 5 CLAIM, 6 BIND,
-# 7 CONVERT.  subject: the new or proposed admin, or the market (BIND, CONVERT,
+# 7 CONVERT, 8 BOUNDS (platform_bounds_set; the bounds are in the account).
+# subject: the new or proposed admin, or the market (BIND, CONVERT,
 # CLAIM); live/pending the config's after the change; balance the market's
 # platform_fee_balance after a CLAIM, BIND or CONVERT.
 - name: PlatformEvent
@@ -4238,6 +4101,9 @@ types:
 # MARK (event type 22): kinds 0 init, 1 crank, 2 announce, 3 blend start,
 # 4 graduated, 5 settle price, 6 settle seat, 7 settled, 8 tighten, 9 seed.
 # Every kind carries the market, feed and origin tag (utils/mark.h).
+# Settle seat: amount the lots closed, pnl the realized PnL net of the
+# haircut, amount2 the collateral after, index the haircut the seat paid
+# into insurance, bad_debt the shortfall it left.
 - name: MarkEvent
   kind:
     struct:
@@ -4302,6 +4168,52 @@ types:
       - name: bad_debt
         field-type:
           primitive: u64
+# MARKET_CONFIG (event 23): kind 1 proposed, 2 applied, 3 cancelled, 4
+# discarded, 5 emergency, 6 authority proposed, 7 authority accepted.  status
+# is the config account's after the change; actor the signer (zero for a
+# permissionless apply); subject the proposed or new authority.
+- name: MarketConfigEvent
+  kind:
+    struct:
+      packed: true
+      fields:
+      - name: kind
+        field-type:
+          primitive: u8
+      - name: status
+        field-type:
+          primitive: u8
+      - name: reserved0
+        field-type:
+          primitive: u16
+      - name: reserved1
+        field-type:
+          primitive: u32
+      - name: market
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: actor
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: subject
+        field-type:
+          type-ref:
+            name: Pubkey
+            package: "thru.common.primitives"
+      - name: effective_ns
+        field-type:
+          primitive: u64
+      - name: seq
+        field-type:
+          primitive: u64
+      - name: bundle
+        field-type:
+          type-ref:
+            name: MarketConfigBundle
 - name: PerpEvent
   kind:
     struct:
@@ -4429,3 +4341,13 @@ types:
               variant-type:
                 type-ref:
                   name: MarkEvent
+            - name: market_config
+              tag-value: 23
+              variant-type:
+                type-ref:
+                  name: MarketConfigEvent
+            - name: seat_closed
+              tag-value: 24
+              variant-type:
+                type-ref:
+                  name: SeatAssignedEvent

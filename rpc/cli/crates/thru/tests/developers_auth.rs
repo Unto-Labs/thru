@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use thru_base::tn_tools::Pubkey;
-use wiremock::matchers::{body_json, header, method, path};
+use wiremock::matchers::{body_json, body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const RPC: &str = "https://rpc.betanet.thru.org";
@@ -18,11 +18,11 @@ const OBSOLETE_KEY: &str = "thru_obsolete_key";
 const LOGIN_ACCESS: &str = "saved_login_access";
 
 /// The CLI with isolated credentials and Developers at `server`, without
-/// selecting an RPC endpoint.
-fn base(home: &Path, server: &MockServer, args: &[&str]) -> tokio::process::Command {
+/// selecting an RPC endpoint or output format.
+fn command(home: &Path, server: &MockServer, args: &[&str]) -> tokio::process::Command {
     let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_thru"));
     command
-        .args(["--json", "--quiet"])
+        .arg("--quiet")
         .args(args)
         .env("HOME", home)
         .env("THRU_DEVELOPERS_URL", server.uri())
@@ -34,6 +34,25 @@ fn base(home: &Path, server: &MockServer, args: &[&str]) -> tokio::process::Comm
         .current_dir(home)
         .stdin(Stdio::null())
         .kill_on_drop(true);
+    command
+}
+
+/// [`command`] with `--json`.
+fn base(home: &Path, server: &MockServer, args: &[&str]) -> tokio::process::Command {
+    let mut command = command(home, server, &["--json"]);
+    command.args(args);
+    command
+}
+
+/// [`cli`] without `--json`: the output a person reads.
+fn plain_cli(
+    home: &Path,
+    server: &MockServer,
+    endpoint: &str,
+    args: &[&str],
+) -> tokio::process::Command {
+    let mut command = command(home, server, &["--url", endpoint]);
+    command.args(args);
     command
 }
 
@@ -515,7 +534,12 @@ async fn rejected_api_key_is_not_retried_or_replaced_by_login() {
     Mock::given(method("POST"))
         .and(path("/api/faucet/fund"))
         .and(header("authorization", format!("Bearer {KEY}")))
-        .respond_with(ResponseTemplate::new(401).set_body_json(json!({"error":"AUTH_REQUIRED"})))
+        // What the Developers faucet answers for an unknown or revoked key.
+        .respond_with(ResponseTemplate::new(401).set_body_json(json!({
+            "success": false,
+            "transactionSignature": null,
+            "error": {"code": "INVALID_API_KEY", "message": "A valid faucet API key is required."},
+        })))
         .expect(1)
         .mount(&server)
         .await;
@@ -529,7 +553,15 @@ async fn rejected_api_key_is_not_retried_or_replaced_by_login() {
     )
     .env("THRU_API_KEY", KEY))
     .await;
-    assert_eq!(error(&output)["error"]["code"], "AUTH_REQUIRED");
+    let failure = error(&output);
+    assert_eq!(failure["error"]["code"], "INVALID_API_KEY");
+    // The login cannot fix a rejected key, so the message names the key.
+    let message = failure["error"]["message"].as_str().unwrap();
+    assert!(message.contains("rejected THRU_API_KEY"), "{message}");
+    assert!(message.contains("Replace THRU_API_KEY"), "{message}");
+    assert!(message.contains("unset it"), "{message}");
+    assert!(!message.contains("thru auth status"), "{message}");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(KEY));
     let received = requests(&server).await;
     assert_eq!(
         received,
@@ -586,4 +618,362 @@ async fn api_key_overrides_a_saved_login_for_the_faucet() {
             Some(format!("Bearer {LOGIN_ACCESS}"))
         )]
     );
+}
+
+#[tokio::test]
+async fn keys_create_sends_scopes_and_renders_the_servers_rejection() {
+    let server = MockServer::start().await;
+    let home = tempfile::tempdir().unwrap();
+    Mock::given(method("POST"))
+        .and(path("/api/cli/key-requests"))
+        .and(body_partial_json(
+            json!({"name":"fetch","scopes":["token-api","nope"]}),
+        ))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({"error":{
+            "code":"UNKNOWN_SURFACE","message":"Surface \"nope\" does not exist."
+        }})))
+        .expect(2)
+        .mount(&server)
+        .await;
+    let args = [
+        "auth",
+        "keys",
+        "create",
+        "--name",
+        "fetch",
+        "--scope",
+        "token-api",
+        "--scope",
+        "nope",
+        "--no-wait",
+    ];
+    let failed = error(&run(&mut cli(home.path(), &server, RPC, &args)).await);
+    assert_eq!(failed["error"]["code"], "UNKNOWN_SURFACE");
+    assert_eq!(
+        failed["error"]["message"],
+        "Surface \"nope\" does not exist."
+    );
+
+    /* Plain output shows the server's message, not its JSON body. */
+    let output = run(&mut plain_cli(home.path(), &server, RPC, &args)).await;
+    assert!(!output.status.success());
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(text.contains("Surface \"nope\" does not exist."), "{text}");
+    assert!(!text.contains('{'), "{text}");
+}
+
+#[tokio::test]
+async fn keys_create_checks_scope_ids_before_any_request() {
+    let server = MockServer::start().await;
+    let home = tempfile::tempdir().unwrap();
+    for args in [
+        &[
+            "auth",
+            "keys",
+            "create",
+            "--name",
+            "x",
+            "--scope",
+            "Token_API",
+        ][..],
+        &[
+            "auth", "keys", "create", "--agent", "codex", "--scope", "rpc",
+        ][..],
+    ] {
+        let output = run(&mut cli(home.path(), &server, RPC, args)).await;
+        assert!(!output.status.success(), "{args:?}");
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn only_the_value_1_opts_in_to_sending_the_key_to_another_origin() {
+    let server = MockServer::start().await;
+    let home = tempfile::tempdir().unwrap();
+    let address = Pubkey::from_bytes(&[7; 32]).to_string();
+    // Nothing listens at this origin; only the opted-in run tries to reach it.
+    let other = "https://developers.example.invalid";
+    for (value, code) in [
+        ("true", "API_KEY_WITHHELD"),
+        ("yes", "API_KEY_WITHHELD"),
+        ("0", "API_KEY_WITHHELD"),
+        ("", "API_KEY_WITHHELD"),
+        ("1", "FUNDING_STATUS_UNKNOWN"),
+    ] {
+        let output = run(cli(
+            home.path(),
+            &server,
+            RPC,
+            &["faucet", "withdraw", "thru", &address, "1"],
+        )
+        .env("THRU_DEVELOPERS_URL", other)
+        .env("THRU_DEVELOPERS_SEND_API_KEY", value)
+        .env("THRU_API_KEY", KEY))
+        .await;
+        assert_eq!(error(&output)["error"]["code"], code, "{value:?}");
+        assert!(!String::from_utf8_lossy(&output.stdout).contains(KEY));
+    }
+}
+
+#[tokio::test]
+async fn non_unicode_api_key_is_malformed_not_unset() {
+    use std::os::unix::ffi::OsStrExt;
+    let server = MockServer::start().await;
+    // A usable login is saved; a malformed key must not fall back to it.
+    let home = tempfile::tempdir().unwrap();
+    save_login(home.path(), &server);
+    mount_funding(&server, LOGIN_ACCESS, 0).await;
+    let key = std::ffi::OsStr::from_bytes(b"thru_\xff_key");
+    let address = Pubkey::from_bytes(&[7; 32]).to_string();
+    let output = run(cli(
+        home.path(),
+        &server,
+        RPC,
+        &["faucet", "withdraw", "thru", &address, "1"],
+    )
+    .env("THRU_API_KEY", key))
+    .await;
+    assert_eq!(error(&output)["error"]["code"], "INVALID_API_KEY");
+    assert!(server.received_requests().await.unwrap().is_empty());
+
+    let home = tempfile::tempdir().unwrap();
+    let output =
+        run(cli(home.path(), &server, RPC, &["auth", "status"]).env("THRU_API_KEY", key)).await;
+    let status = error(&output);
+    assert_eq!(status["auth"]["status"], "api_key_malformed");
+    assert_eq!(status["auth"]["faucet_credential"], "api_key_malformed");
+    // RPC would send the key to the official endpoint, but cannot.
+    assert_eq!(status["auth"]["rpc_credential"], "api_key_malformed");
+    assert_eq!(status["auth"]["rpc_api_key_used"], false);
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn non_unicode_api_key_fails_rpc_before_any_request_naming_the_variable() {
+    use std::os::unix::ffi::OsStrExt;
+    let server = MockServer::start().await;
+    let home = tempfile::tempdir().unwrap();
+    let key = std::ffi::OsStr::from_bytes(b"thru_\xff_key");
+    // The official endpoint, the only one THRU_API_KEY is sent to; the CLI
+    // must fail before building a client for it.
+    let output = run(cli(home.path(), &server, RPC, &["getheight"]).env("THRU_API_KEY", key)).await;
+    let message = error(&output)["error"]["message"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        message.contains("THRU_API_KEY is not valid UTF-8"),
+        "{message}"
+    );
+    assert!(!message.contains("invalid auth token"), "{message}");
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn network_token_in_the_api_key_variable_is_never_sent_to_developers() {
+    let server = MockServer::start().await;
+    let home = tempfile::tempdir().unwrap();
+    save_login(home.path(), &server);
+    mount_funding(&server, LOGIN_ACCESS, 0).await;
+    // Token-shaped, but not a Thru API key.
+    let token = "tk_private_network_token_0123456789";
+    let address = Pubkey::from_bytes(&[7; 32]).to_string();
+    let output = run(cli(
+        home.path(),
+        &server,
+        RPC,
+        &["faucet", "withdraw", "thru", &address, "1"],
+    )
+    .env("THRU_API_KEY", token))
+    .await;
+    assert_eq!(error(&output)["error"]["code"], "INVALID_API_KEY");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(token));
+    assert!(server.received_requests().await.unwrap().is_empty());
+
+    let home = tempfile::tempdir().unwrap();
+    let output =
+        run(cli(home.path(), &server, RPC, &["auth", "status"]).env("THRU_API_KEY", token)).await;
+    let status = error(&output);
+    assert_eq!(status["auth"]["status"], "api_key_malformed");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(token));
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+/// The edge's gRPC denial for a key whose scopes exclude `rpc`: a
+/// trailers-only response with `PERMISSION_DENIED`.
+async fn mount_rpc_scope_denial(rpc: &MockServer) {
+    Mock::given(method("POST"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "application/grpc")
+                .insert_header("grpc-status", "7")
+                .insert_header(
+                    "grpc-message",
+                    "this API key is not scoped to the \"rpc\" surface. Use a key whose scopes include rpc (or *)",
+                ),
+        )
+        .mount(rpc)
+        .await;
+}
+
+#[tokio::test]
+async fn rpc_scope_denial_prints_a_hint_without_the_key() {
+    let developers = MockServer::start().await;
+    let rpc = MockServer::start().await;
+    mount_rpc_scope_denial(&rpc).await;
+    let home = tempfile::tempdir().unwrap();
+    let added = run(&mut base(
+        home.path(),
+        &developers,
+        &[
+            "network",
+            "add",
+            "scoped",
+            "--url",
+            &rpc.uri(),
+            "--auth-token",
+            KEY,
+        ],
+    ))
+    .await;
+    success(&added);
+    let output = run(base(
+        home.path(),
+        &developers,
+        &["--network", "scoped", "getheight"],
+    )
+    .env("THRU_API_KEY", KEY))
+    .await;
+    let failure = error(&output);
+    let hint = failure["error"]["hint"].as_str().unwrap();
+    assert!(hint.contains("not scoped to rpc"), "{hint}");
+    // The network's token was sent, not THRU_API_KEY: unsetting THRU_API_KEY
+    // would change nothing.
+    assert!(
+        hint.contains("thru network set <NAME> --auth-token"),
+        "{hint}"
+    );
+    assert!(!hint.contains("unset THRU_API_KEY"), "{hint}");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(KEY));
+    assert!(!stderr(&output).contains(KEY));
+    assert!(!rpc.received_requests().await.unwrap().is_empty());
+
+    // Other permission denials get no scope hint.
+    rpc.reset().await;
+    Mock::given(method("POST"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "application/grpc")
+                .insert_header("grpc-status", "7")
+                .insert_header("grpc-message", "origin not allowed for this API key"),
+        )
+        .mount(&rpc)
+        .await;
+    let output = run(&mut base(
+        home.path(),
+        &developers,
+        &["--network", "scoped", "getheight"],
+    ))
+    .await;
+    assert!(error(&output)["error"].get("hint").is_none());
+}
+
+/// A home whose `scoped` network points at `rpc` with [`KEY`] as its token.
+async fn home_with_scoped_network(developers: &MockServer, rpc: &MockServer) -> tempfile::TempDir {
+    let home = tempfile::tempdir().unwrap();
+    let added = run(&mut base(
+        home.path(),
+        developers,
+        &[
+            "network",
+            "add",
+            "scoped",
+            "--url",
+            &rpc.uri(),
+            "--auth-token",
+            KEY,
+        ],
+    ))
+    .await;
+    success(&added);
+    home
+}
+
+/// `getaccountinfo` reports RPC failures in its own words, but a scope denial
+/// still says which credential to replace.
+#[tokio::test]
+async fn getaccountinfo_scope_denial_has_the_hint_in_json() {
+    let developers = MockServer::start().await;
+    let rpc = MockServer::start().await;
+    mount_rpc_scope_denial(&rpc).await;
+    let home = home_with_scoped_network(&developers, &rpc).await;
+    let address = Pubkey::from_bytes(&[7; 32]).to_string();
+    let args = ["--network", "scoped", "getaccountinfo", &address];
+
+    let output = run(&mut base(home.path(), &developers, &args)).await;
+    let failure = error(&output);
+    let hint = failure["error"]["hint"].as_str().unwrap_or_default();
+    assert!(
+        hint.contains("thru network set <NAME> --auth-token"),
+        "{failure}"
+    );
+    assert_eq!(failure["error"]["type"], "rpc");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(KEY));
+
+    // Any other failure keeps the command's own report, without a hint.
+    rpc.reset().await;
+    Mock::given(method("POST"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "application/grpc")
+                .insert_header("grpc-status", "7")
+                .insert_header("grpc-message", "origin not allowed for this API key"),
+        )
+        .mount(&rpc)
+        .await;
+    let output = run(&mut base(home.path(), &developers, &args)).await;
+    let failure = error(&output);
+    assert!(failure["error"].get("hint").is_none(), "{failure}");
+    assert!(
+        failure["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("Failed to get account info: "),
+        "{failure}"
+    );
+}
+
+#[tokio::test]
+async fn getaccountinfo_scope_denial_has_the_hint_in_text() {
+    let developers = MockServer::start().await;
+    let rpc = MockServer::start().await;
+    mount_rpc_scope_denial(&rpc).await;
+    let home = home_with_scoped_network(&developers, &rpc).await;
+    let address = Pubkey::from_bytes(&[7; 32]).to_string();
+
+    let output = run(tokio::process::Command::new(env!("CARGO_BIN_EXE_thru"))
+        .args(["--quiet", "--network", "scoped", "getaccountinfo", &address])
+        .env("HOME", home.path())
+        .env_remove("THRU_API_KEY")
+        .env_remove("THRU_DEVELOPERS_API_KEY")
+        .current_dir(home.path())
+        .stdin(Stdio::null())
+        .kill_on_drop(true))
+    .await;
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert_eq!(
+        text.matches("this API key is not scoped").count(),
+        1,
+        "{text}"
+    );
+    assert!(
+        text.contains("hint: the auth token configured for this network is not scoped to rpc"),
+        "{text}"
+    );
+    assert!(!text.contains(KEY));
 }

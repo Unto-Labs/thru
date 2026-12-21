@@ -88,7 +88,10 @@ export interface ThruSigningSessionDescriptor {
 }
 
 export interface ThruSigningSession extends ThruSigningSessionDescriptor {
-  signTransaction(transaction: ThruTransactionIntent): Promise<string>;
+  signTransaction(
+    transaction: ThruTransactionIntent,
+    options?: { signal?: AbortSignal },
+  ): Promise<string>;
   revoke(): Promise<void>;
   toJSON(): ThruSigningSessionDescriptor;
 }

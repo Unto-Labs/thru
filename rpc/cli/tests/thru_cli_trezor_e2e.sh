@@ -577,7 +577,7 @@ scenario_7() {
     widx=$(( 2 + $(jq -er --arg a "${wallet}" '.[$a]' <<< "${order}") ))
     ridx=$(( 2 + $(jq -er --arg a "${recipient}" '.[$a]' <<< "${order}") ))
     instr="$(wallet_transfer_instruction "${widx}" "${ridx}" 3)" || { fail 7 "instruction"; return; }
-    local common=("${WALLET_PROGRAM}" "${instr}" --fee-payer tz_main
+    local common=("${WALLET_PROGRAM}" "${instr}" --fee-payer tz_main --fee 1
         --readwrite-accounts "${wallet}" --readwrite-accounts "${recipient}"
         --compute-units 10000 --memory-units 10000 --state-units 0)
 

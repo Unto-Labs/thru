@@ -82,10 +82,11 @@ describe("EmbeddedThruChain signing-session refresh", () => {
           stateUnits: 2,
         }),
       }),
+      undefined,
     );
   });
 
-  it("forwards the fee payer the app built against", async () => {
+  it("forwards the fee payer and wallet nonce the app built against", async () => {
     vi.stubGlobal("window", {
       location: { origin: "https://app.example" },
     });
@@ -104,13 +105,18 @@ describe("EmbeddedThruChain signing-session refresh", () => {
       programAddress: "thru_program",
       instructionData: "AQID",
       feePayerPublicKey: "thru_fee_payer",
+      expectedWalletNonce: 7n,
     });
 
     expect(sendMessage).toHaveBeenCalledWith(
       expect.objectContaining({
         type: POST_MESSAGE_REQUEST_TYPES.SIGN_TRANSACTION,
-        payload: expect.objectContaining({ feePayerPublicKey: "thru_fee_payer" }),
+        payload: expect.objectContaining({
+          feePayerPublicKey: "thru_fee_payer",
+          expectedWalletNonce: "7",
+        }),
       }),
+      undefined,
     );
   });
 
@@ -199,6 +205,7 @@ describe("EmbeddedThruChain signing-session refresh", () => {
           signingSessionId: "session_current",
         }),
       }),
+      undefined,
     );
     expect(broadcastTransaction).toHaveBeenCalledWith("signed_refresh");
     expect(sendMessage).toHaveBeenNthCalledWith(
@@ -259,6 +266,7 @@ describe("EmbeddedThruChain signing-session refresh", () => {
           signingSessionId: "session-active",
         }),
       }),
+      undefined,
     );
     expect(sendMessage).toHaveBeenNthCalledWith(
       2,
@@ -267,6 +275,7 @@ describe("EmbeddedThruChain signing-session refresh", () => {
           signingSessionId: expect.anything(),
         }),
       }),
+      undefined,
     );
     expect(show).toHaveBeenCalledOnce();
     expect(hide).toHaveBeenCalledOnce();
@@ -312,6 +321,7 @@ describe("EmbeddedThruChain signing-session refresh", () => {
           signingSessionId: expect.anything(),
         }),
       }),
+      undefined,
     );
     expect(show).toHaveBeenCalledOnce();
 
@@ -326,10 +336,52 @@ describe("EmbeddedThruChain signing-session refresh", () => {
           signingSessionId: "session-active",
         }),
       }),
+      undefined,
     );
     expect(show).toHaveBeenCalledOnce();
     await expect(
       chain.getSigningSession("session-active"),
     ).resolves.not.toBeNull();
+  });
+
+  it("passes the caller's abort signal to the wallet, through a signing session too", async () => {
+    vi.stubGlobal("window", { location: { origin: "https://app.example" } });
+    const signingSessions = new SigningSessionDescriptorStore(
+      new MemoryStorage(),
+      "sessions",
+    );
+    await signingSessions.save({
+      id: "session-active",
+      walletAddress: "wallet-a",
+      publicKey: "session-public-key",
+      authIdx: 2,
+      expiresAt: Math.floor(Date.now() / 1000) + 600,
+      createdAt: Math.floor(Date.now() / 1000),
+    });
+    const sendMessage = vi.fn(async () => ({
+      result: { signedTransaction: "signed" },
+    }));
+    const chain = new EmbeddedThruChain(
+      { sendMessage, show: vi.fn(), hide: vi.fn(), getNetworkGeneration: () => 0 } as never,
+      {
+        isConnected: () => true,
+        getSelectedAccount: () => ({ address: "wallet-a" }),
+      } as never,
+      signingSessions,
+    );
+    const { signal } = new AbortController();
+
+    const session = await chain.getSigningSession("session-active");
+    await session!.signTransaction(
+      { programAddress: "program", instructionData: "AQID" },
+      { signal },
+    );
+
+    expect(sendMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ signingSessionId: "session-active" }),
+      }),
+      signal,
+    );
   });
 });

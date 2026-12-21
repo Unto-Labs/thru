@@ -310,6 +310,41 @@ pub fn resolve_rpc_auth_token(
     }
 }
 
+/// The credential RPC requests carry, in precedence order; see
+/// [`resolve_rpc_auth_token`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RpcCredential {
+    /// The network's explicitly configured auth token (`--auth-token`).
+    NetworkAuthToken,
+    /// `THRU_API_KEY`.
+    EnvApiKey,
+    /// The key `thru auth login` provisioned.
+    ProvisionedApiKey,
+}
+
+impl RpcCredential {
+    /// The name `thru auth status` reports as `rpc_credential`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NetworkAuthToken => "network_auth_token",
+            Self::EnvApiKey => "env_api_key",
+            Self::ProvisionedApiKey => "provisioned_api_key",
+        }
+    }
+}
+
+/// Why an RPC command fails when `THRU_API_KEY` would be sent but cannot be;
+/// see [`Config::rpc_env_api_key_malformed`]. Never includes the key.
+pub const MALFORMED_RPC_ENV_API_KEY: &str = "THRU_API_KEY is not valid UTF-8 or contains a control or non-ASCII character, so it cannot be sent and no RPC request was made; fix or unset THRU_API_KEY.";
+
+/// Whether `token` can follow `Bearer ` in an HTTP header value: visible
+/// ASCII, spaces and tabs only.
+fn sendable_rpc_token(token: &str) -> bool {
+    token
+        .bytes()
+        .all(|byte| byte == b'\t' || (b' '..=b'~').contains(&byte))
+}
+
 /// Where the API key provisioned by `thru auth login` comes from.
 pub trait ProvisionedKeySource: Send + Sync {
     /// Whether a provisioned key is recorded. Must not read the secret.
@@ -1047,24 +1082,60 @@ impl Config {
             .map_err(|e| ConfigError::InvalidPublicKey(e.to_string()).into())
     }
 
-    /// Bearer token for RPC requests; see [`resolve_rpc_auth_token`].
-    pub fn rpc_auth_token(&self) -> Option<String> {
-        resolve_rpc_auth_token(
+    /// Bearer token for RPC requests; see [`resolve_rpc_auth_token`]. Fails,
+    /// naming `THRU_API_KEY`, when that key would be sent but cannot be (see
+    /// [`Config::rpc_env_api_key_malformed`]), so no request is attempted.
+    pub fn rpc_auth_token(&self) -> Result<Option<String>, CliError> {
+        if self.rpc_env_api_key_malformed() {
+            return Err(CliError::Validation(MALFORMED_RPC_ENV_API_KEY.into()));
+        }
+        Ok(resolve_rpc_auth_token(
             self.auth_token.as_deref(),
             self.env_api_key.as_deref(),
             || self.provisioned_api_key.get(),
             &self.rpc_base_url,
             self.insecure,
-        )
+        ))
     }
 
-    /// Whether [`Config::rpc_auth_token`] would return a token, without reading
+    /// Which credential [`Config::rpc_auth_token`] would send, without reading
     /// the key `thru auth login` provisioned (so its secret file is not
     /// touched). A recorded but unreadable provisioned key counts as present.
+    pub fn rpc_credential(&self) -> Option<RpcCredential> {
+        if self.auth_token.is_some() {
+            Some(RpcCredential::NetworkAuthToken)
+        } else if !api_key_eligible_endpoint(&self.rpc_base_url, self.insecure) {
+            None
+        } else if self.env_api_key.is_some() {
+            Some(RpcCredential::EnvApiKey)
+        } else if self.provisioned_api_key.is_present() {
+            Some(RpcCredential::ProvisionedApiKey)
+        } else {
+            None
+        }
+    }
+
+    /// Whether [`Config::rpc_auth_token`] would return a token; see
+    /// [`Config::rpc_credential`].
     pub fn rpc_auth_token_present(&self) -> bool {
-        self.auth_token.is_some()
-            || (api_key_eligible_endpoint(&self.rpc_base_url, self.insecure)
-                && (self.env_api_key.is_some() || self.provisioned_api_key.is_present()))
+        self.rpc_credential().is_some()
+    }
+
+    /// Whether [`Config::rpc_auth_token`] would send the environment API key:
+    /// no token is configured for the network, and the endpoint is official.
+    pub fn rpc_env_api_key_used(&self) -> bool {
+        self.rpc_credential() == Some(RpcCredential::EnvApiKey)
+    }
+
+    /// Whether RPC would send the environment API key but it cannot be sent
+    /// as an HTTP header value: it was not UTF-8, or holds a control or
+    /// non-ASCII character.
+    pub fn rpc_env_api_key_malformed(&self) -> bool {
+        self.rpc_env_api_key_used()
+            && self
+                .env_api_key
+                .as_deref()
+                .is_some_and(|key| !sendable_rpc_token(key))
     }
 
     /// Whether an environment API key is present but withheld because the
@@ -1575,15 +1646,54 @@ mod tests {
             rpc_base_url: other.into(),
             ..Config::default()
         };
-        assert_eq!(config.rpc_auth_token(), None);
+        assert_eq!(config.rpc_auth_token().unwrap(), None);
         assert!(config.env_api_key_withheld());
         config.rpc_base_url = official.into();
-        assert_eq!(config.rpc_auth_token().as_deref(), Some("env"));
+        assert_eq!(config.rpc_auth_token().unwrap().as_deref(), Some("env"));
         assert!(!config.env_api_key_withheld());
         config.rpc_base_url = other.into();
         config.auth_token = Some("configured".into());
-        assert_eq!(config.rpc_auth_token().as_deref(), Some("configured"));
+        assert_eq!(
+            config.rpc_auth_token().unwrap().as_deref(),
+            Some("configured")
+        );
         assert!(!config.env_api_key_withheld());
+    }
+
+    #[test]
+    fn unsendable_env_api_key_fails_rpc_naming_the_variable() {
+        let official = "https://rpc.betanet.thru.org";
+        /* "\0" is what a THRU_API_KEY that is not UTF-8 becomes. */
+        for key in ["\0", "thru_key\ninjected", "thru_k\u{e9}y"] {
+            let mut config = Config {
+                env_api_key: Some(key.into()),
+                rpc_base_url: official.into(),
+                ..Config::default()
+            };
+            assert!(config.rpc_env_api_key_malformed(), "{key:?}");
+            let error = config.rpc_auth_token().unwrap_err().to_string();
+            assert!(error.contains("THRU_API_KEY"), "{error}");
+            assert!(!error.contains(key), "{error}");
+            /* Not sent to other endpoints, or when a network token wins. */
+            config.rpc_base_url = "https://other.example".into();
+            assert!(!config.rpc_env_api_key_malformed(), "{key:?}");
+            assert_eq!(config.rpc_auth_token().unwrap(), None);
+            config.rpc_base_url = official.into();
+            config.auth_token = Some("configured".into());
+            assert!(!config.rpc_env_api_key_malformed(), "{key:?}");
+            assert_eq!(
+                config.rpc_auth_token().unwrap().as_deref(),
+                Some("configured")
+            );
+        }
+        /* Not every sendable key is a Thru API key; RPC still sends it. */
+        let config = Config {
+            env_api_key: Some("node_key with\tspace".into()),
+            rpc_base_url: official.into(),
+            ..Config::default()
+        };
+        assert!(!config.rpc_env_api_key_malformed());
+        assert!(config.rpc_auth_token().unwrap().is_some());
     }
 
     #[test]
@@ -1594,7 +1704,7 @@ mod tests {
             ..Config::default()
         };
         assert_eq!(
-            config.rpc_auth_token().as_deref(),
+            config.rpc_auth_token().unwrap().as_deref(),
             Some("tk_env_secret_value")
         );
 
@@ -1604,7 +1714,7 @@ mod tests {
         let loaded: Config = serde_yaml::from_str(&saved).unwrap();
         assert_eq!(loaded.auth_token, None);
         assert_eq!(loaded.env_api_key, None);
-        assert_eq!(loaded.rpc_auth_token(), None);
+        assert_eq!(loaded.rpc_auth_token().unwrap(), None);
     }
 
     /// Provisioned-key source that records how often each method is called.
@@ -1697,18 +1807,27 @@ mod tests {
         // Official endpoint, nothing configured: loaded once, then cached.
         let (source, config) = with_provisioned(Some("thru_provisioned"));
         assert_eq!(loads(&source), 0);
-        assert_eq!(config.rpc_auth_token().as_deref(), Some("thru_provisioned"));
-        assert_eq!(config.rpc_auth_token().as_deref(), Some("thru_provisioned"));
+        assert_eq!(
+            config.rpc_auth_token().unwrap().as_deref(),
+            Some("thru_provisioned")
+        );
+        assert_eq!(
+            config.rpc_auth_token().unwrap().as_deref(),
+            Some("thru_provisioned")
+        );
         assert_eq!(loads(&source), 1);
         assert!(!config.provisioned_api_key_withheld());
 
         // A configured token or env key wins without reading the provisioned key.
         let (source, mut config) = with_provisioned(Some("thru_provisioned"));
         config.auth_token = Some("configured".into());
-        assert_eq!(config.rpc_auth_token().as_deref(), Some("configured"));
+        assert_eq!(
+            config.rpc_auth_token().unwrap().as_deref(),
+            Some("configured")
+        );
         config.auth_token = None;
         config.env_api_key = Some("env".into());
-        assert_eq!(config.rpc_auth_token().as_deref(), Some("env"));
+        assert_eq!(config.rpc_auth_token().unwrap().as_deref(), Some("env"));
         assert_eq!(loads(&source), 0);
 
         // Untrusted endpoints never read the secret, but report it withheld.
@@ -1721,7 +1840,7 @@ mod tests {
             let (source, mut config) = with_provisioned(Some("thru_provisioned"));
             config.rpc_base_url = url.into();
             config.insecure = insecure;
-            assert_eq!(config.rpc_auth_token(), None, "{url}");
+            assert_eq!(config.rpc_auth_token().unwrap(), None, "{url}");
             assert!(config.provisioned_api_key_withheld(), "{url}");
             assert!(!config.env_api_key_withheld(), "{url}");
             assert_eq!(loads(&source), 0, "{url}");
@@ -1739,14 +1858,14 @@ mod tests {
         config.rpc_base_url = "https://other.example".into();
         assert!(!config.provisioned_api_key_withheld());
         assert!(!Config::default().provisioned_api_key_withheld());
-        assert_eq!(Config::default().rpc_auth_token(), None);
+        assert_eq!(Config::default().rpc_auth_token().unwrap(), None);
     }
 
     #[test]
     fn saving_never_writes_provisioned_api_key() {
         let (source, config) = with_provisioned(Some("thru_provisioned_secret_value"));
         assert_eq!(
-            config.rpc_auth_token().as_deref(),
+            config.rpc_auth_token().unwrap().as_deref(),
             Some("thru_provisioned_secret_value")
         );
         let saved = Config::generate_config_template(&config);
@@ -1759,7 +1878,7 @@ mod tests {
         assert!(!format!("{config:?}").contains("thru_provisioned_secret_value"));
         let loaded: Config = serde_yaml::from_str(&saved).unwrap();
         assert!(!loaded.provisioned_api_key.is_present());
-        assert_eq!(loaded.rpc_auth_token(), None);
+        assert_eq!(loaded.rpc_auth_token().unwrap(), None);
         assert_eq!(loads(&source), 1);
     }
 

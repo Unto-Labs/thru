@@ -69,6 +69,7 @@ export {
   ThruRateLimitError,
   isThruRateLimitError,
   toThruRateLimitError,
+  withThruRateLimitErrors,
 } from "./client";
 export { collectStream, firstStreamValue, forEachStreamValue } from "./modules/streaming";
 export {

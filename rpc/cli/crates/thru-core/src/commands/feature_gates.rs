@@ -16,9 +16,10 @@ use crate::feature_gate_account::{
     decode_feature_gate_account, feature_gate_global_account_pubkey, feature_gate_program_pubkey,
 };
 use crate::feature_gate_registry::{
-    FeatureGateRegistry, FeatureGateRegistryCategory, FeatureGateRegistryEntry,
-    FeatureGateRegistryKind, FeatureGateRegistryStatus, FeatureGateRegistryType,
-    load_feature_gate_registry,
+    COMPRESS_BASELINE_UNITS_INDEX, FeatureGateRegistry, FeatureGateRegistryCategory,
+    FeatureGateRegistryEntry, FeatureGateRegistryKind, FeatureGateRegistryStatus,
+    FeatureGateRegistryType, MAX_ACTIVE_STATE_UNITS_INDEX, MAX_STATE_UNITS_PER_BLOCK_INDEX,
+    STATE_REFERENCE_LAG_INDEX, load_feature_gate_registry,
 };
 use crate::output;
 use crate::utils::{format_vm_error, validate_address_or_hex};
@@ -60,12 +61,6 @@ const FEATURE_GATE_TX_MEMORY_UNITS: u16 = 10_000;
 const FEATURE_GATE_GLOBAL_ACCOUNT_IDX: u16 = 2;
 const FEATURE_GATE_AUTHORITY_ACCOUNT_IDX: u16 = 0;
 
-// Chain-param registry indices the CLI validates beyond their encoded width.
-// They mirror src/thru/runtime/tn_feature_gate_registry.h.
-const MAX_STATE_UNITS_PER_BLOCK_INDEX: u32 = 3;
-const MAX_ACTIVE_STATE_UNITS_INDEX: u32 = 4;
-const COMPRESS_BASELINE_UNITS_INDEX: u32 = 5;
-const STATE_REFERENCE_LAG_INDEX: u32 = 7;
 // TN_STATE_REFERENCE_LAG_MAX in src/thru/runtime/tn_feature_gate_abi.h.
 const STATE_REFERENCE_LAG_MAX: u64 = 32;
 
@@ -76,16 +71,16 @@ pub async fn handle_feature_gates_command(
     subcommand: FeatureGatesCommands,
     json_format: bool,
 ) -> Result<(), CliError> {
-    let client = create_rpc_client(config)?;
-
     match subcommand {
         FeatureGatesCommands::List { kind } => {
+            let client = create_rpc_client(config)?;
             let (registry, live_account) =
                 load_registry_and_live_account(&client, registry_path).await?;
             validate_registry_account_alignment(&registry, &live_account)?;
             list_registry_entries(&registry, &live_account, kind, json_format)
         }
         FeatureGatesCommands::Show { target } => {
+            let client = create_rpc_client(config)?;
             let (registry, live_account) =
                 load_registry_and_live_account(&client, registry_path).await?;
             validate_registry_account_alignment(&registry, &live_account)?;
@@ -93,6 +88,8 @@ pub async fn handle_feature_gates_command(
         }
         // create-entry additionally requires the target to be the next
         // append-only index, rather than just accepting a registry prefix.
+        // Validate registry and input constraints before any RPC or multisig
+        // call so rejected commands never touch the network.
         FeatureGatesCommands::CreateEntry {
             target,
             value,
@@ -100,14 +97,17 @@ pub async fn handle_feature_gates_command(
             fee_payer,
             via,
         } => {
-            let (registry, live_account) =
-                load_registry_and_live_account(&client, registry_path).await?;
+            let registry = load_feature_gate_registry(registry_path)?;
+            let local =
+                prepare_create_entry_local(&registry, &target, &value, next_change_lead_slots)?;
+            let client = create_rpc_client(config)?;
+            let account = fetch_global_feature_gate_account(&client).await?;
+            let live_account = decode_live_feature_gate_account(&account)?;
             create_entry(
                 config,
                 &client,
-                &registry,
                 &live_account,
-                &target,
+                local,
                 &value,
                 next_change_lead_slots,
                 &via,
@@ -123,6 +123,7 @@ pub async fn handle_feature_gates_command(
             fee_payer,
             via,
         } => {
+            let client = create_rpc_client(config)?;
             let (registry, live_account) =
                 load_registry_and_live_account(&client, registry_path).await?;
             validate_registry_account_alignment(&registry, &live_account)?;
@@ -145,6 +146,7 @@ pub async fn handle_feature_gates_command(
             fee_payer,
             via,
         } => {
+            let client = create_rpc_client(config)?;
             let (registry, live_account) =
                 load_registry_and_live_account(&client, registry_path).await?;
             validate_registry_account_alignment(&registry, &live_account)?;
@@ -168,6 +170,7 @@ pub async fn handle_feature_gates_command(
             fee_payer,
             via,
         } => {
+            let client = create_rpc_client(config)?;
             update_timing_knobs(
                 config,
                 &client,
@@ -198,6 +201,7 @@ pub async fn handle_feature_gates_command(
                 )
                 .await;
             }
+            let client = create_rpc_client(config)?;
             propose_admin(
                 config,
                 &client,
@@ -219,6 +223,7 @@ pub async fn handle_feature_gates_command(
                 )
                 .await;
             }
+            let client = create_rpc_client(config)?;
             accept_admin(config, &client, role, fee_payer.as_deref(), json_format).await
         }
     }
@@ -232,7 +237,7 @@ fn create_rpc_client(config: &Config) -> Result<Client, CliError> {
         .insecure(config.insecure)
         .http_endpoint(rpc_url)
         .timeout(timeout)
-        .auth_token(config.rpc_auth_token())
+        .auth_token(config.rpc_auth_token()?)
         .announce_pending_signature(config.announce_pending_signature)
         .build()
         .map_err(CliError::from)
@@ -402,28 +407,27 @@ fn lag_reservation_warning(
     }
 }
 
-async fn create_entry(
-    config: &Config,
-    client: &Client,
-    registry: &FeatureGateRegistry,
-    live_account: &DecodedFeatureGateAccount,
+#[derive(Debug)]
+struct PreparedCreateEntryLocal<'a> {
+    entry: &'a FeatureGateRegistryEntry,
+    initial_value: [u8; FEATURE_GATE_VALUE_SIZE],
+    instruction: Vec<u8>,
+}
+
+#[derive(Debug)]
+struct PreparedCreateEntry<'a> {
+    entry: &'a FeatureGateRegistryEntry,
+    instruction: Vec<u8>,
+    warning: Option<String>,
+}
+
+fn prepare_create_entry_local<'a>(
+    registry: &'a FeatureGateRegistry,
     target: &str,
     value: &str,
     next_change_lead_slots: u64,
-    via: &crate::cli::ViaMultisigArgs,
-    fee_payer: Option<&str>,
-    json_format: bool,
-) -> Result<(), CliError> {
+) -> Result<PreparedCreateEntryLocal<'a>, CliError> {
     let entry = find_registry_entry(registry, target)?;
-    // The program appends exactly one entry; the CLI enforces that the selected
-    // registry row is the next append-only index.
-    let expected_index = live_account.entries.len() as u32;
-    if entry.index != expected_index {
-        return Err(CliError::Validation(format!(
-            "create-entry can only append registry index {}; target '{}' is index {}",
-            expected_index, entry.name, entry.index
-        )));
-    }
     if entry.kind == FeatureGateRegistryKind::FeatureGate
         && entry.status != Some(FeatureGateRegistryStatus::Reserved)
     {
@@ -439,33 +443,91 @@ async fn create_entry(
     }
 
     let initial_value = encode_registry_value(entry, value)?;
+    // Creating an active feature gate writes it directly as the current value
+    // without a lead window (--next-change-lead-slots applies only to later
+    // changes). Require inactive creation followed by scheduled arming.
+    if entry.kind == FeatureGateRegistryKind::FeatureGate && initial_value.iter().any(|&b| b != 0) {
+        return Err(CliError::Validation(format!(
+            "feature gate '{}' cannot be created active; initial value takes effect immediately \
+             without a lead window. If it does not exist on chain yet, run \
+             `create-entry {} --value inactive`, then `arm {} --value active --slot <N>` \
+             (if it already exists and is inactive, run `arm` directly)",
+            entry.name, entry.name, entry.name
+        )));
+    }
     if entry.index == STATE_REFERENCE_LAG_INDEX {
         validate_state_reference_lag(&initial_value)?;
     }
-    if let Some(warning) = lag_reservation_warning(live_account, entry.index, &initial_value) {
+
+    let instruction = encode_create_gate_instruction(&initial_value, next_change_lead_slots);
+    Ok(PreparedCreateEntryLocal {
+        entry,
+        initial_value,
+        instruction,
+    })
+}
+
+fn finish_create_entry_validation<'a>(
+    live_account: &DecodedFeatureGateAccount,
+    local: PreparedCreateEntryLocal<'a>,
+) -> Result<PreparedCreateEntry<'a>, CliError> {
+    // The program appends exactly one entry; the CLI enforces that the selected
+    // registry row is the next append-only index.
+    let expected_index = live_account.entries.len() as u32;
+    if local.entry.index != expected_index {
+        return Err(CliError::Validation(format!(
+            "create-entry can only append registry index {}; target '{}' is index {}",
+            expected_index, local.entry.name, local.entry.index
+        )));
+    }
+    let warning = lag_reservation_warning(live_account, local.entry.index, &local.initial_value);
+    Ok(PreparedCreateEntry {
+        entry: local.entry,
+        instruction: local.instruction,
+        warning,
+    })
+}
+
+async fn create_entry(
+    config: &Config,
+    client: &Client,
+    live_account: &DecodedFeatureGateAccount,
+    local: PreparedCreateEntryLocal<'_>,
+    value: &str,
+    next_change_lead_slots: u64,
+    via: &crate::cli::ViaMultisigArgs,
+    fee_payer: Option<&str>,
+    json_format: bool,
+) -> Result<(), CliError> {
+    let prepared = finish_create_entry_validation(live_account, local)?;
+    if let Some(warning) = prepared.warning {
         eprintln!("{}", warning);
     }
-    let instruction = encode_create_gate_instruction(&initial_value, next_change_lead_slots);
     if via.via_multisig.is_some() {
         return crate::commands::multisig::via::feature_gate_instruction(
             config,
             via,
             fee_payer,
             "create-entry",
-            instruction,
+            prepared.instruction,
             json_format,
         )
         .await;
     }
     let state_units = create_gate_state_units(live_account.entries.len())?;
-    let details =
-        submit_feature_gate_instruction(config, client, instruction, state_units, fee_payer)
-            .await?;
+    let details = submit_feature_gate_instruction(
+        config,
+        client,
+        prepared.instruction,
+        state_units,
+        fee_payer,
+    )
+    .await?;
     print_write_result(
         "create-entry",
         json!({
-            "target": entry.name,
-            "index": entry.index,
+            "target": prepared.entry.name,
+            "index": prepared.entry.index,
             "initial_value": value,
             "next_change_lead_slots": next_change_lead_slots,
         }),
@@ -2127,5 +2189,191 @@ tracking = "UNTO-1818"
         assert_eq!(slot_text(None, "not armed"), "not armed");
         assert_eq!(slot_text(None, "never"), "never");
         assert_eq!(slot_text(Some(55), "never"), "55");
+    }
+
+    #[test]
+    fn create_entry_rejects_active_feature_gate_by_name_and_index() {
+        let registry = test_registry();
+
+        for target in ["parallel_exec", "0"] {
+            for value in ["active", "on", "true", "1"] {
+                let err = prepare_create_entry_local(&registry, target, value, 0).expect_err(
+                    &format!("create-entry {target} --value {value} must be rejected"),
+                );
+                match err {
+                    CliError::Validation(msg) => {
+                        assert!(
+                            msg.contains("create-entry parallel_exec --value inactive"),
+                            "target={target} value={value}: {msg}"
+                        );
+                        assert!(
+                            msg.contains("arm parallel_exec --value active --slot <N>"),
+                            "target={target} value={value}: {msg}"
+                        );
+                        assert!(
+                            msg.contains("already exists"),
+                            "target={target} value={value}: {msg}"
+                        );
+                    }
+                    other => panic!("expected validation error, got {other:?}"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn create_entry_allows_inactive_feature_gate_aliases() {
+        let registry = test_registry();
+        let mut live_account = test_live_account();
+        live_account.entries.clear();
+        live_account.entry_count = 0;
+
+        for target in ["parallel_exec", "0"] {
+            for value in ["inactive", "off", "false", "0"] {
+                let local = prepare_create_entry_local(&registry, target, value, 12)
+                    .unwrap_or_else(|err| {
+                        panic!("create-entry {target} --value {value} should succeed: {err}")
+                    });
+                let prepared = finish_create_entry_validation(&live_account, local)
+                    .expect("empty account accepts index 0");
+
+                assert_eq!(prepared.entry.index, 0);
+                assert_eq!(prepared.entry.name, "parallel_exec");
+                assert_eq!(prepared.instruction.len(), 80);
+                assert_eq!(
+                    &prepared.instruction[0..4],
+                    &FEATURE_GATE_INSTR_CREATE_GATE.to_le_bytes()
+                );
+                assert_eq!(
+                    &prepared.instruction[8..72],
+                    &[0u8; FEATURE_GATE_VALUE_SIZE]
+                );
+                assert_eq!(&prepared.instruction[72..80], &12u64.to_le_bytes());
+            }
+        }
+    }
+
+    #[test]
+    fn create_entry_allows_nonzero_chain_params() {
+        let registry = test_registry();
+        let mut live_account = test_live_account();
+        live_account.entries.truncate(1);
+        live_account.entry_count = 1;
+
+        for (target, value_str, expected) in [
+            ("max_compute_units_per_txn", "1", 1u64),
+            ("1", "1", 1u64),
+            ("max_compute_units_per_txn", "1234", 1234u64),
+            ("1", "1234", 1234u64),
+        ] {
+            let local =
+                prepare_create_entry_local(&registry, target, value_str, 5).unwrap_or_else(|err| {
+                    panic!("create-entry {target} --value {value_str} should succeed: {err}")
+                });
+            let prepared = finish_create_entry_validation(&live_account, local)
+                .expect("1-entry account accepts index 1");
+
+            assert_eq!(prepared.entry.index, 1);
+            assert_eq!(prepared.entry.name, "max_compute_units_per_txn");
+            assert_eq!(&prepared.instruction[8..16], &expected.to_le_bytes());
+            assert!(prepared.instruction[16..72].iter().all(|&b| b == 0));
+            assert_eq!(&prepared.instruction[72..80], &5u64.to_le_bytes());
+        }
+
+        // Bundled chain params such as state_reference_lag require nonzero values.
+        let bundled = load_feature_gate_registry(None).expect("bundled registry loads");
+        let lag_local = prepare_create_entry_local(&bundled, "state_reference_lag", "2", 0)
+            .expect("nonzero state_reference_lag should be allowed");
+        assert_eq!(lag_local.entry.index, STATE_REFERENCE_LAG_INDEX);
+        assert_eq!(&lag_local.instruction[8..12], &2u32.to_le_bytes());
+    }
+
+    #[test]
+    fn create_entry_checks_reserved_status_before_active_value_guidance() {
+        let registry = crate::feature_gate_registry::parse_feature_gate_registry(
+            r#"
+[[entry]]
+index = 0
+name = "deployed_gate"
+kind = "feature-gate"
+description = "Already deployed feature gate."
+status = "deployed"
+tracking = "test"
+"#,
+        )
+        .expect("registry parses");
+
+        for target in ["deployed_gate", "0"] {
+            let err = prepare_create_entry_local(&registry, target, "active", 0)
+                .expect_err("non-reserved gate must be rejected");
+            match err {
+                CliError::Validation(msg) => {
+                    assert!(
+                        msg.contains("must have registry status 'reserved'"),
+                        "target={target}: {msg}"
+                    );
+                    assert!(
+                        !msg.contains("--value inactive"),
+                        "should not suggest retrying inactive for non-reserved gate: {msg}"
+                    );
+                }
+                other => panic!("expected validation error, got {other:?}"),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn handle_create_entry_rejects_active_feature_gate_direct_and_via_multisig() {
+        let config = Config {
+            rpc_base_url: "http://127.0.0.1:1".to_string(),
+            ..Default::default()
+        };
+
+        let direct = crate::cli::ViaMultisigArgs::default();
+        let via_multisig = crate::cli::ViaMultisigArgs {
+            via_multisig: Some("11".repeat(32)),
+            multisig_program: None,
+            no_approve: false,
+        };
+
+        for via in [&direct, &via_multisig] {
+            for target in ["parallel_exec", "0"] {
+                for value in ["active", "on", "true", "1"] {
+                    let err = handle_feature_gates_command(
+                        &config,
+                        None,
+                        FeatureGatesCommands::CreateEntry {
+                            target: target.to_string(),
+                            value: value.to_string(),
+                            next_change_lead_slots: 0,
+                            fee_payer: None,
+                            via: via.clone(),
+                        },
+                        false,
+                    )
+                    .await
+                    .expect_err("active feature-gate create-entry must be rejected");
+
+                    match err {
+                        CliError::Validation(msg) => {
+                            assert!(
+                                msg.contains("create-entry parallel_exec --value inactive"),
+                                "via={:?} target={target} value={value}: {msg}",
+                                via.via_multisig
+                            );
+                            assert!(
+                                msg.contains("arm parallel_exec --value active --slot <N>"),
+                                "via={:?} target={target} value={value}: {msg}",
+                                via.via_multisig
+                            );
+                        }
+                        other => panic!(
+                            "expected validation error before RPC/submission (via={:?} target={target} value={value}), got {other:?}",
+                            via.via_multisig
+                        ),
+                    }
+                }
+            }
+        }
     }
 }

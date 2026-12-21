@@ -104,6 +104,7 @@ const defaultContextValue: ThruContextValue = {
     getProviders: async () => [],
     getCryptoSources: async () => [],
     getBankTransfers: async () => null,
+    getCryptoDeposits: async () => null,
     getAccountState: async () => {
       throw new Error("BrowserSDK not initialized");
     },

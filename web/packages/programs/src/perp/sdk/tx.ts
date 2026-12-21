@@ -6,21 +6,32 @@ import {
   estimatePerpOrderStateUnits,
   parsePerpCbookHeader,
   parsePerpOrderArenaAccount,
+  parsePerpMarketAccount,
+  parsePerpArenaFill,
+  perpArenaFillFromArena,
+  perpArenaGrowth,
+  perpArenaHeadSize,
   perpMarketAccountAddresses,
   perpMarketReadOnlyAddresses,
+  PERP_CONFIG_ORACLE,
+  PERP_CONFIG_PROPOSE_FLAG_EMERGENCY,
+  PERP_CONFIG_PROPOSE_FLAG_GRADUATION,
+  PERP_MARKET_CONFIG_FLAG_GRAD_BUNDLE,
+  PERP_MARKET_CONFIG_STATE_UNITS,
   type InstructionData,
+  type PerpArenaFill,
   type PerpCbookHeader,
+  type PerpConfigBounds,
+  type PerpConfigBundle,
   type PerpFeeParams,
-  type PerpFeeParamsV2,
-  type PerpFundingParams,
   type PerpPlatformParams,
   type PerpMarginAccount,
+  type PerpMarket,
   type PerpOrderEntry,
   type PerpOrderSide,
   type PerpOrderType,
-  type PerpRiskParams,
 } from '../index';
-import { bytesToHex, encodePerpInstructions, perpPlatformParamsToSpec, type PerpInstructionSpec } from './instructions';
+import { bytesToHex, encodePerpInstructions, perpConfigBoundsToSpec, perpConfigBundleToSpec, perpPlatformParamsToSpec, type PerpInstructionSpec } from './instructions';
 import { readAccount, type ReadAccountOptions, type ThruClient } from './rpc';
 
 /* Perp transactions as instruction specs plus their account lists.
@@ -346,13 +357,77 @@ function crossAware(tx: PerpTransaction, ref: MarketRef, options: PerpTxOptions)
 
 /* Seats and collateral **********************************************************/
 
-/** Seat creation: the record names the authority but has no seat index yet. */
-export function seatCreateTx(ref: MarketRef, authority: string): PerpTransaction {
+export interface SeatCreateOptions {
+  /** The authority's quote token account.  Required when the market has a
+      seat bond (seat_create takes it from this wallet into the vault); with
+      it the transaction always names the bond accounts. */
+  wallet?: { address: string };
+  /** The market's seat bond (PerpMarket.seatBond), when known: a nonzero
+      one without `wallet` throws (the program would fail with SEAT_BOND). */
+  seatBond?: bigint;
+  /** The seat arena's fill (parsePerpArenaFill): a full arena grows and
+      the transaction requests the state units. */
+  seatArena?: PerpArenaFill;
+}
+
+/** Seat creation: the record names the authority but has no seat index yet.
+    A market with a seat bond takes it from `options.wallet` (the record
+    then carries the token program and vault, as a deposit's does) into the
+    vault, held outside the seat's collateral (the seat starts with none)
+    until seat_close refunds it; a full seat arena grows, paid by this
+    transaction (options.seatArena gives the state units). */
+export function seatCreateTx(ref: MarketRef, authority: string, options: SeatCreateOptions = {}): PerpTransaction {
+  const { wallet, seatBond, seatArena } = options;
+  if (seatBond && !wallet) {
+    throw new Error(`market ${ref.market.seatArena} takes a seat bond of ${seatBond} quote atoms: give the wallet it comes from`);
+  }
+  const record: MarketRecordSpec = wallet ? { ...baseRecord(ref), tokenProgram: ref.deployment.tokenProgram, quoteVault: ref.market.quoteVault } : baseRecord(ref);
+  const stateUnits = seatArena ? perpArenaGrowth('seat', seatArena, 1).stateUnits : 0;
   return perpTransaction(
-    'create seat',
-    [baseRecord(ref), { ix: 'seat_create', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, seatAuthority: authority }],
-    marketAccountAddresses(ref.market),
-    [ref.deployment.exchangeMeta],
+    seatBond ? `create seat (bond ${seatBond})` : 'create seat',
+    [
+      record,
+      {
+        ix: 'seat_create',
+        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
+        seatAuthority: authority,
+        ...(wallet ? { from: wallet.address, to: ref.market.quoteVault } : {}),
+      },
+    ],
+    wallet ? [...marketAccountAddresses(ref.market), wallet.address, ref.market.quoteVault] : marketAccountAddresses(ref.market),
+    wallet ? [ref.deployment.exchangeMeta, ref.deployment.tokenProgram] : [ref.deployment.exchangeMeta],
+    stateUnits || undefined,
+  );
+}
+
+/** What seatCreateTx needs from the chain, from one short read of the seat
+    arena (the market header and the arena header): the market's seat
+    bond (the market itself) and the arena's fill. */
+export async function readSeatCreateState(
+  sdk: Pick<ThruClient, 'accounts'>,
+  market: { seatArena: string },
+  options: ReadAccountOptions = {},
+): Promise<{ market: PerpMarket; seatArena: PerpArenaFill }> {
+  const head = await readAccount(sdk, market.seatArena, { ...options, dataSlice: { offset: 0, length: perpArenaHeadSize('seat') } });
+  return { market: parsePerpMarketAccount(head), seatArena: parsePerpArenaFill('seat', head) };
+}
+
+/** seat_close: the authority's seat (flat, no resting orders, not linked
+    into a margin account, not a builder fee seat) leaves the market; its
+    whole collateral and its bond (a bonded seat) go from the vault to
+    `wallet` and its index is freed
+    for a later seat_create.  Withdrawals must be open (market and exchange
+    status, no bad debt, no dated settlement pending). */
+export function seatCloseTx(ref: MarketRef, authority: string, seatIndex: number, wallet: { address: string }, options: Pick<PerpTxOptions, 'label'> = {}): PerpTransaction {
+  return crossAware(
+    perpTransaction(
+      `close seat #${seatIndex}`,
+      [marketRecordSpec(ref, authority, seatIndex, true), { ix: 'seat_close', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, from: ref.market.quoteVault, to: wallet.address }],
+      [...marketAccountAddresses(ref.market), wallet.address, ref.market.quoteVault],
+      [...marketReadOnlyAddresses(ref), ref.deployment.tokenProgram],
+    ),
+    ref,
+    options,
   );
 }
 
@@ -400,12 +475,16 @@ export interface OrderBookState {
   bidsCbook: PerpCbookHeader | null;
   asksCbook: PerpCbookHeader | null;
   restingOrders?: PerpOrderEntry[];
+  /** The order arena's fill: a full arena grows when an order rests. */
+  orderArena?: PerpArenaFill;
 }
 
-/** Reads what ordersTx needs to request state units: both cbooks and, with
-    `withOrders`, the order arena. A side that cannot be read is null (its
-    growth is then not counted) rather than failing the order: the program
-    is the authority and the estimate only has to cover the growth. */
+/** Reads what ordersTx needs to request state units: both cbooks and the
+    order arena (with `withOrders` all of it, for the cancels and an exact
+    free count; else only its header, which tells whether it is full).  A
+    part that cannot be read is left out (its growth is then not counted)
+    rather than failing the order: the program is the authority and the
+    estimate only has to cover the growth. */
 export async function readOrderBookState(
   sdk: Pick<ThruClient, 'accounts'>,
   market: { tickSize: string | bigint; bidsCbook: string; asksCbook: string; orderArena: string },
@@ -418,18 +497,37 @@ export async function readOrderBookState(
       return null;
     }
   };
-  const [bidsCbook, asksCbook, arena] = await Promise.all([
+  const readHead = async (): Promise<PerpArenaFill | null> => {
+    try {
+      /* Not the archived state: that read costs another round trip on the
+         order's critical path (an archived arena is restored before the
+         order anyway, and is then counted as not full). */
+      return parsePerpArenaFill('order', await readAccount(sdk, market.orderArena, { ...options, archived: false, dataSlice: { offset: 0, length: perpArenaHeadSize('order') } }));
+    } catch {
+      return null;
+    }
+  };
+  const [bidsCbook, asksCbook, arena, head] = await Promise.all([
     read(market.bidsCbook, parsePerpCbookHeader),
     read(market.asksCbook, parsePerpCbookHeader),
     options.withOrders ? read(market.orderArena, parsePerpOrderArenaAccount) : Promise.resolve(null),
+    options.withOrders ? Promise.resolve(null) : readHead(),
   ]);
-  return { tickSize: BigInt(market.tickSize), bidsCbook, asksCbook, ...(arena ? { restingOrders: arena.orders } : {}) };
+  const orderArena = arena ? perpArenaFillFromArena(arena) : head;
+  return {
+    tickSize: BigInt(market.tickSize),
+    bidsCbook,
+    asksCbook,
+    ...(arena ? { restingOrders: arena.orders } : {}),
+    ...(orderArena ? { orderArena } : {}),
+  };
 }
 
 /** Cancels then new orders, atomically, each preceded by the one record.
     With `book` the transaction requests the state units resting the orders
-    grows the cbooks by (estimatePerpOrderStateUnits); without it none, so
-    an order outside a side's level range fails with SU_EXHAUSTED. */
+    grows the cbooks and a full order arena by (estimatePerpOrderStateUnits);
+    without it none, so an order outside a side's level range, or one that
+    rests in a full order arena, fails with SU_EXHAUSTED. */
 export function ordersTx(
   ref: MarketRef,
   authority: string,
@@ -619,7 +717,7 @@ export function marginTransferTx(
 
 /** The record funding needs: the market accounts and the oracle feed, no
     seat (funding_update and settle_funding are permissionless), plus the
-    market authority for market_set_funding. */
+    market authority for the market authority's instructions. */
 function fundingRecord(ref: MarketRef, marketAuthority?: string, marketRecordIndex = PERP_DEFAULT_MARKET_RECORD_INDEX): MarketRecordSpec {
   return {
     ...baseRecord(ref, marketRecordIndex),
@@ -696,20 +794,6 @@ export function settleAccountFundingTx(
   return perpTransaction(options.label ?? `settle funding of ${account.links.length} linked seat(s)`, instructions, readWrite, [deployment.exchangeMeta]);
 }
 
-/** Market authority: set the funding parameters (premiumMultiplier 0 turns
-    funding off). */
-export function setFundingTx(ref: MarketRef, marketAuthority: string, params: PerpFundingParams): PerpTransaction {
-  return perpTransaction(
-    'set funding',
-    [
-      fundingRecord(ref, marketAuthority),
-      { ix: 'market_set_funding', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, ...params, impactNotional: params.impactNotional.toString() },
-    ],
-    marketAccountAddresses(ref.market),
-    marketReadOnlyAddresses(ref),
-  );
-}
-
 /* Exchange and market administration *********************************/
 
 /** Exchange-wide status flags (PERP_STATUS_FLAG_*), OR-ed into every
@@ -728,37 +812,33 @@ export function marketSetStatusTx(ref: MarketRef, marketAuthority: string, statu
   );
 }
 
-/** The share of cross seats' positive unrealized pnl initial margin does
-    not count (basis points): the market authority signs. */
-export function marketSetCrossTx(ref: MarketRef, marketAuthority: string, crossUpnlHaircutBps: number): PerpTransaction {
-  return perpTransaction(
-    'set cross haircut',
-    [fundingRecord(ref, marketAuthority), { ix: 'market_set_cross', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, crossUpnlHaircutBps }],
-    marketAccountAddresses(ref.market),
-    marketReadOnlyAddresses(ref),
-  );
-}
-
-/** Moves the market's own ledger share from its quote vault to newVault (a
-    token account of the same mint this program owns) and repoints it: the
-    exchange admin signs.  Refused while the market has a cross seat. */
-export function marketSetVaultTx(ref: MarketRef, exchangeAdmin: string, newVault: string): PerpTransaction {
+/** Moves the market's own ledger share from its quote vault to newVault and
+    repoints it: the exchange admin signs.  newVault must be the current
+    quote vault of the live market whose seat arena is donorArena (a market
+    only joins a vault another market uses).  Refused while the market has a
+    cross seat. */
+export function marketSetVaultTx(ref: MarketRef, exchangeAdmin: string, newVault: string, donorArena: string): PerpTransaction {
   return perpTransaction(
     'set market vault',
     [
       { ...baseRecord(ref), tokenProgram: ref.deployment.tokenProgram, quoteVault: ref.market.quoteVault },
-      { ix: 'market_set_vault', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, exchangeAdmin, newVault },
+      { ix: 'market_set_vault', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, exchangeAdmin, newVault, donorArena },
     ],
     [...marketAccountAddresses(ref.market), ref.market.quoteVault, newVault],
-    [ref.deployment.exchangeMeta, ref.deployment.tokenProgram],
+    [ref.deployment.exchangeMeta, ref.deployment.tokenProgram, donorArena],
   );
 }
 
 /* Trading fees and builder codes *************************************/
 
-/** Market authority: set the fee rates (ppm).  A taker fee or builder cap
-    increase is pending for PERP_FEE_INCREASE_DELAY_NS; perpFeesAfterSet
-    previews the result.  Rejected with FEE_PARAM_INVALID (-231). */
+/** Market authority: set the fee rates with a signed maker fee
+    (market_set_fees; < 0 a rebate, > 0 the maker pays).  Raises (a
+    rebate cut too) are pending for PERP_FEE_INCREASE_DELAY_NS
+    (perpFeesAfterSet previews the result).  A rebate above the taker fee
+    in effect is never refused: the live rebate drops to the taker fee at
+    once and the rest waits (perpFeesRebateClamped); a bound market's fees must sit
+    in the platform's bounds (FEE_OUT_OF_BOUNDS, -240;
+    perpPlatformMarketFeesProblem).  Rejected with FEE_PARAM_INVALID (-231). */
 export function marketSetFeesTx(ref: MarketRef, marketAuthority: string, params: PerpFeeParams, options: PerpTxOptions = {}): PerpTransaction {
   const platformConfig = perpPlatformConfigFor(ref, options);
   return perpTransaction(
@@ -767,35 +847,6 @@ export function marketSetFeesTx(ref: MarketRef, marketAuthority: string, params:
       { ...fundingRecord(ref, marketAuthority), ...(platformConfig ? { platformConfig } : {}) },
       {
         ix: 'market_set_fees',
-        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
-        takerFeePpm: params.takerFeePpm,
-        makerRebatePpm: params.makerRebatePpm,
-        builderFeeCapPpm: params.builderFeeCapPpm,
-        feeInsuranceSharePpm: params.feeInsuranceSharePpm,
-        liqInsuranceSharePpm: params.liqInsuranceSharePpm,
-      },
-    ],
-    marketAccountAddresses(ref.market),
-    [...marketReadOnlyAddresses(ref), ...(platformConfig ? [platformConfig] : [])],
-  );
-}
-
-/** Market authority: set the fee rates with a signed maker fee
-    (market_set_fees_v2; < 0 a rebate, > 0 the maker pays).  Raises (a
-    rebate cut too) are pending for PERP_FEE_INCREASE_DELAY_NS
-    (perpFeesAfterSet previews the result).  A rebate above the taker fee
-    in effect is never refused: the live rebate drops to the taker fee at
-    once and the rest waits (perpFeesRebateClamped); a bound market's fees must sit
-    in the platform's bounds (FEE_OUT_OF_BOUNDS, -240;
-    perpPlatformMarketFeesProblem).  Rejected with FEE_PARAM_INVALID (-231). */
-export function marketSetFeesV2Tx(ref: MarketRef, marketAuthority: string, params: PerpFeeParamsV2, options: PerpTxOptions = {}): PerpTransaction {
-  const platformConfig = perpPlatformConfigFor(ref, options);
-  return perpTransaction(
-    options.label ?? 'set fees',
-    [
-      { ...fundingRecord(ref, marketAuthority), ...(platformConfig ? { platformConfig } : {}) },
-      {
-        ix: 'market_set_fees_v2',
         marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
         takerFeePpm: params.takerFeePpm,
         makerFeePpm: params.makerFeePpm,
@@ -888,27 +939,6 @@ export function resolveBadDebtTx(ref: MarketRef, options: PerpTxOptions = {}): P
   return perpTransaction(
     options.label ?? 'resolve bad debt',
     [fundingRecord(ref), { ix: 'resolve_bad_debt', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX }],
-    marketAccountAddresses(ref.market),
-    marketReadOnlyAddresses(ref),
-  );
-}
-
-/** Market authority: sets the loss waterfall parameters (bps).  Rejected
-    with RISK_PARAM_INVALID (-230) outside the market's limits
-    (perpRiskParamsProblem). */
-export function marketSetRiskParamsTx(ref: MarketRef, marketAuthority: string, params: PerpRiskParams, options: PerpTxOptions = {}): PerpTransaction {
-  return perpTransaction(
-    options.label ?? 'set risk params',
-    [
-      fundingRecord(ref, marketAuthority),
-      {
-        ix: 'market_set_risk_params',
-        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
-        socializeCapBps: params.socializeCapBps,
-        ifEpochBudgetBps: params.ifEpochBudgetBps,
-        bankruptLiqRewardBps: params.bankruptLiqRewardBps,
-      },
-    ],
     marketAccountAddresses(ref.market),
     marketReadOnlyAddresses(ref),
   );
@@ -1023,34 +1053,20 @@ export function platformFeeClaimTx(admin: string, claims: readonly PlatformClaim
     seat of the admin (else MISMATCH_SEAT_AUTH_PUBKEY, -803).  On a bound
     market only the seat step runs: a new admin reserves its seat this way.
     The seat arena is always read-write (marketAccountAddresses). */
-export function platformMarketBindTx(ref: MarketRef, admin: string, options: { platformConfig?: string; label?: string; adminSeatIndex?: number } = {}): PerpTransaction {
+export function platformMarketBindTx(
+  ref: MarketRef,
+  admin: string,
+  options: { platformConfig?: string; label?: string; adminSeatIndex?: number; /** The seat arena's fill: creating the admin's seat in a full arena grows it (readSeatCreateState). */ seatArena?: PerpArenaFill } = {},
+): PerpTransaction {
   const platformConfig = options.platformConfig ?? perpPlatformConfigAddress(ref);
   const adminSeatIndex = options.adminSeatIndex ?? 0;
+  const stateUnits = !adminSeatIndex && options.seatArena ? perpArenaGrowth('seat', options.seatArena, 1).stateUnits : 0;
   return perpTransaction(
     options.label ?? (adminSeatIndex ? 'bind market to the platform' : "bind market to the platform (create the admin's seat)"),
     [{ ...baseRecord(ref), platformConfig }, { ix: 'platform_market_bind', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, admin, adminSeatIndex }],
     marketAccountAddresses(ref.market),
     [ref.deployment.exchangeMeta, platformConfig],
-  );
-}
-
-/** market_convert_v1: turns a v2 market back into v1 (MARKET_NOT_CONVERTIBLE,
-    -242, unless it holds no platform fees, its maker fee in effect is <= 0
-    and no maker raise is still waiting; a due one is folded).  One key
-    signs: for a bound market (`{ bound: true }`) the platform admin alone
-    (the record names the platform config, admin_account_idx the signer),
-    for an unbound one the market authority alone. */
-export function marketConvertV1Tx(ref: MarketRef, signer: string, options: { bound?: boolean; platformConfig?: string; label?: string } = {}): PerpTransaction {
-  const bound = options.bound ?? !!ref.market.platformBound;
-  const platformConfig = bound ? (options.platformConfig ?? perpPlatformConfigAddress(ref)) : undefined;
-  return perpTransaction(
-    options.label ?? 'convert market to v1',
-    [
-      bound ? { ...fundingRecord(ref), platformConfig } : fundingRecord(ref, signer),
-      { ix: 'market_convert_v1', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, ...(bound ? { admin: signer } : {}) },
-    ],
-    marketAccountAddresses(ref.market),
-    [...marketReadOnlyAddresses(ref), ...(platformConfig ? [platformConfig] : [])],
+    stateUnits || undefined,
   );
 }
 
@@ -1075,16 +1091,25 @@ export function markCrankTx(ref: MarketRef, feed?: string): PerpTransaction {
 }
 
 /** graduation_announce: the market authority announces (or pushes later)
-    the switch to `targetFeed` at conversionAtNs. */
+    the switch to `targetFeed` at conversionAtNs.  With `options.bundle`
+    the same transaction stores it for the graduation (market_config_propose
+    with PERP_CONFIG_PROPOSE_FLAG_GRADUATION, after the announce: checked
+    now, applied by the final graduation crank; the timelock counts to
+    conversionAtNs).  `config` is the market's config account, `proof` its
+    creation proof when it does not exist yet. */
 export function graduationAnnounceTx(
   ref: MarketRef,
   marketAuthority: string,
   args: { targetFeed: string; targetExponent: number; conversionAtNs: bigint; targetMarkNum: bigint; targetMarkDen: bigint },
+  options: { bundle?: PerpConfigBundle; config?: string; proof?: Uint8Array; platformConfig?: boolean | string } = {},
 ): PerpTransaction {
+  if (options.bundle && !options.config) throw new Error('a graduation bundle needs the market config account');
+  const propose = options.bundle ? marketConfigProposeTx(ref, marketAuthority, options.bundle, { config: options.config, proof: options.proof, flags: PERP_CONFIG_PROPOSE_FLAG_GRADUATION, platformConfig: options.platformConfig }) : null;
+  const { record } = propose ? configRecord(ref, options) : { record: baseRecordWithFeed(ref) };
   return perpTransaction(
-    'announce graduation',
+    propose ? 'announce graduation with a config bundle' : 'announce graduation',
     [
-      { ...baseRecordWithFeed(ref), marketAuthority },
+      { ...record, marketAuthority },
       {
         ix: 'graduation_announce',
         marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
@@ -1094,20 +1119,41 @@ export function graduationAnnounceTx(
         targetMarkNum: args.targetMarkNum.toString(),
         targetMarkDen: args.targetMarkDen.toString(),
       },
+      ...(propose ? [propose.instructions[1]!] : []),
     ],
-    [...marketAccountAddresses(ref.market), ref.market.oracleFeed],
-    [ref.deployment.exchangeMeta, args.targetFeed],
+    [...marketAccountAddresses(ref.market), ref.market.oracleFeed, ...(propose?.readWrite ?? [])],
+    [ref.deployment.exchangeMeta, args.targetFeed, ...(propose?.readOnly ?? [])],
+    propose?.stateUnits,
   );
 }
 
 /** graduation_crank: permissionless; observes the target feed, starts the
-    blend when due, switches to the oracle once converged. */
-export function graduationCrankTx(ref: MarketRef, targetFeed: string): PerpTransaction {
+    blend when due, switches to the oracle once the blend has run and the
+    published mark is within the oracle continuity band of the oracle mark
+    (the venue's, made stricter by the platform's for a bound market, whose
+    record therefore names the platform config).  A graduation that carries
+    a config bundle (market.configFlags & PERP_MARKET_CONFIG_FLAG_GRAD_BUNDLE)
+    needs the market's config account (`config`,
+    derivePerpMarketConfigAddress): the final crank applies the bundle.
+    With `header` (the market as read) the header decides: `config` is
+    named only when a bundle waits, and the platform config when the market
+    is bound. */
+export function graduationCrankTx(
+  ref: MarketRef,
+  targetFeed: string,
+  options: { config?: string; platformConfig?: boolean | string; header?: Pick<PerpMarket, 'configFlags' | 'fees'> } = {},
+): PerpTransaction {
+  const { header } = options;
+  const config = header && !(header.configFlags & PERP_MARKET_CONFIG_FLAG_GRAD_BUNDLE) ? undefined : options.config;
+  /* The switch meets the oracle band, the platform's for a bound market:
+     its record names the platform config. */
+  const configRef = header ? { ...ref, market: { ...ref.market, platformBound: !!header.fees.platformBound } } : ref;
+  const { record, platformConfig } = configRecord(configRef, options);
   return perpTransaction(
     'graduation crank',
-    [baseRecordWithFeed(ref), { ix: 'graduation_crank', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, targetFeed }],
-    [...marketAccountAddresses(ref.market), ref.market.oracleFeed],
-    [ref.deployment.exchangeMeta, targetFeed],
+    [record, { ix: 'graduation_crank', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, targetFeed, ...(config ? { config } : {}) }],
+    [...marketAccountAddresses(ref.market), ref.market.oracleFeed, ...(config ? [config] : [])],
+    [ref.deployment.exchangeMeta, targetFeed, ...(platformConfig ? [platformConfig] : [])],
   );
 }
 
@@ -1187,4 +1233,129 @@ export function marketSeedTx(
 
 function baseRecordWithFeed(ref: MarketRef): MarketRecordSpec {
   return { ...baseRecord(ref), oracleFeed: ref.market.oracleFeed };
+}
+
+/* Market config (../index.ts perpConfigProposePreview) ************************/
+
+/** The record of a market config transaction: anonymous (the signer is
+    named in the instruction), the market's current oracle feed (or mark
+    account: funding rounds and oracle switches read it, a graduation
+    bundle reads the mark state) and, for a bound market, the platform
+    config (its bounds join the venue's). */
+function configRecord(ref: MarketRef, options: Pick<PerpTxOptions, 'platformConfig'>): { record: MarketRecordSpec; platformConfig?: string } {
+  const platformConfig = perpPlatformConfigFor(ref, options);
+  return { record: { ...baseRecordWithFeed(ref), ...(platformConfig ? { platformConfig } : {}) }, ...(platformConfig ? { platformConfig } : {}) };
+}
+
+export interface MarketConfigProposeOptions extends Pick<PerpTxOptions, 'platformConfig' | 'label'> {
+  /** The market's config account (derivePerpMarketConfigAddress): needed
+      when the bundle is stored (timelocked, or a graduation bundle);
+      harmless otherwise. */
+  config?: string;
+  /** Its creation proof, when the config account does not exist yet. */
+  proof?: Uint8Array;
+  /** PERP_CONFIG_PROPOSE_FLAG_* (emergency, graduation). */
+  flags?: number;
+}
+
+/** market_config_propose: the market authority or the venue admin (`signer`,
+    the fee payer) proposes `bundle`.  A bundle that only reduces risk (or
+    any under a zero timelock) applies in this transaction; otherwise it is
+    stored in `config` until the timelock passes (marketConfigApplyTx).
+    An ORACLE bundle's new feed joins the read-only accounts. */
+export function marketConfigProposeTx(ref: MarketRef, signer: string, bundle: PerpConfigBundle, options: MarketConfigProposeOptions = {}): PerpTransaction {
+  const { record, platformConfig } = configRecord(ref, options);
+  const flags = options.flags ?? 0;
+  const feed = bundle.present & PERP_CONFIG_ORACLE ? bundle.oracleFeed : undefined;
+  const label = options.label
+    ?? (flags & PERP_CONFIG_PROPOSE_FLAG_EMERGENCY ? 'emergency oracle switch' : flags & PERP_CONFIG_PROPOSE_FLAG_GRADUATION ? 'propose graduation config' : 'propose market config');
+  return perpTransaction(
+    label,
+    [
+      record,
+      {
+        ix: 'market_config_propose',
+        marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX,
+        signer,
+        ...(options.config ? { config: options.config } : {}),
+        ...(feed ? { feed } : {}),
+        ...(flags ? { flags } : {}),
+        bundle: perpConfigBundleToSpec(bundle),
+        ...(options.proof?.length ? { proof: bytesToHex(options.proof) } : {}),
+      },
+    ],
+    [...marketAccountAddresses(ref.market), ...(options.config ? [options.config] : [])],
+    [...marketReadOnlyAddresses(ref), ...(feed ? [feed] : []), ...(platformConfig ? [platformConfig] : [])],
+    options.proof?.length ? PERP_MARKET_CONFIG_STATE_UNITS : undefined,
+  );
+}
+
+/** market_config_apply: permissionless; applies the market's stored bundle
+    once due (CONFIG_NOT_DUE before), checked against the market as it is
+    then, or discards a graduation bundle of a market that can no longer
+    graduate.  `feed` is the stored bundle's new feed (ORACLE). */
+export function marketConfigApplyTx(ref: MarketRef, config: string, options: Pick<PerpTxOptions, 'platformConfig' | 'label'> & { feed?: string } = {}): PerpTransaction {
+  const { record, platformConfig } = configRecord(ref, options);
+  return perpTransaction(
+    options.label ?? 'apply market config',
+    [record, { ix: 'market_config_apply', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, config, ...(options.feed ? { feed: options.feed } : {}) }],
+    [...marketAccountAddresses(ref.market), config],
+    [...marketReadOnlyAddresses(ref), ...(options.feed ? [options.feed] : []), ...(platformConfig ? [platformConfig] : [])],
+  );
+}
+
+/** market_config_cancel: the market authority or the venue admin (`signer`)
+    drops the market's stored bundle. */
+export function marketConfigCancelTx(ref: MarketRef, signer: string, config: string, options: Pick<PerpTxOptions, 'label'> = {}): PerpTransaction {
+  return perpTransaction(
+    options.label ?? 'cancel market config',
+    [baseRecordWithFeed(ref), { ix: 'market_config_cancel', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, signer, config }],
+    [...marketAccountAddresses(ref.market), config],
+    marketReadOnlyAddresses(ref),
+  );
+}
+
+/** market_authority_propose: the market authority or the venue admin
+    (`signer`) names `newAuthority` (the system address cancels). */
+export function marketAuthorityProposeTx(ref: MarketRef, signer: string, newAuthority: string, options: Pick<PerpTxOptions, 'label'> = {}): PerpTransaction {
+  return perpTransaction(
+    options.label ?? `propose market authority ${newAuthority}`,
+    [baseRecordWithFeed(ref), { ix: 'market_authority_propose', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, signer, newAuthority }],
+    marketAccountAddresses(ref.market),
+    marketReadOnlyAddresses(ref),
+  );
+}
+
+/** market_authority_accept: the proposed authority (`newAuthority`, the fee
+    payer) signs and becomes the market authority. */
+export function marketAuthorityAcceptTx(ref: MarketRef, newAuthority: string, options: Pick<PerpTxOptions, 'label'> = {}): PerpTransaction {
+  return perpTransaction(
+    options.label ?? 'accept market authority',
+    [baseRecordWithFeed(ref), { ix: 'market_authority_accept', marketRecordIndex: PERP_DEFAULT_MARKET_RECORD_INDEX, newAuthority }],
+    marketAccountAddresses(ref.market),
+    marketReadOnlyAddresses(ref),
+  );
+}
+
+/** exchange_config_set: the venue (exchange) admin tightens the venue's
+    market config bounds (perpExchangeConfigSetProblem). */
+export function exchangeConfigSetTx(deployment: { exchangeMeta: string }, exchangeAdmin: string, bounds: PerpConfigBounds, options: { label?: string } = {}): PerpTransaction {
+  return perpTransaction(
+    options.label ?? 'set venue config bounds',
+    [{ ix: 'exchange_config_set', exchangeMeta: deployment.exchangeMeta, exchangeAdmin, bounds: perpConfigBoundsToSpec(bounds) }],
+    [deployment.exchangeMeta],
+    [],
+  );
+}
+
+/** platform_bounds_set: the platform admin sets the market config bounds of
+    bound markets (tightening at once, a loosening after the platform's
+    timelock: perpPlatformBoundsAfterSet). */
+export function platformBoundsSetTx(platformConfig: string, admin: string, bounds: PerpConfigBounds, options: { label?: string } = {}): PerpTransaction {
+  return perpTransaction(
+    options.label ?? 'set platform config bounds',
+    [{ ix: 'platform_bounds_set', platformConfig, admin, bounds: perpConfigBoundsToSpec(bounds) }],
+    [platformConfig],
+    [],
+  );
 }

@@ -68,6 +68,8 @@ describe('shared order-book helpers', () => {
     expect(bytesFromView(bytes)).not.toBe(bytes);
     expect(bytesFromView(Pubkey.from(bytes))).toEqual(bytes);
     expect(pubkeyViewToAddress({ buffer: bytes })).toBe(Pubkey.from(bytes).toThruFmt());
+    expect(pubkeyViewToAddress(Pubkey.from(bytes))).toBe(Pubkey.from(bytes).toThruFmt());
+    expect(() => pubkeyViewToAddress(new Uint8Array(33))).toThrow(/32-byte address/);
     expect(() => bytesFromView({})).toThrow(/byte buffer/);
   });
 
