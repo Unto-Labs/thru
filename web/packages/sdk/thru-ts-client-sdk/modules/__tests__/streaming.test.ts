@@ -603,5 +603,32 @@ describe("streaming", () => {
       controller.abort();
       await expect(collectStream(asAsync([1, 2, 3]), { signal: controller.signal })).rejects.toThrow(/aborted/i);
     });
+
+    it("forEachStreamValue respects pre-aborted signal on empty stream", async () => {
+      const controller = new AbortController();
+      controller.abort();
+      await expect(forEachStreamValue(asAsync([]), () => {}, { signal: controller.signal })).rejects.toThrow(/aborted/i);
+    });
+
+    it("stream helpers reject when aborted before stream ends without yielding", async () => {
+      for (const helper of [
+        (iterable: AsyncIterable<number>, signal: AbortSignal) => collectStream(iterable, { signal }),
+        (iterable: AsyncIterable<number>, signal: AbortSignal) => firstStreamValue(iterable, { signal }),
+        (iterable: AsyncIterable<number>, signal: AbortSignal) => forEachStreamValue(iterable, () => {}, { signal }),
+      ]) {
+        const controller = new AbortController();
+        const iterable: AsyncIterable<number> = {
+          [Symbol.asyncIterator]() {
+            return {
+              async next() {
+                controller.abort(new Error("aborted before done"));
+                return { value: undefined as unknown as number, done: true };
+              },
+            };
+          },
+        };
+        await expect(helper(iterable, controller.signal)).rejects.toThrow(/aborted before done/i);
+      }
+    });
   });
 });

@@ -423,6 +423,7 @@ export async function collectStream<T>(
             break;
         }
     }
+    throwIfAborted(signal);
     return results;
 }
 
@@ -439,11 +440,13 @@ export async function forEachStreamValue<T>(
     handler: (value: T, index: number) => void | Promise<void>,
     options: { signal?: AbortSignal } = {},
 ): Promise<void> {
+    throwIfAborted(options.signal);
     let index = 0;
     for await (const value of iterable) {
         throwIfAborted(options.signal);
         await handler(value, index++);
     }
+    throwIfAborted(options.signal);
 }
 
 function throwIfAborted(signal?: AbortSignal): void {
