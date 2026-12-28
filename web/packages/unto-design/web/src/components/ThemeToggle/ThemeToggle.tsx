@@ -74,12 +74,16 @@ export function useColorScheme({
   const transitionTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
-    const stored = window.localStorage.getItem(storageKey);
-    if (stored === "light" || stored === "dark") {
-      /* One-shot sync FROM localStorage after hydration — the server always
-         renders the default scheme, so reading during render would mismatch. */
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTheme(stored);
+    try {
+      const stored = window.localStorage.getItem(storageKey);
+      if (stored === "light" || stored === "dark") {
+        /* One-shot sync FROM localStorage after hydration — the server always
+           renders the default scheme, so reading during render would mismatch. */
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setTheme(stored);
+      }
+    } catch {
+      // Ignore storage access errors in restricted environments.
     }
   }, [storageKey]);
 
@@ -99,7 +103,11 @@ export function useColorScheme({
 
   const applyTheme = (nextTheme: ColorScheme) => {
     document.documentElement.dataset.theme = nextTheme;
-    window.localStorage.setItem(storageKey, nextTheme);
+    try {
+      window.localStorage.setItem(storageKey, nextTheme);
+    } catch {
+      // Ignore storage quota or security errors.
+    }
     setTheme(nextTheme);
   };
 
