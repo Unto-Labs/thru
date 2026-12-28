@@ -113,7 +113,20 @@ class ImportResolver {
       return existing;
     }
 
-    /* Check for version conflict: same package name, different version */
+    /* Check for version conflict: same package name, different version (both resolved and in-progress ancestors) */
+    for (const activeKey of this.inProgress) {
+      const sep = activeKey.lastIndexOf("@");
+      const activeName = sep === -1 ? activeKey : activeKey.slice(0, sep);
+      const activeVersion = sep === -1 ? "" : activeKey.slice(sep + 1);
+      if (activeName === packageId.packageName && activeVersion !== packageId.version) {
+        throw new ResolutionError(
+          "VERSION_CONFLICT",
+          `Version conflict for ${packageId.packageName}: ` +
+            `${activeVersion} vs ${packageId.version}`,
+          { existing: { packageName: activeName, version: activeVersion }, conflicting: packageId }
+        );
+      }
+    }
     for (const pkg of this.visited.values()) {
       if (pkg.id.packageName === packageId.packageName && pkg.id.version !== packageId.version) {
         throw new ResolutionError(
