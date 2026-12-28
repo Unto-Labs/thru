@@ -271,9 +271,11 @@ export function parseCoinbaseApplePayAutoClickMessage(
 ): CoinbaseApplePayAutoClickMessage | null {
   if (rawData.length > 16_384) return null;
   try {
-    const value = JSON.parse(
-      rawData,
-    ) as Partial<CoinbaseApplePayAutoClickMessage>;
+    const raw: unknown = JSON.parse(rawData);
+    if (typeof raw !== "object" || raw === null) {
+      return null;
+    }
+    const value = raw as Partial<CoinbaseApplePayAutoClickMessage>;
     if (
       value.type !== COINBASE_APPLE_PAY_AUTO_CLICK_MESSAGE ||
       !value.status ||
@@ -292,7 +294,11 @@ export function parseCoinbaseWebViewEvent(
 ): CoinbaseWebViewEvent | null {
   if (rawData.length > 16_384) return null;
   try {
-    const value = JSON.parse(rawData) as {
+    const raw: unknown = JSON.parse(rawData);
+    if (typeof raw !== "object" || raw === null) {
+      return null;
+    }
+    const value = raw as {
       eventName?: unknown;
       data?: unknown;
     };
