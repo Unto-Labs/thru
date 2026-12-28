@@ -905,9 +905,9 @@ message ListEventsResponse {
 //      filter.expression = "transaction.execution_result.vm_error == int(0)"
 //
 // 3. Filter by specific VM error:
-//      filter.expression = "transaction.execution_result.vm_error == int(2)"  // VM_REVERT
-//      filter.expression = "transaction.execution_result.vm_error == int(4)"  // NONCE_TOO_LOW
-//      filter.expression = "transaction.execution_result.vm_error == int(5)"  // NONCE_TOO_HIGH
+//      filter.expression = "transaction.execution_result.vm_error == int(-765)"  // VM_REVERT
+//      filter.expression = "transaction.execution_result.vm_error == int(-511)"  // NONCE_TOO_LOW
+//      filter.expression = "transaction.execution_result.vm_error == int(-510)"  // NONCE_TOO_HIGH
 //
 // 4. Filter by resource usage:
 //      filter.expression = "transaction.execution_result.consumed_compute_units > uint(1000)"
@@ -937,7 +937,7 @@ message ListEventsResponse {
 //
 // 10. Combine multiple conditions with OR:
 //      filter.expression = "transaction.execution_result.user_error_code == uint(0) || transaction.execution_result.user_error_code != uint(0)"
-//      filter.expression = "transaction.execution_result.vm_error == int(2) || transaction.execution_result.vm_error == int(4)"
+//      filter.expression = "transaction.execution_result.vm_error == int(-765) || transaction.execution_result.vm_error == int(-511)"
 //
 // 11. Complex combined filters:
 //      filter.expression = "(transaction.slot >= uint(0) && transaction.execution_result.user_error_code == uint(0)) || transaction.execution_result.consumed_compute_units > uint(100000)"
