@@ -99,7 +99,8 @@ tsdk_printf( char const * fmt, ... ) {
   int err = vsnprintf( buf, sizeof( buf ), fmt, args );
   va_end( args );
   if( err < 0 ) {
-    tsys_log( "tsdk_printf: formatting error", 28 );
+    static char const msg[] = "tsdk_printf: formatting error";
+    tsys_log( msg, sizeof( msg ) - 1UL );
     return;
   }
   if( err >= (int)sizeof( buf ) ) {
