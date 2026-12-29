@@ -102,9 +102,12 @@ export async function sendAndConfirm(sdk: PerpSendClient, raw: Uint8Array, label
   const deadline = Date.now() + timeoutMs;
   const stop = new AbortController();
   let submitted = false;
+  let resolveSubmitted!: () => void;
+  const submission = new Promise<void>((resolve) => { resolveSubmitted = resolve; });
   const markSubmitted = () => {
     if (submitted) return;
     submitted = true;
+    resolveSubmitted();
     options.onSubmitted?.(signature);
   };
   const poll = async (delayMs: number): Promise<void> => {
@@ -144,8 +147,9 @@ export async function sendAndConfirm(sdk: PerpSendClient, raw: Uint8Array, label
   };
 
   const fallback = (async () => {
-    await sleep(options.fallbackDelayMs ?? FALLBACK_DELAY_MS);
-    if (stop.signal.aborted || !submitted) return new Promise<void>(() => {});
+    /* Wait for both the fallback delay and acceptance, in either order. */
+    await Promise.all([sleep(options.fallbackDelayMs ?? FALLBACK_DELAY_MS), submission]);
+    if (stop.signal.aborted) return;
     return poll(0);
   })();
 

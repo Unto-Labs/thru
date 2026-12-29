@@ -145,4 +145,38 @@ describe('sendAndConfirm', () => {
     /* The poll starts 1.5 s in and sees the execution on its first answer. */
     expect(ms).toBe(1_600);
   });
+
+  it('starts the status poll when acceptance arrives after the fallback delay', async () => {
+    const rpc = simulatedRpc({ rttMs: 2_000, execMs: 500 });
+    const sdk = {
+      ...rpc.sdk,
+      transactions: {
+        ...rpc.sdk.transactions,
+        sendAndTrack: (raw: Uint8Array, options: { signal?: AbortSignal }) => {
+          const inner = rpc.sdk.transactions.sendAndTrack(raw, options);
+          return (async function* () {
+            for await (const update of inner) {
+              if (update.executionResult) {
+                /* Model a stream that stalls after acceptance. */
+                await new Promise<void>((resolve) => setTimeout(resolve, 5_000));
+                return;
+              }
+              yield update;
+            }
+          })();
+        },
+      },
+    } as unknown as ThruClient;
+    const raw = wire(8);
+    const onSubmitted = vi.fn();
+    const { value, ms } = await timed(sendAndConfirm(sdk, raw, 'order', { fallbackDelayMs: 1_500, onSubmitted }));
+    expect(value).toBe(wireSignature(raw));
+    /* Accepted at 2 s; status is available after one more round trip. */
+    expect(ms).toBe(4_000);
+    expect(onSubmitted).toHaveBeenCalledTimes(1);
+    expect(onSubmitted).toHaveBeenCalledWith(wireSignature(raw));
+    expect(callsOf(rpc.calls, 'transactions.getStatus')).toHaveLength(1);
+    expect(callsOf(rpc.calls, 'transactions.send')).toHaveLength(0);
+    expect(rpc.received).toEqual([raw]);
+  });
 });
