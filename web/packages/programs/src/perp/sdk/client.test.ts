@@ -14,6 +14,8 @@ import {
   type PerpMarketRisk,
 } from '../index';
 import { createPerpsClient, type PerpsClient } from './client';
+import { encodePerpTransaction } from './tx';
+import { MarketRecordInstruction } from '../abi/thru/program/perp/MarketRecordInstruction';
 import {
   createPerpsIndexer,
   indexerAllItems,
@@ -146,6 +148,79 @@ describe('createPerpsClient', () => {
     await expect(perps.placeOrder({ market: 'ETH-UUSD', owner: OWNER, side: 'buy', price: '42000.5', size: '0.001' })).rejects.toThrow('not a multiple of 1000');
     await expect(perps.placeOrder({ market: 'ETH-UUSD', owner: OWNER, side: 'buy', price: '1', priceAtoms: '1000', size: '0.001' })).rejects.toThrow('exactly one of price, priceAtoms');
     await expect(perps.placeOrder({ market: 'ETH-UUSD', owner: OTHER, side: 'buy', price: '1', size: '0.001' })).rejects.toThrow('has no seat');
+  });
+
+  it.each([
+    { name: 'unchanged', change: false, fresh: false, refreshRecord: false },
+    { name: 'switch on existing client', change: true, fresh: false, refreshRecord: false },
+    { name: 'switch on fresh client with old deployment', change: true, fresh: true, refreshRecord: false },
+    { name: 'switch with refreshed deployment', change: true, fresh: true, refreshRecord: true },
+  ])('encodes the current oracle for isolated orders: $name', async ({ change, fresh, refreshRecord }) => {
+    const { client: existing, env } = await client();
+    const expectedFeed = change ? address(70) : A.oracleFeed;
+    env.accounts.set(A.seatArena, seatArenaBytes({ ...A, oracleFeed: expectedFeed }, [
+      { authority: OWNER, quantityQuote: -5_000n, cross: true },
+      { authority: OTHER, quantityQuote: 10_000_000n },
+    ]));
+    const perps = fresh ? await createPerpsClient({
+      thru: env.thru as never,
+      deployment: refreshRecord ? fixtureDeployment([{ symbol: 'BTC-UUSD', market: { ...A, oracleFeed: expectedFeed } }, { symbol: 'ETH-UUSD', market: B }]) : deployment,
+    }) : existing;
+    expect((await perps.getMarket('BTC-UUSD', { source: 'rpc' })).state.oracleFeed).toBe(expectedFeed);
+    const built = await perps.placeOrder({ market: 'BTC-UUSD', owner: OTHER, side: 'buy', price: '84000', size: '0.001', postOnly: true });
+    const { accounts, data } = await encodePerpTransaction(built.transaction, OTHER, perps.programAddress);
+    expect(data[0]).toBe(0);
+    const record = MarketRecordInstruction.from_array(data.subarray(1, 32))!;
+    expect(record).not.toBeNull();
+    expect(accounts[record.get_oracle_feed_account_idx()]).toBe(expectedFeed);
+  });
+
+  it.each([false, true])('encodes the current oracle for linked cross markets (switch=%s)', async (change) => {
+    const { client: perps, env } = await client();
+    const expectedFeed = change ? address(70) : A.oracleFeed;
+    env.accounts.set(A.seatArena, seatArenaBytes({ ...A, oracleFeed: expectedFeed }, [
+      { authority: OWNER, quantityQuote: -5_000n, openBidLots: 1n, openBidNotional: 84_000_000n, headOrderEntryIndex: 1, cross: true },
+      { authority: OTHER, quantityQuote: 10_000_000n },
+    ], { funding: true }));
+    expect((await perps.getMarket('BTC-UUSD', { source: 'rpc' })).state.oracleFeed).toBe(expectedFeed);
+    const built = await perps.placeOrder({ market: 'ETH-UUSD', owner: OWNER, side: 'buy', price: '42000', size: '0.001', postOnly: true });
+    const { accounts, data } = await encodePerpTransaction(built.transaction, OWNER, perps.programAddress);
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    expect(built.transaction.instructions[0]?.ix).toBe('margin_record');
+    expect(data[4]).toBe(2);
+    const entries = [0, 1].map(i => [accounts[view.getUint16(8 + 4*i, true)], accounts[view.getUint16(10 + 4*i, true)]]);
+    expect(entries).toEqual([[B.seatArena, B.oracleFeed], [A.seatArena, expectedFeed]]);
+  });
+
+  it.each(['order', 'unlink', 'liquidate'] as const)('encodes updated feeds in cross %s records', async (action) => {
+    const { client: perps, env } = await client();
+    const feedA = address(70);
+    const feedB = address(71);
+    env.accounts.set(A.seatArena, seatArenaBytes({ ...A, oracleFeed: feedA }, [
+      { authority: OWNER, quantityQuote: -5_000n, openBidLots: 1n, openBidNotional: 84_000_000n, headOrderEntryIndex: 1, cross: true },
+      { authority: OTHER, quantityQuote: 10_000_000n },
+    ], { funding: true }));
+    env.accounts.set(B.seatArena, seatArenaBytes({ ...B, oracleFeed: feedB }, [
+      { authority: OWNER, quantityQuote: 50_000_000n, cross: true },
+    ]));
+
+    const built = action === 'order'
+      ? await perps.placeOrder({ market: 'ETH-UUSD', owner: OWNER, side: 'buy', price: '42000', size: '0.001', postOnly: true })
+      : action === 'unlink'
+        ? await perps.unlinkMargin({ market: 'ETH-UUSD', owner: OWNER })
+        : await perps.liquidate({ market: 'BTC-UUSD', owner: OTHER, targetSeatIndex: 1 });
+    expect(built.transaction.instructions[0]).toMatchObject({
+      ix: 'margin_record',
+      entries: [{ seatArena: B.seatArena, oracleFeed: feedB }, { seatArena: A.seatArena, oracleFeed: feedA }],
+    });
+    expect(built.transaction.instructions[1]).toMatchObject({
+      ix: 'market_record',
+      oracleFeed: action === 'liquidate' ? feedA : feedB,
+    });
+    expect(built.transaction.readOnly).toContain(feedA);
+    expect(built.transaction.readOnly).toContain(feedB);
+    expect(built.transaction.readOnly).not.toContain(A.oracleFeed);
+    expect(built.transaction.readOnly).not.toContain(B.oracleFeed);
   });
 
   it('cancels every open order, withdraws and settles through the right accounts', async () => {

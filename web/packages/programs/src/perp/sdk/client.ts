@@ -288,13 +288,13 @@ export class PerpsClient {
     return found;
   }
 
-  /** The accounts a market's transactions carry, with its current quote
-      vault (market_set_vault may have moved it since the record was written). */
-  marketRef(market: string, state?: Pick<PerpMarket, 'quoteVault'> & Partial<Pick<PerpMarket, 'fees'>>): MarketRef {
+  /** The accounts a market's transactions carry, using its current quote
+      vault and oracle feed when they have changed since deployment. */
+  marketRef(market: string, state?: Pick<PerpMarket, 'quoteVault'> & Partial<Pick<PerpMarket, 'fees' | 'oracleFeed'>>): MarketRef {
     const record = this.market(market);
     return {
       deployment: { exchangeMeta: this.deployment.exchangeMeta, tokenProgram: this.deployment.tokenProgram, perpProgram: this.programAddress },
-      market: { ...record, quoteVault: state?.quoteVault ?? record.quoteVault, ...(state?.fees?.platformBound ? { platformBound: true } : {}) },
+      market: { ...record, quoteVault: state?.quoteVault ?? record.quoteVault, oracleFeed: state?.oracleFeed ?? record.oracleFeed, ...(state?.fees?.platformBound ? { platformBound: true } : {}) },
     };
   }
 
@@ -546,12 +546,23 @@ export class PerpsClient {
     if (!seat.cross) return { ref, seat, state };
     const account = (await this.getMarginAccounts(owner, rpc)).find((entry) => entry.links.some((link) => link.market === ref.market.seatArena && link.seatIndex === seat.seatIndex));
     if (!account) throw new Error(`seat #${seat.seatIndex} in ${this.market(market).symbol} is cross but no margin account of ${owner} links it`);
-    return { ref, seat, state, margin: this.crossRef(account) };
+    return { ref, seat, state, margin: await this.currentCrossRef(account, ref) };
   }
 
   /** A margin account's record shape, with each linked market's feed from the deployment. */
   crossRef(account: PerpsMarginAccountInfo): CrossAccountRef {
     return perpCrossAccountRef(account.address, account, this.deployment.markets);
+  }
+
+  /** Builders resolve linked feeds from the current market accounts, not
+      the deployment snapshot. Reuse the trading market's already-read feed. */
+  private async currentCrossRef(account: PerpsMarginAccountInfo, ref: MarketRef): Promise<CrossAccountRef> {
+    const markets = await Promise.all(account.links.map(async ({ market }) => {
+      if (market === ref.market.seatArena) return ref.market;
+      const { state } = await this.getMarket(market, { source: 'rpc' });
+      return this.marketRef(market, state).market;
+    }));
+    return perpCrossAccountRef(account.address, account, markets);
   }
 
   /* Builders ************************************************************************/
@@ -716,7 +727,7 @@ export class PerpsClient {
       account = accounts.find((entry) => entry.links.some((entryLink) => entryLink.market === ref.market.seatArena && entryLink.seatIndex === seat.seatIndex));
       if (!account) throw new Error(`seat #${seat.seatIndex} is not linked into a margin account of ${owner}`);
     }
-    const tx = marginLinkTx(ref, owner, seat.seatIndex, this.crossRef(account), link);
+    const tx = marginLinkTx(ref, owner, seat.seatIndex, await this.currentCrossRef(account, ref), link);
     return this.built(link ? 'linkMargin' : 'unlinkMargin', tx, { market: ref.market.seatArena, owner, seatIndex: seat.seatIndex, cross: true, marginAccount: account.address });
   }
 
@@ -759,7 +770,7 @@ export class PerpsClient {
       const accounts = await this.getMarginAccounts(target.seatAuthority, { source: 'rpc' });
       const account = accounts.find((entry) => entry.links.some((link) => link.market === ref.market.seatArena && link.seatIndex === target.seatIndex));
       if (!account) throw new Error(`target seat #${target.seatIndex} is cross but its margin account was not found`);
-      targetAccount = this.crossRef(account);
+      targetAccount = await this.currentCrossRef(account, ref);
     }
     const tx = liquidateTx(ref, owner, seat.seatIndex, params.targetSeatIndex, { target: targetAccount, liquidator: margin });
     return this.built('liquidate', tx, { market: ref.market.seatArena, owner, seatIndex: seat.seatIndex, cross: !!margin, marginAccount: margin?.address });
