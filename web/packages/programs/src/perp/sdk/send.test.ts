@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubmissionStatus } from '@thru/sdk/proto';
 
-import { TransactionFailedError, isStateUnitsExhausted } from './errors';
+import { TransactionFailedError, TransactionTimeoutError, isStateUnitsExhausted } from './errors';
 import type { ThruClient } from './rpc';
 import { sendAndConfirm, wireSignature } from './send';
 import { callsOf, simulatedRpc } from './test-rpc';
@@ -144,5 +144,87 @@ describe('sendAndConfirm', () => {
     expect(value).toBeDefined();
     /* The poll starts 1.5 s in and sees the execution on its first answer. */
     expect(ms).toBe(1_600);
+  });
+});
+
+describe('sendAndConfirm overall deadline', () => {
+  function delayedStatus(delay: number, executionResult: { vmError: number; userErrorCode: bigint } | null) {
+    const getStatus = vi.fn(async () => {
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return executionResult ? { executionResult } : {};
+    });
+    const send = vi.fn();
+    const sdk = { transactions: { send, getStatus, sendAndTrack: async function* () {
+      yield { status: SubmissionStatus.ACCEPTED, consensusStatus: 0 };
+    } } } as unknown as ThruClient;
+    return { sdk, send, getStatus };
+  }
+
+  it('confirms a timely status after the stream closes', async () => {
+    const { sdk, send } = delayedStatus(40, { vmError: 0, userErrorCode: 0n });
+    const raw = wire(10);
+    const result = await timed(sendAndConfirm(sdk, raw, 'order', { timeoutMs: 100 }));
+    expect(result.value).toBe(wireSignature(raw));
+    expect(result.ms).toBe(40);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('reports an execution failure observed before the deadline', async () => {
+    const { sdk } = delayedStatus(40, { vmError: -763, userErrorCode: 0n });
+    const result = await timed(sendAndConfirm(sdk, wire(11), 'order', { timeoutMs: 100 }));
+    expect(result.error).toBeInstanceOf(TransactionFailedError);
+    expect(result.ms).toBe(40);
+  });
+
+  it('does not exceed the overall timeout while awaiting a slow status', async () => {
+    const { sdk, send, getStatus } = delayedStatus(500, { vmError: 0, userErrorCode: 0n });
+    const result = await timed(sendAndConfirm(sdk, wire(12), 'order', { timeoutMs: 100 }));
+    expect(result.error).toBeInstanceOf(TransactionTimeoutError);
+    expect(result.ms).toBe(100);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(getStatus).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('enforces the deadline even when polling reports no execution', async () => {
+    const { sdk, send, getStatus } = delayedStatus(500, null);
+    const result = await timed(sendAndConfirm(sdk, wire(13), 'order', { timeoutMs: 100, pollMs: 50 }));
+    expect(result.error).toBeInstanceOf(TransactionTimeoutError);
+    expect(result.ms).toBe(100);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(getStatus).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('deadline cleanup', () => {
+  it('ignores a submission acknowledgement that arrives after timing out', async () => {
+    const onSubmitted = vi.fn(), send = vi.fn(), getStatus = vi.fn();
+    const sdk = { transactions: { send, getStatus, sendAndTrack: async function* () {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      yield { status: SubmissionStatus.ACCEPTED, consensusStatus: 0 };
+    } } } as unknown as ThruClient;
+    const result = await timed(sendAndConfirm(sdk, wire(14), 'order', { timeoutMs: 100, onSubmitted }));
+    expect(result.error).toBeInstanceOf(TransactionTimeoutError);
+    expect(result.ms).toBe(100);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(onSubmitted).not.toHaveBeenCalled();
+    expect(getStatus).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not send a new request when the stream fails after timing out', async () => {
+    const onSubmitted = vi.fn(), send = vi.fn(), getStatus = vi.fn();
+    const sdk = { transactions: { send, getStatus, sendAndTrack: async function* () {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      throw new Error('[unavailable] stream failed');
+    } } } as unknown as ThruClient;
+    const result = await timed(sendAndConfirm(sdk, wire(15), 'order', { timeoutMs: 100, onSubmitted }));
+    expect(result.error).toBeInstanceOf(TransactionTimeoutError);
+    expect(result.ms).toBe(100);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(onSubmitted).not.toHaveBeenCalled();
+    expect(getStatus).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });

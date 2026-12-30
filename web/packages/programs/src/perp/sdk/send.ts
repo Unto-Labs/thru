@@ -103,7 +103,7 @@ export async function sendAndConfirm(sdk: PerpSendClient, raw: Uint8Array, label
   const stop = new AbortController();
   let submitted = false;
   const markSubmitted = () => {
-    if (submitted) return;
+    if (submitted || stop.signal.aborted) return;
     submitted = true;
     options.onSubmitted?.(signature);
   };
@@ -118,6 +118,7 @@ export async function sendAndConfirm(sdk: PerpSendClient, raw: Uint8Array, label
     let received = false;
     try {
       for await (const update of sdk.transactions.sendAndTrack(raw, { timeoutMs, signal: stop.signal })) {
+        if (stop.signal.aborted) return;
         received = true;
         if (update.status === SubmissionStatus.ACCEPTED) markSubmitted();
         if (update.executionResult) {
@@ -149,9 +150,14 @@ export async function sendAndConfirm(sdk: PerpSendClient, raw: Uint8Array, label
     return poll(0);
   })();
 
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TransactionTimeoutError(label, signature)), Math.max(0, deadline - Date.now()));
+  });
   try {
-    await Promise.race([stream(), fallback]);
+    await Promise.race([stream(), fallback, timeout]);
   } finally {
+    clearTimeout(timer);
     stop.abort();
   }
   return signature;
