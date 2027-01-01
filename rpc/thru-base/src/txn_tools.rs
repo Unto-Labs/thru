@@ -180,8 +180,9 @@ pub fn account_state_units(data_size: u64) -> Result<u16> {
     Ok(u16::try_from(footprint.div_ceil(4096))?)
 }
 
-// Packed abi_account_t payload header: pubkey, revision, state, content size.
-pub const ABI_ACCOUNT_HEADER_SIZE: u64 = 32 + 8 + 1 + 4;
+// ABI account header preceding the contents: account_type, then the packed
+// abi_account_t fields (ABI meta pubkey, revision, state, content size).
+pub const ABI_ACCOUNT_HEADER_SIZE: u64 = 1 + 32 + 8 + 1 + 4;
 
 #[derive(Debug, Clone)]
 pub struct TransactionBuilder {
@@ -2268,6 +2269,83 @@ mod tests {
         ];
         for (name, tx, expected) in cases {
             assert_eq!(tx.req_state_units, expected, "{name}");
+        }
+    }
+
+    /// ABI sizes on both sides of a page boundary, with the pages the whole
+    /// account takes: 64 bytes of metadata, the 46-byte header, the contents.
+    const ABI_PAGE_BOUNDARIES: [(u32, u16); 4] = [(3986, 1), (3987, 2), (8082, 2), (8083, 3)];
+
+    #[test]
+    fn abi_create_builders_reserve_the_full_account_at_page_boundaries() {
+        let (fp, prog, meta, program_meta, abi, srcbuf) =
+            (key(1), key(2), key(3), key(4), key(5), key(6));
+        for (size, pages) in ABI_PAGE_BOUNDARIES {
+            let official = TransactionBuilder::build_abi_manager_create_abi_official(
+                fp,
+                prog,
+                meta,
+                program_meta,
+                abi,
+                srcbuf,
+                fp,
+                0,
+                size,
+                [0u8; 32],
+                true,
+                None,
+                1,
+                0,
+                0,
+            )
+            .unwrap();
+            assert_eq!(official.req_state_units, pages, "official, {size} bytes");
+
+            let external = TransactionBuilder::build_abi_manager_create_abi_external(
+                fp, prog, meta, abi, srcbuf, fp, 0, size, [0u8; 32], true, None, 1, 0, 0,
+            )
+            .unwrap();
+            assert_eq!(external.req_state_units, pages, "external, {size} bytes");
+        }
+    }
+
+    /// Upgrades request one page less: the existing account has at least one.
+    #[test]
+    fn abi_upgrade_builders_reserve_growth_at_page_boundaries() {
+        let (fp, prog, meta, program_meta, abi, srcbuf) =
+            (key(1), key(2), key(3), key(4), key(5), key(6));
+        for (size, pages) in ABI_PAGE_BOUNDARIES {
+            let official = TransactionBuilder::build_abi_manager_upgrade_abi_official(
+                fp,
+                prog,
+                meta,
+                program_meta,
+                abi,
+                srcbuf,
+                fp,
+                0,
+                size,
+                [0u8; 32],
+                1,
+                0,
+                0,
+            )
+            .unwrap();
+            assert_eq!(
+                official.req_state_units,
+                pages - 1,
+                "official, {size} bytes"
+            );
+
+            let external = TransactionBuilder::build_abi_manager_upgrade_abi_external(
+                fp, prog, meta, abi, srcbuf, fp, 0, size, [0u8; 32], 1, 0, 0,
+            )
+            .unwrap();
+            assert_eq!(
+                external.req_state_units,
+                pages - 1,
+                "external, {size} bytes"
+            );
         }
     }
 }

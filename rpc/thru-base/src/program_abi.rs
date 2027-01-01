@@ -598,6 +598,56 @@ mod tests {
         assert_eq!(tx.req_state_units, 1);
     }
 
+    /// State units for an ABI step next to a program upgrade that does not
+    /// grow the program, so only the ABI accounts are charged.
+    fn abi_only_units(abi_step: &AbiStep<'_>, abi: u32, current_abi: Option<u64>) -> u16 {
+        let sizes = ProgramAbiSizes {
+            program: 5000,
+            abi,
+            current_program_data: Some(5000),
+            current_abi,
+        };
+        program_abi_state_units(&ProgramStep::Upgrade, abi_step, &sizes).unwrap()
+    }
+
+    #[test]
+    fn abi_creation_charges_the_full_account_at_page_boundaries() {
+        let create_abi = AbiStep::CreateAbi { abi_proof: None };
+        let create_meta_and_abi = AbiStep::CreateMetaAndAbi {
+            meta_proof: None,
+            abi_proof: None,
+        };
+        for (size, pages) in [(3986, 1), (3987, 2), (8082, 2), (8083, 3)] {
+            assert_eq!(
+                abi_only_units(&create_abi, size, None),
+                pages,
+                "ABI only, {size} bytes"
+            );
+            // The new ABI meta account takes one more page.
+            assert_eq!(
+                abi_only_units(&create_meta_and_abi, size, None),
+                1 + pages,
+                "ABI meta and ABI, {size} bytes"
+            );
+        }
+    }
+
+    #[test]
+    fn abi_upgrade_charges_growth_at_page_boundaries() {
+        for (current, size, growth) in [
+            (3986, 3987, 1),
+            (3987, 8082, 0),
+            (8082, 8083, 1),
+            (3986, 8083, 2),
+        ] {
+            assert_eq!(
+                abi_only_units(&AbiStep::Upgrade, size, Some(current)),
+                growth,
+                "{current} -> {size} bytes"
+            );
+        }
+    }
+
     #[test]
     fn proofs_must_match_permanence() {
         let a = accounts();
