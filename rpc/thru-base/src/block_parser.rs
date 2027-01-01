@@ -153,7 +153,7 @@ impl BlockParser {
         Self::verify_header_signature(&header)?;
         debug!("Block header signature verified successfully");
 
-        // Compute block hash (excluding block signature)
+        // Compute the canonical block-commitment hash
         let block_hash = Self::compute_block_hash(data)?;
         debug!("Block hash computed successfully");
 
@@ -194,39 +194,34 @@ impl BlockParser {
         })
     }
 
-    /// Compute 256-bit Blake3 hash of block data excluding block signature and block hash
-    /// Matches C implementation: fd_blake3_append(&hasher, block_data, block_size - sizeof(fd_signature_t) - BLOCK_HASH_SIZE)
+    /// Compute the canonical block hash, which is the message the block
+    /// signature covers.
+    ///
+    /// Splits the serialized block into the regions that
+    /// [`compute_commitment_hash`] commits to. The header signature, the
+    /// footer's block hash and the block signature are not part of the hash.
     fn compute_block_hash(data: &[u8]) -> Result<[u8; 32], BlockParseError> {
+        let header_size = mem::size_of::<TnBlockHeader>();
         let footer_size = mem::size_of::<TnBlockFooter>();
 
-        if data.len() < footer_size {
-            return Err(BlockParseError::HashComputationFailed(
-                "Block too small to contain footer".to_string(),
-            ));
+        if data.len() < header_size + footer_size {
+            return Err(BlockParseError::HashComputationFailed(format!(
+                "Block too small to hash: {} bytes, need at least {}",
+                data.len(),
+                header_size + footer_size
+            )));
         }
 
-        // Hash all data except the final 64 bytes (block_sig) and 32 bytes (block_hash)
-        // This matches the C implementation which excludes sizeof(fd_signature_t) + BLOCK_HASH_SIZE
-        let sig_size = mem::size_of::<FdSignature>();
-        let hash_size = mem::size_of::<FdBlake3Hash>();
-        let hash_data_end = data.len() - sig_size - hash_size;
-        let hash_data = &data[..hash_data_end];
+        let footer_start = data.len() - footer_size;
+        let header_body = &data[mem::size_of::<FdSignature>()..header_size];
+        let txn_region = &data[header_size..footer_start];
+        let footer_body = &data[footer_start..footer_start + mem::size_of::<TnBlockFooterBody>()];
 
-        debug!(
-            "Computing Blake3 hash over {} bytes (excluding {} byte signature and {} byte hash)",
-            hash_data.len(),
-            sig_size,
-            hash_size
-        );
-
-        // Use Blake3 256-bit output and truncate to 32 bytes
-        let mut hasher = blake3::Hasher::new();
-        hasher.update(hash_data);
-
-        let hash_output = *hasher.finalize().as_bytes();
-
-        debug!("Blake3 hash computation completed successfully");
-        Ok(hash_output)
+        Ok(compute_commitment_hash(
+            header_body,
+            txn_region,
+            footer_body,
+        ))
     }
 
     /// Verify block header signature using ed25519
@@ -867,5 +862,117 @@ mod commitment_tests {
         footer2[0] ^= 0xFF;
         let b = compute_commitment_hash(&header_body, &txn_region, &footer2);
         assert_ne!(a, b);
+    }
+}
+
+#[cfg(test)]
+mod signed_block_tests {
+    use super::*;
+    use crate::tn_signature::{SignatureDomain, sign};
+    use ed25519_dalek::SigningKey;
+
+    const PRODUCER_SEED: [u8; 32] = [7u8; 32];
+
+    fn producer_key() -> [u8; 32] {
+        SigningKey::from_bytes(&PRODUCER_SEED)
+            .verifying_key()
+            .to_bytes()
+    }
+
+    fn header_body() -> Vec<u8> {
+        let mut body = vec![0u8; mem::size_of::<TnBlockHeaderBody>()];
+        body[0] = 1; // block_version
+        body[6..8].copy_from_slice(&1u16.to_le_bytes()); // chain_id
+        body[8..40].copy_from_slice(&producer_key());
+        body
+    }
+
+    fn footer_body() -> Vec<u8> {
+        4242u64.to_le_bytes().to_vec()
+    }
+
+    fn canonical_hash(txn_region: &[u8]) -> [u8; 32] {
+        compute_commitment_hash(&header_body(), txn_region, &footer_body())
+    }
+
+    /// Serialize a block whose header is validly signed and whose block
+    /// signature covers the hash returned by `block_hash`. The closure receives
+    /// the bytes that precede the footer's block hash.
+    fn signed_block(txn_region: &[u8], block_hash: impl Fn(&[u8]) -> [u8; 32]) -> Vec<u8> {
+        let producer = producer_key();
+        let body = header_body();
+
+        let header_sig = sign(
+            SignatureDomain::BlockHeader,
+            &body,
+            &producer,
+            &PRODUCER_SEED,
+        )
+        .unwrap();
+        let mut block = header_sig.to_vec();
+        block.extend_from_slice(&body);
+        block.extend_from_slice(txn_region);
+        block.extend_from_slice(&footer_body());
+
+        let hash = block_hash(&block);
+        let block_sig = sign(SignatureDomain::Block, &hash, &producer, &PRODUCER_SEED).unwrap();
+        block.extend_from_slice(&hash);
+        block.extend_from_slice(&block_sig);
+        block
+    }
+
+    #[test]
+    fn accepts_canonically_signed_block_without_transactions() {
+        let block = signed_block(&[], |_| canonical_hash(&[]));
+
+        let parsed = BlockParser::parse_block(&block).unwrap();
+
+        assert_eq!(parsed.block_hash, canonical_hash(&[]));
+        assert_eq!(parsed.block_producer, producer_key());
+        assert!(parsed.transactions.is_empty());
+    }
+
+    #[test]
+    fn accepts_canonically_signed_block_with_transactions() {
+        let txns: Vec<Vec<u8>> = (0..2u64)
+            .map(|nonce| {
+                let mut txn = Transaction::new(producer_key(), [9u8; 32], 1, nonce)
+                    .with_instructions(vec![0xAB; 16]);
+                txn.sign(&PRODUCER_SEED).unwrap();
+                txn.to_wire()
+            })
+            .collect();
+        let txn_region = txns.concat();
+        let block = signed_block(&txn_region, |_| canonical_hash(&txn_region));
+
+        let parsed = BlockParser::parse_block(&block).unwrap();
+
+        assert_eq!(parsed.block_hash, canonical_hash(&txn_region));
+        assert_eq!(parsed.transactions, txns);
+    }
+
+    #[test]
+    fn rejects_block_signed_over_legacy_raw_hash() {
+        // The old scheme hashed every byte before the footer's block hash.
+        let block = signed_block(&[], |prefix| *blake3::hash(prefix).as_bytes());
+
+        let result = BlockParser::parse_block(&block);
+
+        assert!(
+            matches!(result, Err(BlockParseError::BlockSignatureInvalid(_))),
+            "unexpected result: {result:?}"
+        );
+    }
+
+    #[test]
+    fn block_hash_of_short_data_is_an_error() {
+        let min_size = mem::size_of::<TnBlockHeader>() + mem::size_of::<TnBlockFooter>();
+        for len in 0..min_size {
+            let result = BlockParser::compute_block_hash(&vec![0u8; len]);
+            assert!(
+                matches!(result, Err(BlockParseError::HashComputationFailed(_))),
+                "len {len}: unexpected result: {result:?}"
+            );
+        }
     }
 }
