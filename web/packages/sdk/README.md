@@ -169,11 +169,17 @@ The SDK revolves around immutable domain classes. They copy mutable buffers, exp
 | Height | `HeightSnapshot` |
 | Node version | `VersionInfo` |
 
-All classes are exported from the root package for easy access:
+Top-level models such as `Block`, `Account`, and `ChainEvent` are exported
+from the root package:
 
 ```ts
 import { Block, Account, ChainEvent } from "@thru/sdk";
 ```
+
+`BlockHeader` and `BlockFooter` are available through `Block.header` and
+`Block.footer`; `AccountMeta` and `AccountData` through `Account.meta` and
+`Account.data`. These four names are not direct root exports.
+`TrackTransactionUpdate` is a type-only export.
 
 ### Primitives
 
